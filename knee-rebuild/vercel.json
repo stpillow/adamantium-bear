@@ -5,10 +5,10 @@
   "buildCommand": "npm run build",
   "functions": {
     "api/auth.ts": {
-      "maxDuration": 15
+      "maxDuration": 30
     },
     "api/strava.ts": {
-      "maxDuration": 15
+      "maxDuration": 30
     }
   },
   "rewrites": [
@@ -51,7 +51,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), bluetooth=(), midi=(), browsing-topics=()"
+          "value": "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), midi=(), browsing-topics=()"
         },
         {
           "key": "X-Robots-Tag",

@@ -69,7 +69,7 @@ describe('what Vercel sends', () => {
   })
   it('denies the sensors and devices the app never asks for, and leaves the wake lock and fullscreen alone', () => {
     const denied = (everywhere['Permissions-Policy'] ?? '').split(',').map((f) => f.trim())
-    for (const feature of ['camera', 'microphone', 'geolocation', 'accelerometer', 'gyroscope', 'magnetometer', 'payment', 'usb', 'bluetooth', 'midi', 'browsing-topics']) expect(denied, feature).toContain(`${feature}=()`)
+    for (const feature of ['camera', 'microphone', 'geolocation', 'accelerometer', 'gyroscope', 'magnetometer', 'payment', 'usb', 'midi', 'browsing-topics']) expect(denied, feature).toContain(`${feature}=()`)
     expect(everywhere['Permissions-Policy']).not.toMatch(/screen-wake-lock|fullscreen|interest-cohort/)
   })
   it('cache lifetimes only where a file’s name says what is in it or must never be stale; never on /api, which sends its own no-store', () => {
@@ -89,9 +89,9 @@ describe('what Vercel sends', () => {
 })
 
 describe('the two functions', () => {
-  it('each named, each given 15 seconds: a hung upstream ends there, not at the platform’s default', () => {
+  it('each named, each given 30 seconds: a hung upstream ends there, not at the platform’s default, and the code’s own limits (8 s a database statement, 16 s of Strava calls) answer first', () => {
     const deployed = readdirSync(fileURLToPath(new URL('../api', import.meta.url))).filter((f) => f.endsWith('.ts') && !f.startsWith('_') && !f.endsWith('.test.ts'))
     expect(deployed.sort()).toEqual(['auth.ts', 'strava.ts'])
-    expect(config.functions).toEqual(Object.fromEntries(deployed.map((f) => [`api/${f}`, { maxDuration: 15 }])))
+    expect(config.functions).toEqual(Object.fromEntries(deployed.map((f) => [`api/${f}`, { maxDuration: 30 }])))
   })
 })
