@@ -63,3 +63,17 @@ export function storageFailedWords(reason: string, updateReady: boolean): CrashW
       : 'Reload tries again. Everything already saved stays on this phone.',
   }
 }
+
+/**
+ * What shows when the app's own code could not be fetched or started at launch (a chunk that failed
+ * to load on a weak connection, or one a deploy replaced while the page was open): a sentence in
+ * words and Reload, instead of a blank screen. Nothing has rendered, so nothing was written and
+ * there is no Today to go to. Never the error's message: that is for the console.
+ */
+export function bootFailedWords(): CrashWords {
+  return {
+    title: 'The app did not load',
+    sentence: 'Part of the app could not be fetched, so it has not opened. Everything already saved stays on this phone.',
+    next: 'Reload tries again. After an update the first load needs a connection.',
+  }
+}

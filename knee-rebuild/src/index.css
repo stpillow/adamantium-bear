@@ -165,3 +165,20 @@
   min-height: 44px;
   min-width: 44px;
 }
+
+/* The late line of the static screen index.html carries inside #root (hardening rob-1): hidden while
+   the app opens, shown after four seconds if its code still has not replaced the screen, with a plain
+   link to reload. CSS only, since the content security policy allows no inline script. A delay, not a
+   motion: reduced motion zeroes the duration and the delay still holds. */
+@keyframes boot-late-reveal {
+  to {
+    visibility: visible;
+  }
+}
+
+@layer components {
+  .boot-late {
+    visibility: hidden;
+    animation: boot-late-reveal 1ms linear 4s forwards;
+  }
+}

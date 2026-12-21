@@ -2,7 +2,7 @@ import { Component, type ReactNode } from 'react'
 import { navigate, parseHash, type Route } from '../app/router.ts'
 import { Button } from './Button.tsx'
 import { Screen } from './Screen.tsx'
-import { crashWords } from './ErrorBoundary.helpers.ts'
+import { bootFailedWords, crashWords } from './ErrorBoundary.helpers.ts'
 
 interface Props {
   /** The screen inside, named in the fallback; null for the app itself. */
@@ -67,6 +67,19 @@ export function CrashScreen({ screen, onToday, onReload }: { screen: Route['name
           Reload
         </Button>
       </div>
+    </Screen>
+  )
+}
+
+/** The app's code did not load (main.tsx): what happened in words and Reload, the one way on. */
+export function BootFailed({ onReload }: { onReload: () => void }) {
+  const words = bootFailedWords()
+  return (
+    <Screen title={words.title} lead={words.sentence}>
+      <p className="text-body text-on-dark">{words.next}</p>
+      <Button variant="primary" wide onClick={onReload}>
+        Reload
+      </Button>
     </Screen>
   )
 }

@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { CrashScreen, ErrorBoundary } from './ErrorBoundary.tsx'
+import { BootFailed, CrashScreen, ErrorBoundary } from './ErrorBoundary.tsx'
 
 /*
  * There is no DOM in the test run (Vitest runs under node), and React's server renderer doesn't run
@@ -40,5 +40,15 @@ describe('ErrorBoundary', () => {
 
   it('says the same of the whole app when no screen is named', () => {
     expect(markup(null)).toContain('The app stopped')
+  })
+})
+
+describe('BootFailed: the screen when the app’s code did not load', () => {
+  it('says so in words with Reload alone: no Today, since no screen has loaded to go to', () => {
+    const html = renderToStaticMarkup(createElement(BootFailed, { onReload: () => undefined }))
+    expect(html).toContain('The app did not load')
+    expect(html).toContain('Everything already saved stays on this phone.')
+    expect(html).toContain('>Reload</button>')
+    expect(html).not.toContain('>Today</button>')
   })
 })
