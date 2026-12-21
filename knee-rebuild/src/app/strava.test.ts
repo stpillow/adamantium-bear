@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stravaDisconnect, stravaStatus } from './strava.ts'
+import { stravaActivities, stravaDisconnect, stravaStatus } from './strava.ts'
 
 /** A stand-in for the app's own function: one answer, and the calls made. */
 function answer(status: number, body: unknown, type = 'application/json') {
@@ -31,6 +31,26 @@ describe('stravaStatus', () => {
     const { fetcher, calls } = answer(200, { configured: false, connected: false })
     await stravaStatus(fetcher)
     expect(calls).toEqual([{ url: '/api/strava?action=status', init: { credentials: 'same-origin' } }])
+  })
+})
+
+describe('stravaActivities', () => {
+  it('hands back the list the function sends, asked of the app’s own function with its cookies', async () => {
+    const { fetcher, calls } = answer(200, { activities: [{ id: 1 }] })
+    expect(await stravaActivities(1_800_000_000, fetcher)).toEqual({ kind: 'ok', activities: [{ id: 1 }] })
+    expect(calls).toEqual([{ url: '/api/strava?action=activities&after=1800000000', init: { credentials: 'same-origin' } }])
+  })
+  it('reads a 401 that says connected false as the connection being gone, with the function’s sentence', async () => {
+    expect(await stravaActivities(0, answer(401, { error: 'Strava no longer accepts this connection; connect again.', connected: false }).fetcher)).toEqual({
+      kind: 'disconnected',
+      words: 'Strava no longer accepts this connection; connect again.',
+    })
+    expect(await stravaActivities(0, answer(401, { connected: false }).fetcher)).toEqual({ kind: 'disconnected', words: 'Strava is no longer connected; connect again.' })
+  })
+  it('any other refusal is a problem to say, not a disconnect: an account needed, a rate limit, Strava down', async () => {
+    await expect(stravaActivities(0, answer(401, { error: 'Sign in on this phone first: Settings, Account.', account: 'required' }).fetcher)).rejects.toThrow('Sign in on this phone first')
+    await expect(stravaActivities(0, answer(429, { error: 'Strava’s rate limit is reached; try again in 15 minutes.' }).fetcher)).rejects.toThrow('rate limit')
+    await expect(stravaActivities(0, answer(502, { error: 'Strava answered 500.' }).fetcher)).rejects.toThrow('Strava answered 500.')
   })
 })
 

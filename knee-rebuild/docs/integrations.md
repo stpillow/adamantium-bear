@@ -16,6 +16,8 @@ Written Nov 6, 2026, from a research pass over the vendors' developer docs and a
 What `api/strava.ts` does when Strava fails, so a blip never costs a new consent (the consent flow is the part still untested on a real phone, below):
 
 - **Renewing access.** Strava's access token lasts six hours; a Check after that renews it first. Only Strava refusing the grant itself (400 or 401 from its token endpoint; RFC 6749 section 5.2) ends the connection: the cookie is cleared and the screen says to connect again. A Strava outage (5xx), a rate limit (429), a network failure or an unreadable answer keeps the cookie and its refresh token, answers 502 or 429 in words, and the next tap tries again.
+- **A connection revoked somewhere else.** Signing out in one context revokes Strava for every context (docs/accounts.md), and so does removing the app under Strava, Settings, My Apps. The other context's cookie still looks connected until its next Check: Strava answers 401, the function clears the cookie and answers 401 with `connected: false`, and the screen says "Strava no longer accepts this connection; connect again." above the Connect button. The same `connected: false` rides on "Not connected to Strava." and on a refused renewal.
+- **Rate limits.** A 429 says which window is used up, read from Strava's `X-RateLimit-*` and `X-ReadRateLimit-*` headers: "try again in 15 minutes", or "try again tomorrow" when the daily figure is the one reached.
 
 ## Setting up Strava (Shawn, once)
 

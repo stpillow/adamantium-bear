@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { authorizeUrl, configured, cookie, fresh, handle, readCookie, scopeGranted, seal, trim, unseal, type Env, type Tokens } from './strava.ts'
+import { authorizeUrl, configured, cookie, dailyLimitReached, fresh, handle, readCookie, scopeGranted, seal, trim, unseal, type Env, type Tokens } from './strava.ts'
 import { afterAll, beforeAll, beforeEach } from 'vitest'
 import { mintAccount, revokeAccount, type Db } from './_accounts.ts'
 import { sealSession } from './_session.ts'
@@ -155,6 +155,47 @@ describe('the flow', () => {
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0')
   })
 
+  it('a token Strava no longer accepts (revoked elsewhere) ends the connection: 401, the cookie cleared, and connected false for the screen', async () => {
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const gone = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('{"message":"Authorization Error"}', { status: 401 }) })
+    const res = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, gone.fetcher)
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'Strava no longer accepts this connection; connect again.', connected: false })
+    expect(res.headers.getSetCookie()).toEqual(['kr_strava=; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=0'])
+    // The other two ways of not being connected say so the same way.
+    const none = await handle(req('/api/strava?action=activities&after=0'), ENV, () => NOW, gone.fetcher)
+    expect(await none.json()).toEqual({ error: 'Not connected to Strava.', connected: false })
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const refused = fakeStrava({ 'https://www.strava.com/oauth/token': () => new Response('', { status: 400 }) })
+    const res2 = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, refused.fetcher)
+    expect(await res2.json()).toEqual({ error: 'Strava would not renew access; connect again.', connected: false })
+    // Any other refusal from Strava is not about the connection, and keeps it.
+    const forbidden = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('', { status: 403 }) })
+    const res3 = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, forbidden.fetcher)
+    expect(res3.status).toBe(502)
+    expect(res3.headers.getSetCookie()).toEqual([])
+  })
+
+  it('a rate limit names the window that is used up: 15 minutes, or the day', async () => {
+    const h = (o: Record<string, string>) => new Headers(o)
+    expect(dailyLimitReached(h({}))).toBe(false)
+    expect(dailyLimitReached(h({ 'X-RateLimit-Limit': '200,2000', 'X-RateLimit-Usage': '200,1999' }))).toBe(false)
+    expect(dailyLimitReached(h({ 'X-RateLimit-Limit': '200,2000', 'X-RateLimit-Usage': '12,2000' }))).toBe(true)
+    expect(dailyLimitReached(h({ 'X-ReadRateLimit-Limit': '100,1000', 'X-ReadRateLimit-Usage': '3,1001' }))).toBe(true)
+    expect(dailyLimitReached(h({ 'X-RateLimit-Limit': 'junk', 'X-RateLimit-Usage': ',' }))).toBe(false)
+    expect(dailyLimitReached(h({ 'X-RateLimit-Limit': '0,0', 'X-RateLimit-Usage': '0,0' }))).toBe(false)
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const words = async (headers: Record<string, string>) => {
+      const limited = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('', { status: 429, headers }) })
+      const res = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, limited.fetcher)
+      expect(res.status).toBe(429)
+      return ((await res.json()) as { error: string }).error
+    }
+    expect(await words({})).toBe('Strava’s rate limit is reached; try again in 15 minutes.')
+    expect(await words({ 'X-ReadRateLimit-Limit': '100,1000', 'X-ReadRateLimit-Usage': '100,400' })).toBe('Strava’s rate limit is reached; try again in 15 minutes.')
+    expect(await words({ 'X-ReadRateLimit-Limit': '100,1000', 'X-ReadRateLimit-Usage': '40,1000' })).toBe('Strava’s daily limit is reached; try again tomorrow.')
+  })
+
   it('a renewal that fails for any reason but Strava refusing the grant keeps the cookie, so the next tap tries again with the same refresh token', async () => {
     const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
     const renewal = (fetcher: typeof fetch) => handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, fetcher)
@@ -176,7 +217,7 @@ describe('the flow', () => {
       const res = await renewal(fakeStrava({ [token]: () => new Response('{"message":"Bad Request"}', { status }) }).fetcher)
       expect(res.status, String(status)).toBe(401)
       expect(res.headers.getSetCookie(), String(status)).toEqual(['kr_strava=; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=0'])
-      expect(((await res.json()) as { error: string }).error).toBe('Strava would not renew access; connect again.')
+      expect(await res.json()).toEqual({ error: 'Strava would not renew access; connect again.', connected: false })
     }
   })
 

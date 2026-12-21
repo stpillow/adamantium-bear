@@ -48,9 +48,21 @@ export async function stravaStatus(fetcher: typeof fetch = fetch): Promise<Strav
 /** The page that starts Strava's consent: a full navigation, so the function can redirect. */
 export const STRAVA_CONNECT_URL = `${BASE}?action=connect`
 
-export async function stravaActivities(after: number): Promise<StravaActivity[]> {
-  const res = await fetch(`${BASE}?action=activities&after=${after}`, { credentials: 'same-origin' })
-  return (await readJson<{ activities: StravaActivity[] }>(res)).activities
+/** What a Check came back with: the list, or word that this phone's connection is gone (the function has cleared its cookie). */
+export type ActivitiesAnswer = { kind: 'ok'; activities: StravaActivity[] } | { kind: 'disconnected'; words: string }
+
+/**
+ * The activities since `after`. A 401 that says `connected: false` (never connected, a renewal Strava
+ * refused, or a token revoked elsewhere) comes back as `disconnected`, so the screen can offer Connect
+ * again without asking the function twice; every other refusal throws its sentence.
+ */
+export async function stravaActivities(after: number, fetcher: typeof fetch = fetch): Promise<ActivitiesAnswer> {
+  const res = await fetcher(`${BASE}?action=activities&after=${after}`, { credentials: 'same-origin' })
+  if (res.status === 401) {
+    const body = (await res.clone().json().catch(() => ({}))) as { error?: unknown; connected?: unknown }
+    if (body.connected === false) return { kind: 'disconnected', words: typeof body.error === 'string' ? body.error : 'Strava is no longer connected; connect again.' }
+  }
+  return { kind: 'ok', activities: (await readJson<{ activities: StravaActivity[] }>(res)).activities }
 }
 
 /** Disconnects; true when Strava confirmed the revoke, false when only this phone's cookie went. */

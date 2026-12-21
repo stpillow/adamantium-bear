@@ -14,6 +14,9 @@ export function accountNeededWords(account: NonNullable<StravaStatus['account']>
   return ACCOUNT_NEEDED[account]
 }
 
+/** The status once this phone's connection is gone (a Disconnect, or a Check the function answered with `connected: false`): set up, not connected, so Connect shows. */
+export const DISCONNECTED: StravaStatus = { configured: true, connected: false }
+
 /** Which of the screen's four panels shows: an account first, then not set up, connect, or connected. */
 export function stravaPanel(status: StravaStatus): 'account' | 'not-set-up' | 'connect' | 'connected' {
   if (status.account) return 'account'

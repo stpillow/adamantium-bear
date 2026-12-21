@@ -36,6 +36,7 @@ const STATE_COOKIE = 'kr_strava_state'
 const AUTH_MAX_AGE = 180 * 24 * 3600
 const MAX_PAGES = 3
 const RATE_LIMITED = 'Strava’s rate limit is reached; try again in 15 minutes.'
+const RATE_LIMITED_DAILY = 'Strava’s daily limit is reached; try again tomorrow.'
 const PER_PAGE = 100
 
 export interface Env {
@@ -92,6 +93,20 @@ export class TokenFailure extends Error {
     this.name = 'TokenFailure'
     this.kind = kind
   }
+}
+
+/**
+ * Whether the limit Strava says is used up is the daily one, not the 15-minute one. Its headers carry
+ * "15-minute,daily" pairs: X-RateLimit-Limit and -Usage overall, X-ReadRateLimit-* for reads. Anything
+ * unreadable is the short window, the sentence the screen always gave.
+ */
+export function dailyLimitReached(headers: Headers): boolean {
+  const daily = (name: string) => {
+    const text = headers.get(name)?.split(',')[1]?.trim()
+    return text ? Number(text) : Number.NaN
+  }
+  const used = (limit: string, usage: string) => daily(limit) > 0 && daily(usage) >= daily(limit)
+  return used('x-ratelimit-limit', 'x-ratelimit-usage') || used('x-readratelimit-limit', 'x-readratelimit-usage')
 }
 
 async function tokenRequest(env: Required<Env>, body: Record<string, string>, fetcher: typeof fetch): Promise<Tokens> {
@@ -259,7 +274,7 @@ export async function handle(
       }
 
       case 'activities': {
-        if (!auth) return json({ error: 'Not connected to Strava.' }, 401)
+        if (!auth) return json({ error: 'Not connected to Strava.', connected: false }, 401)
         const after = Number(url.searchParams.get('after'))
         if (!Number.isInteger(after) || after < 0) return json({ error: 'after must be epoch seconds.' }, 400)
         let current: { tokens: Tokens; refreshed: boolean }
@@ -268,7 +283,7 @@ export async function handle(
         } catch (e: unknown) {
           // Only a refused grant ends the connection; an outage, a rate limit or a blip keeps the cookie and its refresh token.
           const kind = e instanceof TokenFailure ? e.kind : 'unreachable'
-          if (kind === 'refused') return json({ error: 'Strava would not renew access; connect again.' }, 401, { 'Set-Cookie': cookie(AUTH_COOKIE, '', 0) })
+          if (kind === 'refused') return json({ error: 'Strava would not renew access; connect again.', connected: false }, 401, { 'Set-Cookie': cookie(AUTH_COOKIE, '', 0) })
           if (kind === 'limited') return json({ error: RATE_LIMITED }, 429)
           return json({ error: 'Strava could not be reached to renew access. Try again in a minute.' }, 502)
         }
@@ -278,7 +293,12 @@ export async function handle(
         try {
           for (let page = 1; page <= MAX_PAGES; page++) {
             const res = await fetcher(`${STRAVA_API}/athlete/activities?after=${after}&per_page=${PER_PAGE}&page=${page}`, { headers: { Authorization: `Bearer ${current.tokens.access_token}` } })
-            if (res.status === 429) return json({ error: RATE_LIMITED }, 429, headers)
+            if (res.status === 429) return json({ error: dailyLimitReached(res.headers) ? RATE_LIMITED_DAILY : RATE_LIMITED }, 429, headers)
+            // A token Strava refuses before its time was revoked elsewhere (another context's Sign out, or Strava, Settings, My Apps):
+            // it is dead for good (RFC 6750 section 3.1), so the cookie goes and the screen offers Connect again.
+            if (res.status === 401) {
+              return json({ error: 'Strava no longer accepts this connection; connect again.', connected: false }, 401, { 'Set-Cookie': cookie(AUTH_COOKIE, '', 0) })
+            }
             if (!res.ok) return json({ error: `Strava answered ${res.status}.` }, 502, headers)
             const batch = (await res.json()) as Record<string, unknown>[]
             if (!Array.isArray(batch)) return json({ error: 'Strava sent an unreadable list.' }, 502, headers)

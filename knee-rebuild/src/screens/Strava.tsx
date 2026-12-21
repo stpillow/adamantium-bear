@@ -10,7 +10,7 @@ import { scheduledSession } from '../rules/calendar.ts'
 import { candidates, importedStravaIds, stravaActivityUrl, syncAfter, type Candidate } from '../rules/stravaImport.ts'
 import { runTypeFor } from '../rules/weekPlan.ts'
 import { dateChoices } from './RunLogger.helpers.ts'
-import { accountNeededWords, candidateWords, disconnectWords, resultLine, stravaPanel } from './Strava.helpers.ts'
+import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, resultLine, stravaPanel } from './Strava.helpers.ts'
 
 const LABEL = 'font-mono text-small uppercase tracking-[0.22em] text-on-dark-muted'
 
@@ -28,6 +28,7 @@ export function Strava({ result }: { result?: string | undefined }) {
   const [list, setList] = useState<Candidate[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // What ended the connection, in words: a Disconnect, or a Check that found Strava no longer accepts it.
   const [left, setLeft] = useState<string | null>(null)
 
   // Again on each `result`: the consent page lands back here, and the status changed on the way.
@@ -56,10 +57,18 @@ export function Strava({ result }: { result?: string | undefined }) {
     if (after === null) return
     setBusy(true)
     setProblem(null)
+    setLeft(null)
     try {
-      const activities = await stravaActivities(after)
+      const answer = await stravaActivities(after)
+      if (answer.kind === 'disconnected') {
+        // The function has already cleared the cookie: say why and offer Connect again, with no second call.
+        setLeft(answer.words)
+        setStatus(DISCONNECTED)
+        setList(null)
+        return
+      }
       setList(
-        candidates(activities, importedStravaIds(history.runs), {
+        candidates(answer.activities, importedStravaIds(history.runs), {
           dates,
           scheduledRun: (date) => {
             const session = scheduledSession(date, settings.startDate, PROGRAM.weeklyTemplate, history.sessionMoves).session
@@ -78,7 +87,7 @@ export function Strava({ result }: { result?: string | undefined }) {
     setProblem(null)
     try {
       setLeft(disconnectWords(await stravaDisconnect()))
-      setStatus({ configured: true, connected: false })
+      setStatus(DISCONNECTED)
       setList(null)
     } catch (e: unknown) {
       setProblem(`Could not disconnect: ${e instanceof Error ? e.message : String(e)}.`)

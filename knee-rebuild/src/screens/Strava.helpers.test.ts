@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { joinTime } from './RunLogger.helpers.ts'
-import { accountNeededWords, candidateWords, disconnectWords, needsWords, resultLine, resultWords, stravaPanel } from './Strava.helpers.ts'
+import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, needsWords, resultLine, resultWords, stravaPanel } from './Strava.helpers.ts'
 
 describe('resultWords', () => {
   it('says what came back from the consent page', () => {
@@ -46,6 +46,10 @@ describe('accounts (M-U2)', () => {
     expect(stravaPanel({ configured: false, connected: false })).toBe('not-set-up')
     expect(stravaPanel({ configured: true, connected: false })).toBe('connect')
     expect(stravaPanel({ configured: true, connected: true })).toBe('connected')
+  })
+  it('a connection the function says is gone shows the Connect panel again', () => {
+    expect(DISCONNECTED).toEqual({ configured: true, connected: false })
+    expect(stravaPanel(DISCONNECTED)).toBe('connect')
   })
   it('says in words that an account is needed, half set up, or can’t be checked', () => {
     expect(accountNeededWords('required')).toBe('Strava needs an account on this app first. Enter your invite code in Settings, under Account, then come back.')
