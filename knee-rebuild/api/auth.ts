@@ -65,7 +65,7 @@ export async function handle(
 }
 
 async function me(request: Request, env: AuthEnv, now: number, getDb: () => Promise<Db>): Promise<Response> {
-  if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405)
+  if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405, { Allow: 'GET' })
   const mode = accountsMode(env)
   if (mode === 'off') return json({ configured: false })
   if (mode === 'broken') return json({ configured: true, signedIn: false, problem: 'setup' })
@@ -103,7 +103,7 @@ function codeFrom(body: string | null): string | null {
 }
 
 async function redeem(request: Request, env: AuthEnv, now: number, getDb: () => Promise<Db>): Promise<Response> {
-  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405)
+  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405, { Allow: 'POST' })
   const mode = accountsMode(env)
   if (mode === 'off') return json({ configured: false, error: WORDS.off }, 503)
   if (mode === 'broken') return json({ configured: true, error: WORDS.setup, problem: 'setup' }, 503)
@@ -171,7 +171,7 @@ async function bootstrap(db: Db, env: AuthEnv, pepper: string, hash: string, now
 
 /** Signs this context out whatever the gate says: clearing a cookie in the caller's own jar needs no database (PROGRAM-QUESTIONS 216). */
 async function signOut(request: Request, env: AuthEnv, now: number, getDb: () => Promise<Db>): Promise<Response> {
-  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405)
+  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405, { Allow: 'POST' })
   if (!sameOrigin(request)) return json({ error: WORDS.crossOrigin }, 403)
   if (!isJson(request)) return json({ error: 'Send JSON.' }, 415)
   const clears = [clearSessionCookie(), clearStravaCookie()]

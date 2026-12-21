@@ -64,8 +64,19 @@ describe('me', () => {
     expect(await res.json()).toEqual({ configured: true, signedIn: true, name: 'Alex', role: 'tester' })
     expect(res.headers.getSetCookie()).toEqual([])
   })
-  it('takes GET only', async () => {
-    expect((await call(request('me', { method: 'POST' }))).status).toBe(405)
+  it('takes GET only, and a refusal names it in Allow (RFC 9110 15.5.6), without the database', async () => {
+    for (const method of ['POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS']) {
+      const res = await call(request('me', { method }), ENV, NOW, noDb)
+      expect([res.status, res.headers.get('allow')], method).toEqual([405, 'GET'])
+    }
+  })
+  it('redeem and sign-out take POST only, and say so in Allow', async () => {
+    for (const action of ['redeem', 'sign-out']) {
+      for (const method of ['GET', 'PUT', 'DELETE']) {
+        const res = await call(request(action, { method }), ENV, NOW, noDb)
+        expect([res.status, res.headers.get('allow')], `${method} ${action}`).toEqual([405, 'POST'])
+      }
+    }
   })
   it('re-issues a session older than 30 days, so a phone in use stays signed in', async () => {
     await addTester()
