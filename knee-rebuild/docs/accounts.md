@@ -28,6 +28,8 @@ Built Nov 9, 2026 (M-U2; docs/multiuser-and-release-plan.md section 7 item 2; PR
 
 - **Redeem limits.**
   - 10 tries per client (by IP, or by /64 for IPv6, hashed) and 200 from everyone, per 15 minutes. Successes count too.
+  - A string that can't be a code (the wrong length or symbols, or a check symbol that doesn't add up, which is what a typo gives) is refused before the database is touched: it uses up no try and wakes nothing. Only a well-formed code counts.
+  - Redeem is the one route an anonymous caller can make reach the database, by sending well-formed codes. The limits above bound what that finds, not what it costs; step 13 has an optional firewall rule for the cost.
   - Under concurrency: each try is recorded first and then counted, itself included, and a refused try takes its row back. So redeems arriving at once can only be over-counted (a burst may refuse a few tries that would have fitted), never let through together past the limit. A client at its limit adds no rows, so it can't use up the 200 alone.
   - Attempt rows are kept for 24 hours.
   - A wrong, revoked or unknown code always gets the same words.
@@ -85,7 +87,7 @@ Every value marked **(Sensitive)** is write-only in Vercel once saved. **Save ea
      - adds the app to the home screen and opens it;
      - completes first run;
      - enters the code in Settings, Account, and in Safari too if they use it there.
-   - `mint`, `recode` and `bootstrap` refuse to run if your local pepper isn't the deployment's. They know because the function stores a keyed check value on every redeem.
+   - `mint`, `recode` and `bootstrap` refuse to run if your local pepper isn't the deployment's. They know because the function stores a keyed check value on every well-formed redeem.
 10. **List accounts:** `npm run accounts -- list`. It shows id, name, role, made, revoked and last seen, but never a code.
 11. **Revoke one:** `npm run accounts -- revoke <id>`.
     - It takes effect on that phone's next `/api` call, and the code redeems nothing after that.
@@ -98,6 +100,7 @@ Every value marked **(Sensitive)** is write-only in Vercel once saved. **Save ea
     - The app's own Sign out button is different: it clears that one context's cookie and nothing else. A copy of that cookie taken beforehand would still open until one of the two commands above runs.
     - **Sign everyone out:** change `AUTH_KEY_GENERATION` (for example 1 to 2) and redeploy. Everyone types their code again in each context. Codes still work. To shut someone out, revoke them.
 13. **Lift a redeem lockout** (someone used up the 200-per-15-minutes cap): `npm run accounts -- unblock`.
+    - *(Optional, yours to set in Vercel.)* A caller who computes valid check symbols can still make every request reach Neon and keep it awake. One Vercel Firewall rate-limit rule bounds that before the function runs: path `/api/auth`, method POST, keyed by IP, a few requests a minute, action rate limit (project, Firewall, in the dashboard). The app's own limit stays as the second line. Use the dashboard or the CLI, not the `@vercel/firewall` SDK, which would be a new runtime dependency. Whether the project's plan includes rate-limit rules is **unverified**.
 14. **Turn accounts off:** first make sure Safari and the home-screen app on your phone are both signed in as admin (Settings, Account), then delete `AUTH_COOKIE_KEY` and redeploy. The server behaves as before accounts. A phone that last heard "accounts on, signed out" stays in tester mode after this, on purpose: an "accounts off" answer never overrides one that saw them on, so a preview or a mistyped variable can't hand a tester the engine (PROGRAM-QUESTIONS 237). If that happens to your phone, Export JSON, Reset, then import the file: the import brings your sets from before Nov 10, 2026, and with no account answer kept the phone runs in full.
     - Since M-U3 a phone that has seen accounts on keeps that answer: a `{"configured":false}` never replaces it (PROGRAM-QUESTIONS 224). Your admin phone stays in full mode; a tester's phone stays in tester mode. To put a phone back to how it was before accounts, clear the site's data in that context (Safari: Settings, Safari, Advanced, Website Data), after an export.
 15. **If a secret leaks:**

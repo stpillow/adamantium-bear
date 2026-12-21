@@ -200,6 +200,23 @@ describe('redeem', () => {
     for (const b of bodies) expect(b).toEqual({ error: 'That code didn’t work. Check it and try again.' })
   })
 
+  it('a code that can’t be one (not a code, a mistyped character) is refused before the database is touched, and uses up no try', async () => {
+    await addTester()
+    const typo = `${TESTER.slice(0, 5)}${TESTER[5] === '2' ? '3' : '2'}${TESTER.slice(6)}`
+    for (const bad of ['not a code', typo, formatCode(typo), '', 'x'.repeat(64), TESTER.slice(0, 15)]) {
+      const res = await call(post('redeem', { code: bad }), ENV, NOW, noDb)
+      expect(res.status, bad).toBe(401)
+      expect(await res.json(), bad).toEqual({ error: 'That code didn’t work. Check it and try again.' })
+      expect(res.headers.getSetCookie(), bad).toEqual([])
+    }
+    // Through the real database too: no statement runs and no attempt is recorded, so 50 typos leave all 10 tries.
+    const before = db.statements
+    for (let i = 0; i < 50; i++) expect((await redeem(typo)).status).toBe(401)
+    expect(db.statements).toBe(before)
+    expect(await db.query('SELECT 1 FROM auth_attempts')).toEqual([])
+    expect((await redeem(TESTER)).status).toBe(200)
+  })
+
   it('refuses another origin, a missing origin from another site, and a body that isn’t JSON, before the database', async () => {
     const bad = async (o: Opts, status: number) => {
       const res = await call(post('redeem', { code: TESTER }, o), ENV, NOW, noDb)

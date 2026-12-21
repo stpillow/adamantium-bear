@@ -112,6 +112,11 @@ async function redeem(request: Request, env: AuthEnv, now: number, getDb: () => 
   const submitted = codeFrom(await readBody(request, BODY_LIMIT))
   if (submitted === null) return json({ error: 'Send a code.' }, 400)
   const pepper = env.AUTH_CODE_PEPPER ?? ''
+  // A string that can't be a code (the wrong symbols or length, or a check symbol that doesn't add up: a typo) is refused here,
+  // before the database is touched (PROGRAM-QUESTIONS 217): it could never redeem, so it wakes nothing and uses up no try. The
+  // words are the same as for any wrong code; the check is public arithmetic, so answering it early tells a caller nothing.
+  const norm = normaliseCode(submitted)
+  if (norm === null || !checksumOk(norm)) return json(NO_CODE, 401)
 
   let account: Redeemed | null = null
   try {
@@ -130,8 +135,6 @@ async function redeem(request: Request, env: AuthEnv, now: number, getDb: () => 
       return json(TOO_MANY, 429, { 'Retry-After': '900' })
     }
 
-    const norm = normaliseCode(submitted)
-    if (norm === null || !checksumOk(norm)) return json(NO_CODE, 401)
     const hash = await hashCode(pepper, norm)
     const row = await findByCodeHash(db, hash)
     if (row) {
