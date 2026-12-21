@@ -1,19 +1,48 @@
-import { navigate } from '../app/router.ts'
+import { navigate, type Route } from '../app/router.ts'
 import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
+
+/** More's screens in three groups, so seven doors read as three short lists: what gets logged, the program and where it runs, and this phone. */
+const GROUPS: { label: string; doors: { name: string; route: Route }[] }[] = [
+  {
+    label: 'Log',
+    doors: [
+      { name: 'Morning check', route: { name: 'morning' } },
+      { name: 'Log a run', route: { name: 'run' } },
+      { name: 'Import from Strava', route: { name: 'strava' } },
+    ],
+  },
+  {
+    label: 'Program',
+    doors: [
+      { name: 'Program', route: { name: 'program' } },
+      { name: 'Where you train', route: { name: 'locations' } },
+      { name: 'For the next program update', route: { name: 'next-update' } },
+    ],
+  },
+  {
+    label: 'This phone',
+    doors: [{ name: 'Settings', route: { name: 'settings' } }],
+  },
+]
 
 export function More() {
   return (
     <Screen title="More" lead="The rest of the app.">
-      <div className="flex flex-col gap-3">
-        <Button wide onClick={() => navigate({ name: 'morning' })}>Morning check</Button>
-        <Button wide onClick={() => navigate({ name: 'run' })}>Log a run</Button>
-        <Button wide onClick={() => navigate({ name: 'strava' })}>Import from Strava</Button>
-        <Button wide onClick={() => navigate({ name: 'locations' })}>Where you train</Button>
-        <Button wide onClick={() => navigate({ name: 'next-update' })}>For the next program update</Button>
-        <Button wide onClick={() => navigate({ name: 'program' })}>Program</Button>
-        <Button wide onClick={() => navigate({ name: 'settings' })}>Settings</Button>
-      </div>
+      {GROUPS.map((group) => (
+        <section key={group.label} aria-label={group.label} className="flex flex-col gap-3">
+          <h2 className="font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted">{group.label}</h2>
+          {group.doors.map((door) => (
+            // The arrow is a shape for "opens a screen"; the button's name stays the screen's own.
+            <Button key={door.name} wide onClick={() => navigate(door.route)} className="flex items-center justify-between gap-4 text-left">
+              <span className="min-w-0">{door.name}</span>
+              <span aria-hidden="true" className="shrink-0 font-mono text-on-dark-muted">
+                →
+              </span>
+            </Button>
+          ))}
+        </section>
+      ))}
     </Screen>
   )
 }
