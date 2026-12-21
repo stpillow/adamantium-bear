@@ -115,6 +115,41 @@
     font: inherit;
   }
 
+  /* A focus ring that shows on the navy ground and on a white button alike: 2 px of paper, set off by
+     2 px of the ground (WCAG 2.4.7, and 2.4.13's two-pixel perimeter). Keyboard and switch access only:
+     a tap or a click draws none. */
+  :focus-visible {
+    outline: 2px solid var(--color-paper);
+    outline-offset: 2px;
+  }
+
+  /* Controls behave like an app's, not a page's: no double-tap zoom or its tap delay on a stepper tapped
+     twice (touch-action), no selecting a button's word or raising the iOS callout on a long press. Text
+     that is read, not tapped, stays selectable. */
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  label,
+  [role="button"],
+  [role="switch"],
+  [role="radio"] {
+    touch-action: manipulation;
+  }
+
+  button,
+  summary,
+  [role="button"],
+  [role="switch"],
+  [role="radio"],
+  nav {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
