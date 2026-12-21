@@ -13,6 +13,7 @@ describe('npm run accounts', () => {
     expect(parseCommand(['bootstrap', '--name', 'Shawn'])).toEqual({ kind: 'bootstrap', name: 'Shawn' })
     expect(parseCommand(['revoke', ID.toUpperCase()])).toEqual({ kind: 'revoke', id: ID })
     expect(parseCommand(['recode', ID])).toEqual({ kind: 'recode', id: ID })
+    expect(parseCommand(['sign-out', ID])).toEqual({ kind: 'sign-out', id: ID })
     expect(parseCommand([])).toEqual({ kind: 'help', problem: null })
   })
   it('refuses a missing or bad name or id, and an unknown command, in words', () => {
@@ -20,6 +21,7 @@ describe('npm run accounts', () => {
     expect(parseCommand(['mint', '--name', 'x'.repeat(41)])).toEqual({ kind: 'help', problem: 'A name is 40 characters at most.' })
     expect(parseCommand(['revoke'])).toMatchObject({ kind: 'help' })
     expect(parseCommand(['revoke', 'alex'])).toMatchObject({ kind: 'help' })
+    expect(parseCommand(['sign-out'])).toEqual({ kind: 'help', problem: "Give the account's id (from list): npm run accounts -- sign-out <id>." })
     expect(parseCommand(['drop'])).toEqual({ kind: 'help', problem: 'Unknown command: drop.' })
   })
   it('checks a name: 1 to 40 characters, no control characters', () => {

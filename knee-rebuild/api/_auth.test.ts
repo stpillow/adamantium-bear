@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { PEPPER_CHECK_KEY, accountById, findByCodeHash, listAccounts, mintAccount, readMeta, recordAttempt, revokeAccount, type Db, type MakeSql, liveDb, forgetLiveDb } from './_accounts.ts'
+import { PEPPER_CHECK_KEY, accountById, endSessions, findByCodeHash, listAccounts, mintAccount, readMeta, recodeAccount, recordAttempt, revokeAccount, type Db, type MakeSql, liveDb, forgetLiveDb } from './_accounts.ts'
 import { checkSymbol, formatCode, hashCode, pepperCheck } from './_code.ts'
 import { PER_CLIENT_LIMIT, handle } from './auth.ts'
 import { seal, sealSession, unseal, type AuthEnv } from './_session.ts'
@@ -72,7 +72,7 @@ describe('me', () => {
     const res = await call(request('me', { cookie: `kr_session=${await sealSession('t1', ENV, NOW - 31 * 86400)}` }))
     const renewed = sessionOf(res)
     expect(renewed).toBeDefined()
-    expect(await unseal(renewed!.split(';')[0]!.slice('kr_session='.length), ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')).toEqual({ k: 's', sub: 't1', iat: NOW, gen: 1 })
+    expect(await unseal(renewed!.split(';')[0]!.slice('kr_session='.length), ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')).toEqual({ k: 's', sub: 't1', iat: NOW, gen: 1, ep: 0 })
     const young = await call(request('me', { cookie: `kr_session=${await sealSession('t1', ENV, NOW - 29 * 86400)}` }))
     expect(young.headers.getSetCookie()).toEqual([])
   })
@@ -131,6 +131,45 @@ describe('redeem', () => {
     const res = await call(request('me', { cookie: live }), ENV, NOW + 3)
     expect(await res.json()).toEqual({ configured: true, signedIn: false })
     expect(res.headers.getSetCookie()).toEqual([])
+  })
+
+  it('a recode ends every session the old code made: me reads signed out, and the new code signs in at the new epoch (PROGRAM-QUESTIONS 216)', async () => {
+    await addTester()
+    const safari = jar(await redeem(TESTER))
+    const homeScreen = jar(await redeem(TESTER, { ip: '198.51.100.4' }))
+    expect(await recodeAccount(db, 't1', await hashCode(ENV.AUTH_CODE_PEPPER!, OTHER))).toBe(true)
+    expect((await redeem(TESTER, {}, ENV, NOW + 1)).status).toBe(401)
+    for (const c of [safari, homeScreen]) {
+      const res = await call(request('me', { cookie: c }), ENV, NOW + 2)
+      expect(await res.json()).toEqual({ configured: true, signedIn: false })
+      expect(res.headers.getSetCookie()).toEqual([])
+    }
+    const again = await redeem(OTHER, { cookie: safari }, ENV, NOW + 3)
+    expect(again.status).toBe(200)
+    // The same account signing back in keeps its Strava cookie.
+    expect(again.headers.getSetCookie().some((c) => c.startsWith('kr_strava='))).toBe(false)
+    expect(await unseal(jar(again).slice('kr_session='.length), ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')).toEqual({ k: 's', sub: 't1', iat: NOW + 3, gen: 1, ep: 1 })
+    expect(await (await call(request('me', { cookie: jar(again) }), ENV, NOW + 4)).json()).toEqual({ configured: true, signedIn: true, name: 'Alex', role: 'tester' })
+  })
+
+  it('endSessions signs every context out and leaves the code working; a re-issued session keeps its epoch', async () => {
+    await addTester()
+    const before = jar(await redeem(TESTER))
+    expect(await endSessions(db, 't1')).toBe(true)
+    expect(await (await call(request('me', { cookie: before }), ENV, NOW + 1)).json()).toEqual({ configured: true, signedIn: false })
+    const after = jar(await redeem(TESTER, {}, ENV, NOW + 2))
+    const later = NOW + 31 * 86400
+    const renewed = jar(await call(request('me', { cookie: after }), ENV, later))
+    expect(await unseal(renewed.slice('kr_session='.length), ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')).toEqual({ k: 's', sub: 't1', iat: later, gen: 1, ep: 1 })
+    expect(await (await call(request('me', { cookie: renewed }), ENV, later + 1)).json()).toEqual({ configured: true, signedIn: true, name: 'Alex', role: 'tester' })
+  })
+
+  it('the app’s own Sign out stays per context: the other context’s session carries on', async () => {
+    await addTester()
+    const safari = jar(await redeem(TESTER))
+    const homeScreen = jar(await redeem(TESTER, { ip: '198.51.100.4' }))
+    expect((await call(post('sign-out', {}, { cookie: safari }))).status).toBe(200)
+    expect(await (await call(request('me', { cookie: homeScreen }))).json()).toEqual({ configured: true, signedIn: true, name: 'Alex', role: 'tester' })
   })
 
   it('says the same words whether a code is unknown, revoked, mistyped or a closed bootstrap code', async () => {

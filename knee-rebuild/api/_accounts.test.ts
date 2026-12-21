@@ -5,6 +5,7 @@ import {
   adminExists,
   attemptCounts,
   clearAttempts,
+  endSessions,
   findByCodeHash,
   forgetAttempt,
   forgetLiveDb,
@@ -66,9 +67,9 @@ describe('migrations', () => {
 describe('the statements', () => {
   it('findByCodeHash and accountById read an account back, revoked as a flag and times as epoch seconds', async () => {
     await tester('a', H('1'))
-    expect(await findByCodeHash(db, H('1'))).toEqual({ id: 'a', display_name: 'Tester a', role: 'tester', code_hash: H('1'), revoked: false })
+    expect(await findByCodeHash(db, H('1'))).toEqual({ id: 'a', display_name: 'Tester a', role: 'tester', code_hash: H('1'), revoked: false, session_epoch: 0 })
     expect(await findByCodeHash(db, H('2'))).toBeNull()
-    expect(await accountById(db, 'a')).toEqual({ id: 'a', display_name: 'Tester a', role: 'tester', revoked: false, last_seen: null })
+    expect(await accountById(db, 'a')).toEqual({ id: 'a', display_name: 'Tester a', role: 'tester', revoked: false, session_epoch: 0, last_seen: null })
     expect(await accountById(db, 'nobody')).toBeNull()
   })
 
@@ -92,6 +93,30 @@ describe('the statements', () => {
     expect(await revokeAccount(db, 'nobody', NOW)).toBe(false)
     expect((await findByCodeHash(db, H('2')))?.revoked).toBe(true)
     expect(await recodeAccount(db, 'a', H('3'))).toBe(false)
+  })
+
+  it('recodeAccount and endSessions each move the session epoch on by one; endSessions leaves the code alone', async () => {
+    await tester('a', H('1'))
+    expect((await accountById(db, 'a'))?.session_epoch).toBe(0)
+    expect(await recodeAccount(db, 'a', H('2'))).toBe(true)
+    expect((await accountById(db, 'a'))?.session_epoch).toBe(1)
+    expect((await findByCodeHash(db, H('2')))?.session_epoch).toBe(1)
+    expect(await endSessions(db, 'a')).toBe(true)
+    expect((await accountById(db, 'a'))?.session_epoch).toBe(2)
+    expect((await findByCodeHash(db, H('2')))?.id).toBe('a')
+    expect(await endSessions(db, 'nobody')).toBe(false)
+    // A recode that changes nothing (a revoked account) moves nothing.
+    await revokeAccount(db, 'a', NOW)
+    expect(await recodeAccount(db, 'a', H('3'))).toBe(false)
+    expect((await accountById(db, 'a'))?.session_epoch).toBe(2)
+  })
+
+  it('migration 2 is additive: an account made under version 1 reads epoch 0 afterwards', async () => {
+    await db.query('ALTER TABLE accounts DROP COLUMN session_epoch')
+    await db.query('DELETE FROM schema_migrations WHERE version >= 2')
+    await db.query("INSERT INTO accounts (id, display_name, role, code_hash, created_at) VALUES ('old', 'Old', 'tester', $1, to_timestamp($2))", [H('9'), NOW])
+    await migrate(db)
+    expect((await accountById(db, 'old'))?.session_epoch).toBe(0)
   })
 
   it('listAccounts lists every account in the order made, with no code hash', async () => {

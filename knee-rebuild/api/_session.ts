@@ -202,16 +202,18 @@ export interface SessionPayload {
   /** Epoch seconds. */
   iat: number
   gen: number
+  /** The account's session epoch when this was sealed. Absent on a cookie sealed before epochs, which counts as 0. */
+  ep?: number
 }
 
-/** The sealed value of a fresh session (a test can set `iat`). */
-export async function sealSession(sub: string, env: AuthEnv, iat: number): Promise<string> {
-  const payload: SessionPayload = { k: 's', sub, iat, gen: generation(env) ?? 0 }
+/** The sealed value of a fresh session at the account's epoch (a test can set `iat`). */
+export async function sealSession(sub: string, env: AuthEnv, iat: number, ep = 0): Promise<string> {
+  const payload: SessionPayload = { k: 's', sub, iat, gen: generation(env) ?? 0, ep }
   return seal(payload, env.AUTH_COOKIE_KEY ?? '', SESSION_CONTEXT)
 }
 
-export async function sessionCookie(sub: string, env: AuthEnv, now: number): Promise<string> {
-  return cookie(SESSION_COOKIE, await sealSession(sub, env, now), SESSION_MAX_AGE, 'Strict')
+export async function sessionCookie(sub: string, env: AuthEnv, now: number, ep: number): Promise<string> {
+  return cookie(SESSION_COOKIE, await sealSession(sub, env, now, ep), SESSION_MAX_AGE, 'Strict')
 }
 
 export const clearSessionCookie = (): string => cookie(SESSION_COOKIE, '', 0, 'Strict')
@@ -223,6 +225,7 @@ const isWhole = (n: unknown): n is number => typeof n === 'number' && Number.isI
 async function unsealSession(header: string | null, env: AuthEnv): Promise<SessionPayload | null> {
   const p = await unseal<Partial<SessionPayload>>(readCookie(header, SESSION_COOKIE), env.AUTH_COOKIE_KEY ?? '', SESSION_CONTEXT)
   if (!p || typeof p !== 'object' || p.k !== 's' || typeof p.sub !== 'string' || p.sub === '' || !isWhole(p.iat) || !isWhole(p.gen)) return null
+  if (p.ep !== undefined && (!isWhole(p.ep) || p.ep < 0)) return null
   return p as SessionPayload
 }
 
@@ -272,9 +275,10 @@ export type SessionCheck =
 /**
  * Who this request is signed in as. A missing, unreadable or stale-generation cookie is answered
  * without the database (scanners never wake it); otherwise the account is read on every request, so
- * revoking it takes effect at once, and its last-seen time is written at most hourly. Only an
- * unreadable cookie is cleared: one that reads but is stale, or names a revoked or unknown account,
- * stays, so a redeem by another account on this context still sees whose it was and forgets that
+ * revoking it takes effect at once, and its last-seen time is written at most hourly. A session
+ * sealed at an epoch the account has moved on from (a recode, or `npm run accounts -- sign-out`) is
+ * over. Only an unreadable cookie is cleared: one that reads but is stale, from an earlier epoch, or
+ * names a revoked or unknown account, stays, so a redeem by another account on this context still sees whose it was and forgets that
  * account's Strava cookie (`sessionSub`; Settings always asks `me` before a redeem).
  */
 export async function checkSession(request: Request, env: AuthEnv, getDb: () => Promise<Db>, now: number): Promise<SessionCheck> {
@@ -286,7 +290,7 @@ export async function checkSession(request: Request, env: AuthEnv, getDb: () => 
   try {
     const db = await getDb()
     const row = await accountById(db, session.sub)
-    if (!row || row.revoked) return { kind: 'none', clear: false }
+    if (!row || row.revoked || (session.ep ?? 0) !== row.session_epoch) return { kind: 'none', clear: false }
     if (row.last_seen === null || now - row.last_seen >= 3600) await touchLastSeen(db, row.id, now)
     return { kind: 'ok', account: { id: row.id, name: row.display_name, role: row.role }, session }
   } catch {

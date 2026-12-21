@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { mintAccount, revokeAccount, accountById, type Db } from './_accounts.ts'
+import { endSessions, mintAccount, revokeAccount, accountById, type Db } from './_accounts.ts'
 import {
   SESSION_MAX_AGE,
   accountsMode,
@@ -138,13 +138,13 @@ describe('the session cookie', () => {
   const header = async (sub: string, iat = NOW, env = ENV) => `kr_session=${await sealSession(sub, env, iat)}`
 
   it('is Strict, HttpOnly, Secure, on /api, for 400 days', async () => {
-    const c = await sessionCookie('a', ENV, NOW)
+    const c = await sessionCookie('a', ENV, NOW, 0)
     expect(c).toMatch(/^kr_session=[\w-]+\.[\w-]+; Path=\/api; HttpOnly; Secure; SameSite=Strict; Max-Age=34560000$/)
     expect(c).not.toContain('"sub"')
   })
 
   it('reads back within its life and generation only', async () => {
-    expect(await readSession(await header('a'), ENV, NOW)).toEqual({ k: 's', sub: 'a', iat: NOW, gen: 1 })
+    expect(await readSession(await header('a'), ENV, NOW)).toEqual({ k: 's', sub: 'a', iat: NOW, gen: 1, ep: 0 })
     expect(await readSession(await header('a'), ENV, NOW + SESSION_MAX_AGE)).not.toBeNull()
     expect(await readSession(await header('a'), ENV, NOW + SESSION_MAX_AGE + 1)).toBeNull()
     expect(await readSession(await header('a', NOW + 301), ENV, NOW)).toBeNull()
@@ -160,7 +160,7 @@ describe('the session cookie', () => {
     const tampered = `${good.slice(0, at)}${good[at] === 'A' ? 'B' : 'A'}${good.slice(at + 1)}`
     expect(tampered).not.toBe(good)
     expect(await readSession(`kr_session=${tampered}`, ENV, NOW)).toBeNull()
-    for (const bad of [{ k: 'strava-state', sub: 'a', iat: NOW, gen: 1 }, { k: 's', sub: 7, iat: NOW, gen: 1 }, { k: 's', sub: 'a', iat: '1', gen: 1 }, { k: 's', sub: 'a', iat: NOW, gen: 1.5 }, { k: 's', sub: '', iat: NOW, gen: 1 }, 'a', null]) {
+    for (const bad of [{ k: 'strava-state', sub: 'a', iat: NOW, gen: 1 }, { k: 's', sub: 7, iat: NOW, gen: 1 }, { k: 's', sub: 'a', iat: '1', gen: 1 }, { k: 's', sub: 'a', iat: NOW, gen: 1.5 }, { k: 's', sub: '', iat: NOW, gen: 1 }, { k: 's', sub: 'a', iat: NOW, gen: 1, ep: 1.5 }, { k: 's', sub: 'a', iat: NOW, gen: 1, ep: '1' }, { k: 's', sub: 'a', iat: NOW, gen: 1, ep: -1 }, 'a', null]) {
       expect(await readSession(`kr_session=${await seal(bad, ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')}`, ENV, NOW), JSON.stringify(bad)).toBeNull()
     }
     // Strava's sealing (no context) under the same key never passes as a session.
@@ -213,6 +213,29 @@ describe('the gate', () => {
       if (r.ok) continue
       expect(r.response.status).toBe(401)
       expect(await r.response.json()).toEqual({ error: 'Sign in on this phone first: Settings, Account.', account: 'required' })
+      expect(r.response.headers.getSetCookie()).toEqual([])
+    }
+  })
+
+  it('honours a session only at its account’s current epoch; one sealed before epochs counts as epoch 0 (PROGRAM-QUESTIONS 216)', async () => {
+    await mintAccount(db, { id: 'a', name: 'Alex', role: 'tester', hash: 'a'.repeat(64), at: NOW - 100 })
+    // A cookie sealed before epochs existed carries no `ep` at all.
+    const legacy = await seal({ k: 's', sub: 'a', iat: NOW, gen: 1 }, ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')
+    const sealedAt = [await sealSession('a', ENV, NOW, 0), await sealSession('a', ENV, NOW, 1)]
+    const at = (ep?: number) => ({ cookie: `kr_session=${ep === undefined ? legacy : sealedAt[ep]}` })
+    expect((await requireSession(req(at()), ENV, getDb, NOW)).ok).toBe(true)
+    expect((await requireSession(req(at(0)), ENV, getDb, NOW)).ok).toBe(true)
+    expect((await requireSession(req(at(1)), ENV, getDb, NOW)).ok).toBe(false)
+    expect(await endSessions(db, 'a')).toBe(true)
+    const current = await requireSession(req(at(1)), ENV, getDb, NOW)
+    expect(current.ok && current.session.ep).toBe(1)
+    for (const old of [at(), at(0)]) {
+      const r = await requireSession(req(old), ENV, getDb, NOW)
+      expect(r.ok).toBe(false)
+      if (r.ok) continue
+      expect(r.response.status).toBe(401)
+      expect(await r.response.json()).toEqual({ error: 'Sign in on this phone first: Settings, Account.', account: 'required' })
+      // Readable, so left in place like a revoked account's: a redeem by another account still sees whose context this was.
       expect(r.response.headers.getSetCookie()).toEqual([])
     }
   })

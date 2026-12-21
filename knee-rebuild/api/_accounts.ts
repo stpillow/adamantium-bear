@@ -46,6 +46,13 @@ export const MIGRATIONS: readonly { version: number; statements: readonly string
       `CREATE TABLE IF NOT EXISTS meta (k text PRIMARY KEY, v text NOT NULL)`,
     ],
   },
+  {
+    // The session epoch (PROGRAM-QUESTIONS 216): a session is honoured only at its account's current epoch, so a recode or
+    // `sign-out <id>` ends every session the account has. Additive: existing rows read 0, which is what a cookie sealed
+    // before epochs counts as, so nobody is signed out by the migration.
+    version: 2,
+    statements: [`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS session_epoch int NOT NULL DEFAULT 0`],
+  },
 ]
 
 async function migrateOnce(db: Db): Promise<void> {
@@ -103,6 +110,8 @@ export interface CodeRow extends Record<string, unknown> {
   role: Role
   code_hash: string
   revoked: boolean
+  /** The epoch a session sealed for this account now carries. */
+  session_epoch: number
 }
 
 export interface AccountRow extends Record<string, unknown> {
@@ -110,6 +119,8 @@ export interface AccountRow extends Record<string, unknown> {
   display_name: string
   role: Role
   revoked: boolean
+  /** Only a session sealed at this epoch is honoured. */
+  session_epoch: number
   /** Epoch seconds, or null before the first authenticated request. */
   last_seen: number | null
 }
@@ -124,13 +135,13 @@ export interface ListedAccount extends Record<string, unknown> {
 }
 
 export async function findByCodeHash(db: Db, hash: string): Promise<CodeRow | null> {
-  const [row] = await db.query<CodeRow>('SELECT id, display_name, role, code_hash, (revoked_at IS NOT NULL) AS revoked FROM accounts WHERE code_hash = $1', [hash])
+  const [row] = await db.query<CodeRow>('SELECT id, display_name, role, code_hash, (revoked_at IS NOT NULL) AS revoked, session_epoch FROM accounts WHERE code_hash = $1', [hash])
   return row ?? null
 }
 
 export async function accountById(db: Db, id: string): Promise<AccountRow | null> {
   const [row] = await db.query<AccountRow>(
-    'SELECT id, display_name, role, (revoked_at IS NOT NULL) AS revoked, extract(epoch FROM last_seen_at)::float8 AS last_seen FROM accounts WHERE id = $1',
+    'SELECT id, display_name, role, (revoked_at IS NOT NULL) AS revoked, session_epoch, extract(epoch FROM last_seen_at)::float8 AS last_seen FROM accounts WHERE id = $1',
     [id],
   )
   return row ?? null
@@ -206,9 +217,14 @@ export async function revokeAccount(db: Db, id: string, at: number): Promise<boo
   return (await db.query('UPDATE accounts SET revoked_at = to_timestamp($2) WHERE id = $1 AND revoked_at IS NULL RETURNING id', [id, at])).length === 1
 }
 
-/** A new code for a live account: the old one stops working, sessions carry on. */
+/** A new code for a live account, in one statement with the epoch: the old code stops working and every session it made ends. */
 export async function recodeAccount(db: Db, id: string, hash: string): Promise<boolean> {
-  return (await db.query('UPDATE accounts SET code_hash = $2 WHERE id = $1 AND revoked_at IS NULL RETURNING id', [id, hash])).length === 1
+  return (await db.query('UPDATE accounts SET code_hash = $2, session_epoch = session_epoch + 1 WHERE id = $1 AND revoked_at IS NULL RETURNING id', [id, hash])).length === 1
+}
+
+/** Ends every session an account has (`npm run accounts -- sign-out <id>`); its code still redeems. False when no account has that id. */
+export async function endSessions(db: Db, id: string): Promise<boolean> {
+  return (await db.query('UPDATE accounts SET session_epoch = session_epoch + 1 WHERE id = $1 RETURNING id', [id])).length === 1
 }
 
 export async function adminExists(db: Db): Promise<boolean> {

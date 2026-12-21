@@ -9,11 +9,11 @@ Built Nov 9, 2026 (M-U2; docs/multiuser-and-release-plan.md section 7 item 2; PR
 - **An account** is a name (1 to 40 characters) and a role, `admin` or `tester`, held in Neon Postgres. In this build the role only shows on screen. Nothing else about the person is stored. The log never leaves the phone.
 - **An invite code** looks like `7K3M-Q9X2-T4HB-8RD7`.
   - It is 16 Crockford base32 symbols (there is no I, L, O or U): 75 random bits plus a check symbol that catches a mistyped character.
-  - The database stores only an HMAC of the code, keyed by `AUTH_CODE_PEPPER`. Nobody can read a code back, so a lost code gets replaced with `recode`.
+  - The database stores only an HMAC of the code, keyed by `AUTH_CODE_PEPPER`. Nobody can read a code back, so a lost code gets replaced with `recode`, which also signs out every phone the old code signed in.
   - A code belongs to a person, not to a browser. On iPhone, Safari and the home-screen app keep separate cookies, so the same code is typed in each one, and both sign in as the same account.
 - **A session** is a sealed (AES-GCM) cookie: `kr_session`, HttpOnly, Secure, `SameSite=Strict`, `Path=/api`, 400 days.
-  - It holds the account id, the time it was issued and the key generation.
-  - The account's `revoked_at` is checked on every request.
+  - It holds the account id, the time it was issued, the key generation and the account's session epoch.
+  - The account's `revoked_at` and its session epoch are checked on every request. The epoch is a counter on the account: `recode` and `sign-out <id>` move it on by one, and a session sealed at an earlier epoch is over. A cookie from before epochs existed counts as epoch 0, so the migration that added the column signed nobody out.
   - Settings re-issues a session older than 30 days whenever it opens online. A phone that doesn't open Settings for 400 days types its code again.
 - **The gate.** When accounts are on, every `/api` route except `/api/auth`'s `redeem` and `me` needs a session. That includes `/api/strava`.
   - Strava's callback is exempt, because Strava's return is a cross-site navigation and the Strict cookie isn't sent on it. Connect seals the account into the short-lived state cookie, and the callback re-checks that account instead.
@@ -76,7 +76,7 @@ Every value marked **(Sensitive)** is write-only in Vercel once saved. **Save ea
 8. **Remove `AUTH_BOOTSTRAP_CODE`** from Vercel and redeploy. **This step isn't optional.**
    - The code keeps working as your own code, because its hash is stored.
    - Left in the project, it would be your permanent credential, visible to anyone with project access and to `vercel env pull`.
-   - If anyone else has access to the Vercel project, also run `npm run accounts -- list` to get your id, then `npm run accounts -- recode <id>`, and save the new code.
+   - If anyone else has access to the Vercel project, also run `npm run accounts -- list` to get your id, then `npm run accounts -- recode <id>`, and save the new code. A recode signs out every context the old code signed in, yours included, so type the new code in Safari and in the home-screen app straight away (until you do, each runs the program as written, as in step 7).
 9. **Mint a tester code**, only after the professional conversation: `npm run accounts -- mint --name "Alex"`.
    - The command prints the account id and `Code (shown once): XXXX-XXXX-XXXX-XXXX`. Send the code privately.
    - The tester then:
@@ -89,17 +89,20 @@ Every value marked **(Sensitive)** is write-only in Vercel once saved. **Save ea
 11. **Revoke one:** `npm run accounts -- revoke <id>`.
     - It takes effect on that phone's next `/api` call, and the code redeems nothing after that.
     - Their Strava authorization stays at Strava until they remove it at strava.com/settings/apps. Check the athlete count on your Strava API app's page, because the self-serve cap is 10.
-12. **Revoke every session:** change `AUTH_KEY_GENERATION` (for example 1 to 2) and redeploy.
-    - Everyone types their code again in each context.
-    - Codes still work. To shut someone out, revoke them.
+12. **Sign one account out everywhere:** `npm run accounts -- sign-out <id>`.
+    - Every context signed in as that account reads signed out on its next `/api` call and types the code again. The code still works.
+    - Use it when a phone is lost or sold. If the code itself may have been seen, use `recode <id>` instead: it replaces the code and signs out everything the old one signed in.
+    - The app's own Sign out button is different: it clears that one context's cookie and nothing else. A copy of that cookie taken beforehand would still open until one of the two commands above runs.
+    - **Sign everyone out:** change `AUTH_KEY_GENERATION` (for example 1 to 2) and redeploy. Everyone types their code again in each context. Codes still work. To shut someone out, revoke them.
 13. **Lift a redeem lockout** (someone used up the 200-per-15-minutes cap): `npm run accounts -- unblock`.
 14. **Turn accounts off:** first make sure Safari and the home-screen app on your phone are both signed in as admin (Settings, Account), then delete `AUTH_COOKIE_KEY` and redeploy. The server behaves as before accounts. A phone that last heard "accounts on, signed out" stays in tester mode after this, on purpose: an "accounts off" answer never overrides one that saw them on, so a preview or a mistyped variable can't hand a tester the engine (PROGRAM-QUESTIONS 237). If that happens to your phone, Export JSON, Reset, then import the file: the import brings your sets from before Nov 10, 2026, and with no account answer kept the phone runs in full.
     - Since M-U3 a phone that has seen accounts on keeps that answer: a `{"configured":false}` never replaces it (PROGRAM-QUESTIONS 224). Your admin phone stays in full mode; a tester's phone stays in tester mode. To put a phone back to how it was before accounts, clear the site's data in that context (Safari: Settings, Safari, Advanced, Website Data), after an export.
 15. **If a secret leaks:**
     - **Cookie key:** set a new one. That signs everyone out.
-    - **Pepper:** set a new one, then `recode` every account and send out the new codes.
+    - **Pepper:** set a new one, then `recode` every account and send out the new codes. Each recode also ends that account's sessions.
     - **`DATABASE_URL`:** rotate the password in Neon. The integration updates the variable. Check that it did.
-    - **Bootstrap code:** `recode` your account.
+    - **Bootstrap code:** `recode` your account. Anyone who had already redeemed the leaked code is signed out by it; then type the new code in both of your contexts.
+    - **One account's code** (a screenshot, a forwarded message): `recode <id>` and send the new code privately.
 
 **Previews** stay off. The `AUTH_*` variables are on Production only, so a preview behaves as before accounts. Whether Vercel's deployment protection covers previews is **unverified**: until it does, a preview is as open as it was before.
 - **Since M-U3 this is a release precondition for testers** (PROGRAM-QUESTIONS 235): a preview with accounts off runs the full engine for any phone that opens it. Before any tester installs, either verify that deployment protection covers previews, or set the `AUTH_*` variables on Preview too.

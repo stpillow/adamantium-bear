@@ -11,6 +11,7 @@ export type Command =
   | { kind: 'list' }
   | { kind: 'revoke'; id: string }
   | { kind: 'recode'; id: string }
+  | { kind: 'sign-out'; id: string }
   | { kind: 'bootstrap'; name: string }
   | { kind: 'unblock' }
   | { kind: 'help'; problem: string | null }
@@ -22,7 +23,8 @@ export const USAGE = `npm run accounts -- <command>
   mint --name "Alex"       a tester account; prints its code once
   list                     every account: id, name, role, made, revoked, last seen (never a code)
   revoke <id>              the account's code redeems nothing and its sessions end on their next call
-  recode <id>              a new code for an account; the old one stops working, sessions carry on
+  recode <id>              a new code for an account; the old one stops working and every phone signed in with it is signed out
+  sign-out <id>            signs the account out everywhere; its code still works, so each phone types it again
   bootstrap --name "Shawn" the first admin from the terminal; refuses once an admin exists
   unblock                  clears the redeem rate limit's record
 
@@ -50,7 +52,7 @@ export function parseCommand(argv: readonly string[]): Command {
     const problem = name === undefined ? 'Give a name: --name "Alex".' : nameProblem(name)
     return problem ? { kind: 'help', problem } : { kind, name: (name ?? '').trim() }
   }
-  const byId = (kind: 'revoke' | 'recode'): Command => {
+  const byId = (kind: 'revoke' | 'recode' | 'sign-out'): Command => {
     const id = rest[0]
     return id && ID.test(id) ? { kind, id: id.toLowerCase() } : { kind: 'help', problem: `Give the account's id (from list): npm run accounts -- ${kind} <id>.` }
   }
@@ -65,6 +67,7 @@ export function parseCommand(argv: readonly string[]): Command {
       return named(verb)
     case 'revoke':
     case 'recode':
+    case 'sign-out':
       return byId(verb)
     case undefined:
     case 'help':

@@ -10,7 +10,7 @@
  * The npm script sets NODE_USE_ENV_PROXY=1 so Node's fetch uses a configured HTTPS proxy.
  */
 import { neon } from '@neondatabase/serverless'
-import { PEPPER_CHECK_KEY, adminExists, clearAttempts, insertBootstrapAdmin, listAccounts, migrate, mintAccount, neonDb, readMeta, recodeAccount, revokeAccount, type Db, type MakeSql } from '../api/_accounts.ts'
+import { PEPPER_CHECK_KEY, adminExists, clearAttempts, endSessions, insertBootstrapAdmin, listAccounts, migrate, mintAccount, neonDb, readMeta, recodeAccount, revokeAccount, type Db, type MakeSql } from '../api/_accounts.ts'
 import { formatCode, generateCode, hashCode, pepperCheck } from '../api/_code.ts'
 import { USAGE, formatList, parseCommand, secretProblem } from './accounts.lib.ts'
 
@@ -70,6 +70,10 @@ async function run(argv: readonly string[]): Promise<number> {
     case 'revoke':
       out((await revokeAccount(db, command.id, now())) ? `Revoked ${command.id}: its code redeems nothing, and its sessions end on their next call.` : 'No live account has that id.')
       return 0
+    case 'sign-out':
+      if (!(await endSessions(db, command.id))) return fail('No account has that id.')
+      out(`Signed ${command.id} out everywhere: each phone types the code again. The code itself still works; to replace it, recode.`)
+      return 0
     case 'mint':
     case 'recode':
     case 'bootstrap': {
@@ -83,7 +87,7 @@ async function run(argv: readonly string[]): Promise<number> {
         out(`Tester ${command.name}, id ${id}`)
       } else if (command.kind === 'recode') {
         if (!(await recodeAccount(db, command.id, hash))) return fail('No live account has that id.')
-        out(`New code for ${command.id}; the old one no longer works, and signed-in phones stay signed in.`)
+        out(`New code for ${command.id}; the old one no longer works, and every phone signed in with it is signed out until it types the new one.`)
       } else {
         if (await adminExists(db)) return fail('An admin already exists; bootstrap only makes the first one.')
         const made = await insertBootstrapAdmin(db, { id: crypto.randomUUID(), name: command.name, hash, at: now() })
