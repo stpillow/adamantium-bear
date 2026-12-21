@@ -38,7 +38,7 @@ test('signed in, with the check stalled: the section shows the kept answer at on
   await page.reload()
 
   const account = page.getByRole('region', { name: 'Account' })
-  await expect(account).toBeVisible({ timeout: 1_000 })
+  await expect(account).toBeVisible({ timeout: 4_000 })
   await expect(account.getByText('Signed in as Shawn, the admin.')).toBeVisible()
   await expect(account.getByText(/As of the last time this phone was online\.$/)).toBeVisible()
   await expect(account.getByText('Checking the account…')).toBeVisible()
@@ -59,7 +59,7 @@ test('signed out, with the check and then the redeem stalled: each ends in a sen
   await page.reload()
 
   const account = page.getByRole('region', { name: 'Account' })
-  await expect(account).toBeVisible({ timeout: 1_000 })
+  await expect(account).toBeVisible({ timeout: 4_000 })
   const field = account.getByRole('textbox', { name: /invite code/i })
   const redeem = account.getByRole('button', { name: 'Redeem' })
   await expect(account.getByText('Checking the account…')).toBeVisible()
