@@ -6,6 +6,7 @@ import { EngineModeContext, useEngineMode, useEngineModeSource } from './app/mod
 import { replaceRoute, routeHash, useRoute } from './app/router.ts'
 import { TimeZoneContext } from './app/timeZone.ts'
 import { useToday } from './app/today.ts'
+import { watchForUpdates } from './app/update.ts'
 import { Button } from './components/Button.tsx'
 import { storageFailedWords } from './components/ErrorBoundary.helpers.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
@@ -36,6 +37,20 @@ import { Week } from './screens/Week.tsx'
 import { Welcome } from './screens/Welcome.tsx'
 
 /**
+ * The service worker's registration: once registered, an app left open keeps looking for a new
+ * version (on return to the front and about hourly, src/app/update.ts), which the prompt below then
+ * offers; a registration that fails is said to the console, where before it was silent.
+ */
+const REGISTER_OPTIONS = {
+  onRegisteredSW: (_url: string, registration: ServiceWorkerRegistration | undefined): void => {
+    if (registration) watchForUpdates(registration)
+  },
+  onRegisterError: (error: unknown): void => {
+    console.error('The service worker did not register, so the app is not kept for offline use:', error)
+  },
+}
+
+/**
  * The app: the service worker's update prompt, then everything else inside a boundary of its own.
  * The prompt sits outside it, so when storage can't be read at launch (a stored row this build
  * doesn't know, after a rollback; PROGRAM-QUESTIONS 132) and the app shell throws or can't open
@@ -45,7 +60,7 @@ export function App() {
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
-  } = useRegisterSW()
+  } = useRegisterSW(REGISTER_OPTIONS)
   return (
     <>
       {needRefresh ? (
