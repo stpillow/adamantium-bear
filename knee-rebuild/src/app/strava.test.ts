@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stravaActivities, stravaDisconnect, stravaStatus } from './strava.ts'
+import { CALL_TIMEOUT_MS, STATUS_TIMEOUT_MS, TOO_SLOW, stravaActivities, stravaDisconnect, stravaStatus } from './strava.ts'
 
 /** A stand-in for the app's own function: one answer, and the calls made. */
 function answer(status: number, body: unknown, type = 'application/json') {
@@ -30,7 +30,30 @@ describe('stravaStatus', () => {
   it('asks only the app’s own function, with its cookies', async () => {
     const { fetcher, calls } = answer(200, { configured: false, connected: false })
     await stravaStatus(fetcher)
-    expect(calls).toEqual([{ url: '/api/strava?action=status', init: { credentials: 'same-origin' } }])
+    expect(calls.map((c) => c.url)).toEqual(['/api/strava?action=status'])
+    expect(calls[0]?.init?.credentials).toBe('same-origin')
+    expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal)
+  })
+})
+
+describe('a function that never answers', () => {
+  // What fetch does: pending until its signal aborts, then rejecting with the signal's reason.
+  const hangs = ((_input: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error)))) as typeof fetch
+
+  it('status stops waiting and reads as not set up, as it does offline, so the screen leaves "Checking the connection…"', async () => {
+    expect(await stravaStatus(hangs, 20)).toEqual({ configured: false, connected: false })
+  })
+  it('a Check stops waiting and says so in words, so the screen leaves "Reading Strava…"', async () => {
+    await expect(stravaActivities(0, hangs, 20)).rejects.toThrow(TOO_SLOW)
+    expect(TOO_SLOW).toBe('the app’s server took too long to answer; try again in a minute')
+  })
+  it('a Disconnect stops waiting and says so in words', async () => {
+    await expect(stravaDisconnect(hangs, 20)).rejects.toThrow(TOO_SLOW)
+  })
+  it('waits long enough for the function’s own time limits to answer first, and never forever', () => {
+    expect(STATUS_TIMEOUT_MS).toBe(10_000)
+    expect(CALL_TIMEOUT_MS).toBe(25_000)
   })
 })
 
@@ -38,7 +61,9 @@ describe('stravaActivities', () => {
   it('hands back the list the function sends, asked of the app’s own function with its cookies', async () => {
     const { fetcher, calls } = answer(200, { activities: [{ id: 1 }] })
     expect(await stravaActivities(1_800_000_000, fetcher)).toEqual({ kind: 'ok', activities: [{ id: 1 }] })
-    expect(calls).toEqual([{ url: '/api/strava?action=activities&after=1800000000', init: { credentials: 'same-origin' } }])
+    expect(calls.map((c) => c.url)).toEqual(['/api/strava?action=activities&after=1800000000'])
+    expect(calls[0]?.init?.credentials).toBe('same-origin')
+    expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal)
   })
   it('reads a 401 that says connected false as the connection being gone, with the function’s sentence', async () => {
     expect(await stravaActivities(0, answer(401, { error: 'Strava no longer accepts this connection; connect again.', connected: false }).fetcher)).toEqual({

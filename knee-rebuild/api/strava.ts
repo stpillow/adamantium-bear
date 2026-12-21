@@ -35,6 +35,22 @@ const AUTH_COOKIE = 'kr_strava'
 const STATE_COOKIE = 'kr_strava_state'
 const AUTH_MAX_AGE = 180 * 24 * 3600
 const MAX_PAGES = 3
+/**
+ * No call to Strava waits longer than this, and one request's calls together no longer than the total:
+ * under the function's own limit, so the platform never cuts an answer off after a renewal rotated the
+ * refresh token and before the new one reached the cookie.
+ */
+export const UPSTREAM_CALL_MS = 8_000
+export const UPSTREAM_TOTAL_MS = 16_000
+const TOO_SLOW = 'Strava took too long to answer; try again.'
+
+/** What every call to Strava is made with: a time limit, and no redirects followed (a 307 would replay the token call's client secret to wherever it pointed). */
+type Guard = { signal: AbortSignal; redirect: 'error' }
+const guard = (total?: AbortSignal): Guard => {
+  const call = AbortSignal.timeout(UPSTREAM_CALL_MS)
+  return { signal: total ? AbortSignal.any([total, call]) : call, redirect: 'error' }
+}
+const isTimeout = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'TimeoutError'
 const RATE_LIMITED = 'Strava’s rate limit is reached; try again in 15 minutes.'
 const RATE_LIMITED_DAILY = 'Strava’s daily limit is reached; try again tomorrow.'
 const PER_PAGE = 100
@@ -81,11 +97,11 @@ export function trim(a: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * Why a token request failed. Only `refused` means the grant is dead: Strava's token endpoint answered
- * 400 or 401 (RFC 6749 section 5.2, invalid_grant or invalid_client). A rate limit (`limited`), or a
- * 5xx, a fetch that threw, or a 200 that doesn't read as tokens (`unreachable`) says nothing about the
- * grant, so the refresh token is kept and the next tap tries again.
+ * 400 or 401 (RFC 6749 section 5.2, invalid_grant or invalid_client). A rate limit (`limited`), a call
+ * that ran out of time (`slow`), or a 5xx, a fetch that threw, or a 200 that doesn't read as tokens
+ * (`unreachable`) says nothing about the grant, so the refresh token is kept and the next tap tries again.
  */
-export type TokenFailureKind = 'refused' | 'limited' | 'unreachable'
+export type TokenFailureKind = 'refused' | 'limited' | 'slow' | 'unreachable'
 export class TokenFailure extends Error {
   readonly kind: TokenFailureKind
   constructor(kind: TokenFailureKind) {
@@ -109,16 +125,17 @@ export function dailyLimitReached(headers: Headers): boolean {
   return used('x-ratelimit-limit', 'x-ratelimit-usage') || used('x-readratelimit-limit', 'x-readratelimit-usage')
 }
 
-async function tokenRequest(env: Required<Env>, body: Record<string, string>, fetcher: typeof fetch): Promise<Tokens> {
+async function tokenRequest(env: Required<Env>, body: Record<string, string>, fetcher: typeof fetch, limits: Guard): Promise<Tokens> {
   let res: Response
   try {
     res = await fetcher(`${STRAVA_OAUTH}/token`, {
+      ...limits,
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, ...body }).toString(),
     })
-  } catch {
-    throw new TokenFailure('unreachable')
+  } catch (e: unknown) {
+    throw new TokenFailure(isTimeout(e) ? 'slow' : 'unreachable')
   }
   if (res.status === 400 || res.status === 401) throw new TokenFailure('refused')
   if (res.status === 429) throw new TokenFailure('limited')
@@ -131,9 +148,9 @@ async function tokenRequest(env: Required<Env>, body: Record<string, string>, fe
 }
 
 /** The tokens, refreshed when they expire within a minute (Strava rotates the refresh token, so the new one is kept). */
-export async function fresh(env: Required<Env>, tokens: Tokens, nowSeconds: number, fetcher: typeof fetch): Promise<{ tokens: Tokens; refreshed: boolean }> {
+export async function fresh(env: Required<Env>, tokens: Tokens, nowSeconds: number, fetcher: typeof fetch, limits: Guard = guard()): Promise<{ tokens: Tokens; refreshed: boolean }> {
   if (tokens.expires_at - 60 > nowSeconds) return { tokens, refreshed: false }
-  return { tokens: await tokenRequest(env, { grant_type: 'refresh_token', refresh_token: tokens.refresh_token }, fetcher), refreshed: true }
+  return { tokens: await tokenRequest(env, { grant_type: 'refresh_token', refresh_token: tokens.refresh_token }, fetcher, limits), refreshed: true }
 }
 
 /**
@@ -228,6 +245,9 @@ export async function handle(
       fixUp = cookie(AUTH_COOKIE, '', 0)
     }
   }
+  // One time budget for all of this request's calls to Strava, started at the first of them.
+  let total: AbortSignal | undefined
+  const limits = (): Guard => guard((total ??= AbortSignal.timeout(UPSTREAM_TOTAL_MS)))
   const answer = async (): Promise<Response> => {
     switch (action) {
       case 'status':
@@ -266,7 +286,7 @@ export async function handle(
         const code = url.searchParams.get('code')
         if (!code) return back('denied')
         try {
-          const tokens = await tokenRequest(env, { code, grant_type: 'authorization_code' }, fetcher)
+          const tokens = await tokenRequest(env, { code, grant_type: 'authorization_code' }, fetcher, limits())
           return redirect('/#/strava?result=connected', [cookie(STATE_COOKIE, '', 0), cookie(AUTH_COOKIE, await sealTokens(tokens, bound, env.STRAVA_COOKIE_KEY), AUTH_MAX_AGE)])
         } catch {
           return back('token')
@@ -279,12 +299,13 @@ export async function handle(
         if (!Number.isInteger(after) || after < 0) return json({ error: 'after must be epoch seconds.' }, 400)
         let current: { tokens: Tokens; refreshed: boolean }
         try {
-          current = await fresh(env, auth, now(), fetcher)
+          current = await fresh(env, auth, now(), fetcher, limits())
         } catch (e: unknown) {
           // Only a refused grant ends the connection; an outage, a rate limit or a blip keeps the cookie and its refresh token.
           const kind = e instanceof TokenFailure ? e.kind : 'unreachable'
           if (kind === 'refused') return json({ error: 'Strava would not renew access; connect again.', connected: false }, 401, { 'Set-Cookie': cookie(AUTH_COOKIE, '', 0) })
           if (kind === 'limited') return json({ error: RATE_LIMITED }, 429)
+          if (kind === 'slow') return json({ error: TOO_SLOW }, 504)
           return json({ error: 'Strava could not be reached to renew access. Try again in a minute.' }, 502)
         }
         // A renewal rotates the refresh token and kills the old one, so the new tokens go back in the cookie on every answer from here, failures included.
@@ -292,7 +313,7 @@ export async function handle(
         const activities: Record<string, unknown>[] = []
         try {
           for (let page = 1; page <= MAX_PAGES; page++) {
-            const res = await fetcher(`${STRAVA_API}/athlete/activities?after=${after}&per_page=${PER_PAGE}&page=${page}`, { headers: { Authorization: `Bearer ${current.tokens.access_token}` } })
+            const res = await fetcher(`${STRAVA_API}/athlete/activities?after=${after}&per_page=${PER_PAGE}&page=${page}`, { ...limits(), headers: { Authorization: `Bearer ${current.tokens.access_token}` } })
             if (res.status === 429) return json({ error: dailyLimitReached(res.headers) ? RATE_LIMITED_DAILY : RATE_LIMITED }, 429, headers)
             // A token Strava refuses before its time was revoked elsewhere (another context's Sign out, or Strava, Settings, My Apps):
             // it is dead for good (RFC 6750 section 3.1), so the cookie goes and the screen offers Connect again.
@@ -305,7 +326,8 @@ export async function handle(
             activities.push(...batch.map(trim))
             if (batch.length < PER_PAGE) break
           }
-        } catch {
+        } catch (e: unknown) {
+          if (isTimeout(e)) return json({ error: TOO_SLOW }, 504, headers)
           return json({ error: 'Strava could not be reached, or sent something unreadable.' }, 502, headers)
         }
         return json({ activities }, 200, headers)
@@ -318,8 +340,8 @@ export async function handle(
         let revoked = false
         if (auth) {
           try {
-            const { tokens: live } = await fresh(env, auth, now(), fetcher)
-            const res = await fetcher(`${STRAVA_OAUTH}/deauthorize`, { method: 'POST', headers: { Authorization: `Bearer ${live.access_token}` } })
+            const { tokens: live } = await fresh(env, auth, now(), fetcher, limits())
+            const res = await fetcher(`${STRAVA_OAUTH}/deauthorize`, { ...limits(), method: 'POST', headers: { Authorization: `Bearer ${live.access_token}` } })
             revoked = res.ok
           } catch {
             revoked = false

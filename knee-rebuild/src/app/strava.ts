@@ -18,6 +18,27 @@ export interface StravaStatus {
 
 const ACCOUNT_REASONS = ['required', 'setup', 'unavailable'] as const
 
+/**
+ * How long each call waits before giving up, so the screen never sits on "Checking the connection…" or
+ * "Reading Strava…" (a gym basement reports online with no working network). Status talks to no one
+ * but the account check. A Check or a Disconnect waits past the function's own limits on Strava (16
+ * seconds in api/strava.ts, plus its account check), so the function's sentence arrives first when it
+ * has one.
+ */
+export const STATUS_TIMEOUT_MS = 10_000
+export const CALL_TIMEOUT_MS = 25_000
+export const TOO_SLOW = 'the app’s server took too long to answer; try again in a minute'
+
+/** The fetch, ended after `ms`; a wait that ran out throws TOO_SLOW in place of the browser's own text. */
+async function within(ms: number, fetcher: typeof fetch, url: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    return await fetcher(url, { credentials: 'same-origin', ...init, signal: AbortSignal.timeout(ms) })
+  } catch (e: unknown) {
+    if (typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'TimeoutError') throw new Error(TOO_SLOW)
+    throw e
+  }
+}
+
 async function readJson<T>(res: Response): Promise<T> {
   const body = (await res.json().catch(() => ({}))) as T & { error?: string }
   if (!res.ok) throw new Error(body.error ?? `the import answered ${res.status}`)
@@ -25,13 +46,13 @@ async function readJson<T>(res: Response): Promise<T> {
 }
 
 /**
- * Whether this deployment has Strava set up, and whether this phone is connected. Offline, or with no
- * function deployed, it reads as not set up. When accounts are on and this phone isn't signed in (or
+ * Whether this deployment has Strava set up, and whether this phone is connected. Offline, with no
+ * function deployed, or with no answer inside the time limit, it reads as not set up. When accounts are on and this phone isn't signed in (or
  * accounts can't be checked), the function's 401 or 503 names why, and that comes back as `account`.
  */
-export async function stravaStatus(fetcher: typeof fetch = fetch): Promise<StravaStatus> {
+export async function stravaStatus(fetcher: typeof fetch = fetch, timeoutMs = STATUS_TIMEOUT_MS): Promise<StravaStatus> {
   try {
-    const res = await fetcher(`${BASE}?action=status`, { credentials: 'same-origin' })
+    const res = await within(timeoutMs, fetcher, `${BASE}?action=status`)
     if (!(res.headers.get('content-type') ?? '').includes('application/json')) return { configured: false, connected: false }
     if (res.status === 401 || res.status === 503) {
       const body = (await res.json().catch(() => ({}))) as { account?: unknown }
@@ -56,8 +77,8 @@ export type ActivitiesAnswer = { kind: 'ok'; activities: StravaActivity[] } | { 
  * refused, or a token revoked elsewhere) comes back as `disconnected`, so the screen can offer Connect
  * again without asking the function twice; every other refusal throws its sentence.
  */
-export async function stravaActivities(after: number, fetcher: typeof fetch = fetch): Promise<ActivitiesAnswer> {
-  const res = await fetcher(`${BASE}?action=activities&after=${after}`, { credentials: 'same-origin' })
+export async function stravaActivities(after: number, fetcher: typeof fetch = fetch, timeoutMs = CALL_TIMEOUT_MS): Promise<ActivitiesAnswer> {
+  const res = await within(timeoutMs, fetcher, `${BASE}?action=activities&after=${after}`)
   if (res.status === 401) {
     const body = (await res.clone().json().catch(() => ({}))) as { error?: unknown; connected?: unknown }
     if (body.connected === false) return { kind: 'disconnected', words: typeof body.error === 'string' ? body.error : 'Strava is no longer connected; connect again.' }
@@ -66,8 +87,8 @@ export async function stravaActivities(after: number, fetcher: typeof fetch = fe
 }
 
 /** Disconnects; true when Strava confirmed the revoke, false when only this phone's cookie went. */
-export async function stravaDisconnect(fetcher: typeof fetch = fetch): Promise<boolean> {
-  const body = await readJson<{ revoked?: boolean }>(await fetcher(`${BASE}?action=disconnect`, { method: 'POST', credentials: 'same-origin' }))
+export async function stravaDisconnect(fetcher: typeof fetch = fetch, timeoutMs = CALL_TIMEOUT_MS): Promise<boolean> {
+  const body = await readJson<{ revoked?: boolean }>(await within(timeoutMs, fetcher, `${BASE}?action=disconnect`, { method: 'POST' }))
   return body.revoked === true
 }
 
