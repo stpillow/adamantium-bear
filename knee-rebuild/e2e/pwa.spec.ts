@@ -160,7 +160,6 @@ const SECURITY_HEADERS: Record<string, string> = {
   // A private health log: nothing here belongs in a search index.
   'x-robots-tag': 'noindex, nofollow',
 }
-const IMMUTABLE = 'public, max-age=31536000, immutable'
 /** Vercel's own answer for a static file no rule names: revalidate every time. */
 const REVALIDATE = 'public, max-age=0, must-revalidate'
 
@@ -184,14 +183,17 @@ test('every response carries the security headers: the page, a script, the servi
   }
 })
 
-test('hashed files are cached for a year; the page, the service worker and the manifest are checked on every load', async ({ page }) => {
+test('no answer is kept without a check: the page, the service worker and the manifest are asked for on every load, and no path is cached for a year', async ({ page }) => {
   server = await serveDist(DIST, VERCEL_JSON)
   const { script, workbox } = await builtPaths(page.request, server.url)
   const cacheControl = async (path: string) => (await page.request.get(`${server?.url}${path}`)).headers()['cache-control']
-  // Vite names these by their content; so does Workbox's build for its runtime.
-  expect(await cacheControl(script)).toBe(IMMUTABLE)
+  // A rule keyed on a path also lands on that path's 404, and a 404 kept for a year outlives the deploy
+  // that caused it (a rollback brings the name back and the phone still holds "not found"). The service
+  // worker's precache serves repeat loads, so hashed files revalidate like everything else.
+  expect(await cacheControl(script)).toBe(REVALIDATE)
   expect(workbox).toMatch(/^\/workbox-[0-9a-f]{8}\.js$/)
-  expect(await cacheControl(workbox)).toBe(IMMUTABLE)
+  expect(await cacheControl(workbox)).toBe(REVALIDATE)
+  for (const path of ['/assets/gone-0a1b2c3d.js', '/workbox-00000000.js']) expect(await cacheControl(path), path).not.toMatch(/immutable|max-age=[1-9]/)
   // A deploy has to be seen at once: these names never change.
   for (const path of ['/', '/index.html', '/sw.js', '/manifest.webmanifest']) expect(await cacheControl(path), path).toBe('no-cache')
   // An icon keeps its name across deploys and no rule names it.
@@ -200,7 +202,7 @@ test('hashed files are cached for a year; the page, the service worker and the m
 
 test('a missing script is a 404, not the page: a tab left open across a deploy fails cleanly instead of reading HTML as a module', async ({ page }) => {
   server = await serveDist(DIST, VERCEL_JSON)
-  for (const path of ['/assets/App-0a1b2c3d.js', '/assets/index-0a1b2c3d.css', '/api/nothing']) {
+  for (const path of ['/assets/App-0a1b2c3d.js', '/assets/index-0a1b2c3d.css', '/workbox-00000000.js', '/api/nothing']) {
     const response = await page.request.get(`${server.url}${path}`)
     expect(response.status(), path).toBe(404)
     expect(response.headers()['content-type'], path).not.toContain('text/html')

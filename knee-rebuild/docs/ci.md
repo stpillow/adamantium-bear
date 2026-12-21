@@ -76,13 +76,13 @@ Cache lifetimes, by path:
 
 | Path | `Cache-Control` | Why |
 |---|---|---|
-| `/assets/*` | `public, max-age=31536000, immutable` | Vite names each by its content |
-| `/workbox-<8 hex>.js` | the same | Workbox's build names its runtime by content too (a Rollup chunk hash) |
 | `/`, `/index.html`, `/sw.js`, `/manifest.webmanifest` | `no-cache` | Names that never change: a deploy has to be seen on the next load, which is what shows the update prompt |
-| everything else (the icons) | Vercel's default, `public, max-age=0, must-revalidate` | |
+| everything else (the hashed files under `/assets/`, the Workbox runtime, the icons) | Vercel's default, `public, max-age=0, must-revalidate` | No rule names them, on purpose (below) |
 | `/api/*` | the functions' own `no-store` (`api/_session.ts`) | No rule here names `/api` |
 
-The SPA rewrite is `/((?!api/|assets/).*)` to `/index.html`. Before Dec 21 it left out only `api/`, so a script name from the previous deploy (a tab left open across one) was answered `200 text/html`: the browser refused the page as a module and the screen stayed blank. A missing `/assets/` file is now a real 404, which the app can see and act on.
+No year-long `immutable` on the hashed files, though their names say what is in them. A `vercel.json` header rule is keyed on the request's path, not on what answers it, so the same lifetime would ride a 404 for a name the live deploy does not have (a first load or a worker install racing a deploy). If that name comes back (Instant Rollback, a revert), the phone still holds "not found" for it for a year, the new worker's install fails there, and the only cure on an installed iOS app is clearing its data, which is the log. The first cut of this file had those two rules; the review pass removed them (`docs/review-plan.md`, M-H1). Nothing is lost that matters: repeat loads are served by the service worker's precache, and a revalidation is one conditional request answered 304.
+
+The SPA rewrite is `/((?!api/|assets/|workbox-[0-9a-f]{8}\.js$).*)` to `/index.html`. Before Dec 21 it left out only `api/`, so a script name from the previous deploy (a tab left open across one) was answered `200 text/html`: the browser refused the page as a module and the screen stayed blank. A missing `/assets/` file or Workbox runtime is now a real 404, which the app can see and act on. The source compiles under Vercel's own `@vercel/routing-utils` and was tried against each path there.
 
 ## The lint gate
 

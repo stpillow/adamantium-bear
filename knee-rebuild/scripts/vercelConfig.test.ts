@@ -72,19 +72,17 @@ describe('what Vercel sends', () => {
     for (const feature of ['camera', 'microphone', 'geolocation', 'accelerometer', 'gyroscope', 'magnetometer', 'payment', 'usb', 'midi', 'browsing-topics']) expect(denied, feature).toContain(`${feature}=()`)
     expect(everywhere['Permissions-Policy']).not.toMatch(/screen-wake-lock|fullscreen|interest-cohort/)
   })
-  it('cache lifetimes only where a file’s name says what is in it or must never be stale; never on /api, which sends its own no-store', () => {
+  it('a cache rule only where a deploy must be seen at once, and no long lifetime anywhere: a rule is keyed on a path, so it would land on that path’s 404 too; never on /api, which sends its own no-store', () => {
     const cached = Object.fromEntries(rules.flatMap((r) => r.headers.filter((h) => h.key === 'Cache-Control').map((h) => [r.source, h.value])))
     expect(cached).toEqual({
-      '/assets/(.*)': 'public, max-age=31536000, immutable',
-      '/(workbox-[0-9a-f]{8}\\.js)': 'public, max-age=31536000, immutable',
       '/': 'no-cache',
       '/index.html': 'no-cache',
       '/sw.js': 'no-cache',
       '/manifest.webmanifest': 'no-cache',
     })
   })
-  it('the SPA fallback answers neither a missing /assets/ file nor /api/ with the page', () => {
-    expect(config.rewrites).toEqual([{ source: '/((?!api/|assets/).*)', destination: '/index.html' }])
+  it('the SPA fallback answers neither a missing /assets/ file, a missing Workbox runtime nor /api/ with the page', () => {
+    expect(config.rewrites).toEqual([{ source: '/((?!api/|assets/|workbox-[0-9a-f]{8}\\.js$).*)', destination: '/index.html' }])
   })
 })
 
