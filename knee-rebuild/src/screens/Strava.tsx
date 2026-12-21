@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { navigate } from '../app/router.ts'
+import { navigate, routeHash } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
 import { STRAVA_CONNECT_URL, handDraft, stravaActivities, stravaDisconnect, stravaStatus, type StravaStatus } from '../app/strava.ts'
 import { useToday } from '../app/today.ts'
@@ -34,6 +34,17 @@ export function Strava({ result }: { result?: string | undefined }) {
   // Again on each `result`: the consent page lands back here, and the status changed on the way.
   useEffect(() => {
     void stravaStatus().then(setStatus)
+  }, [result])
+
+  // The result is read once: this history entry becomes plain #/strava, so a reload or a resumed app doesn't replay
+  // "Connected to Strava." The sentence stays for this visit (replaceState fires no hashchange, so the prop holds).
+  useEffect(() => {
+    if (result === undefined) return
+    try {
+      window.history.replaceState(window.history.state, '', routeHash({ name: 'strava' }))
+    } catch {
+      // The address keeps the result; resultLine still drops a line the status contradicts.
+    }
   }, [result])
 
   if (settings === undefined || history === undefined || status === null) {
@@ -95,7 +106,7 @@ export function Strava({ result }: { result?: string | undefined }) {
       setBusy(false)
     }
   }
-  const came = resultLine(result, status)
+  const came = resultLine(result, status, left !== null)
   const panel = stravaPanel(status)
 
   return (

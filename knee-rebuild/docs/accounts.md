@@ -115,7 +115,7 @@ Every value marked **(Sensitive)** is write-only in Vercel once saved. **Save ea
 - The functions' `./_session.js` imports deploy. Check that the PR preview's `/api/strava?action=status` and `/api/auth?action=me` both answer JSON, not a 500.
 - `new URL(request.url).origin` equals the browser's `Origin` on Vercel, aliases included. If it doesn't, Redeem answers 403 "This only works from inside the app".
 - A Strict cookie holds in the installed iOS app.
-- **After Strava's return:** WebKit may withhold a Strict cookie from the requests of a page reached through a cross-site redirect. If the screen reads "Strava needs an account" right after "Connected to Strava", leave the screen and come back. Tell Claude: the fix is for the callback to answer a small page that refreshes to the app, which makes the next load same-site.
+- **After Strava's return:** WebKit may withhold a Strict cookie from the requests of a page reached through a cross-site redirect. If the screen reads "Strava needs an account" right after you allow the app on Strava's consent page, leave the screen and come back. Tell Claude: the fix is for the callback to answer a small page that refreshes to the app, which makes the next load same-site.
 - The Neon variable's name (step 1).
 
 ## Who can see what

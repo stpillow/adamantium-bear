@@ -74,4 +74,22 @@ describe('accounts (M-U2)', () => {
     expect(resultLine('denied', signedOut)).toBe(resultWords('denied'))
     expect(resultLine(undefined, signedOut)).toBeNull()
   })
+  it('resultLine never outlives the state it described', () => {
+    const connected = { configured: true, connected: true }
+    const notConnected = { configured: true, connected: false }
+    // "Connected" is only said while this phone is connected: not after a Disconnect, a reload, or a status that disagrees.
+    expect(resultLine('connected', connected)).toBe('Connected to Strava.')
+    expect(resultLine('connected', notConnected)).toBeNull()
+    expect(resultLine('connected', { configured: false, connected: false })).toBeNull()
+    expect(resultLine('connected', { configured: true, connected: false, account: 'required' })).toBeNull()
+    // A failed try is old news once the phone is connected.
+    for (const failed of ['denied', 'scope', 'state', 'token', 'account', 'unavailable', 'anything-else']) {
+      expect(resultLine(failed, connected), failed).toBeNull()
+      expect(resultLine(failed, notConnected), failed).toBe(resultWords(failed))
+    }
+    // Once the connection has ended on this visit, that sentence stands alone.
+    expect(resultLine('connected', connected, true)).toBeNull()
+    expect(resultLine('connected', notConnected, true)).toBeNull()
+    expect(resultLine('denied', notConnected, true)).toBeNull()
+  })
 })
