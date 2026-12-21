@@ -1,0 +1,37 @@
+# CI, lint and supply chain
+
+What gates a change before it merges, what each gate proves, and what is deliberately left off with the reason. Written by the Dec 21, 2026 hardening pass. `docs/review-plan.md` stays the adversarial review; this page is the machinery under its exit line.
+
+## The lint gate
+
+`npm run lint` is `oxlint --deny-warnings` with `.oxlintrc.json`. Before Dec 21 it was bare `oxlint`, which reports its default rules as warnings and exits 0, so the lint step of `npm run check` could not fail. `scripts/lintGate.test.ts` holds the gate: it lints small fixtures with the script's own flags and the project's config and expects a non-zero exit and the rule named.
+
+What is on, all at `error`:
+
+- oxlint's `correctness` category for the plugins `typescript`, `unicorn`, `oxc` (its three defaults, listed because the `plugins` key replaces the default set), `react` and `jsx-a11y`.
+- By name: `react/rules-of-hooks`, `react/exhaustive-deps`, `react/jsx-key`.
+
+What is off, and why. JSON has no comments, so the reasons live here.
+
+| Rule | Why off | Sites that fire today |
+|---|---|---|
+| `react/react-in-jsx-scope` | The automatic JSX runtime (`"jsx": "react-jsx"`) needs no import | every component |
+| `jsx-a11y/prefer-tag-over-role` | Style, not correctness: the `status` and `radio` roles are deliberate and the e2e suite finds controls by them | 43 |
+| `react/set-state-in-effect` | Real questions, one task each, not a bulk silence | `src/components/RestTimer.tsx:13`, `src/screens/LocationEditor.tsx:209`, `src/screens/SessionRunner.tsx:252`, `src/screens/Today.tsx:173`, `src/screens/Welcome.tsx:79` and `:136` |
+| `react/purity` | One documented read of the clock during render, three false positives (clock reads inside event handlers) | `src/app/today.ts:13` (intentional, says so in the file); false positives at `src/screens/Gates.tsx:183`, `:210`, `src/screens/program/AddedExercises.tsx:54` |
+| `react/refs` | One write to a ref during render, which React's `useRef` reference says not to do | `src/screens/program/SlotEditor.tsx:75` |
+| `react/immutability` | One site, reported twice | `src/screens/Gates.tsx:703` |
+| `jsx-a11y/no-noninteractive-element-interactions`, `jsx-a11y/no-noninteractive-tabindex` | Key handlers and `tabIndex` on the chart frame; an accessibility decision, not a lint one | `src/screens/progress/ChartFrame.tsx:84`, `:88` |
+
+Two overrides, each for one known site:
+
+- `e2e/**` turns `react/rules-of-hooks` off: Playwright's fixture callback is named `use` (`e2e/fixtures.ts:23`), which the rule reads as a hook.
+- `src/screens/Gates.tsx` turns `react/exhaustive-deps` off: line 578 passes `[value === null]` as a dependency array, on purpose (move focus when the field opens or closes). The cost is that a missing dependency elsewhere in that one file goes unreported until the line is rewritten to a named value; the override goes then.
+
+Each "off" row is a task for the owner of the file named: fix the site or keep it with an inline `oxlint-disable-next-line` and a reason, then turn the rule back on. Sixteen sites in all.
+
+Not enabled, and it needs the owner's yes because it is a new devDependency: type-aware linting (`oxlint-tsgolint`, for `typescript/no-floating-promises`). `src/` fires promises and forgets them with `void` in many places, 11 of them `void write(...)` in the Session runner; a rejected promise there is a lost log line, and only a type-aware rule can see it.
+
+## TypeScript
+
+`noImplicitReturns` and `noUncheckedSideEffectImports` are on in all three projects (app, node, e2e); both produced 0 errors when added. `exactOptionalPropertyTypes` is not: 16 errors, each a judgment about `undefined` against "absent" in a stored shape.

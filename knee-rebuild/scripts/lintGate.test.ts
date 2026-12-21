@@ -15,11 +15,29 @@ const OXLINT = join(ROOT, 'node_modules', '.bin', 'oxlint')
 const lintScript = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts['lint'] ?? ''
 
 const FIXTURES: Record<string, { source: string; rule: string | null }> = {
+  // The new JSX transform needs no React import, and the status and radio roles are deliberate.
   'clean.tsx': {
-    source: "import { useState } from 'react'\nexport function Clean({ items }: { items: string[] }) {\n  const [n] = useState(0)\n  return <ul>{items.map((i) => <li key={i}>{i}{n}</li>)}</ul>\n}\n",
+    source: "import { useState } from 'react'\nexport function Clean({ items }: { items: string[] }) {\n  const [n] = useState(0)\n  return <ul>{items.map((i) => <li key={i}>{i}{n}</li>)}<li role=\"status\">ok</li></ul>\n}\n",
     rule: null,
   },
   'debugger.ts': { source: 'export function stop(): void {\n  debugger\n}\n', rule: 'no-debugger' },
+  'conditionalHook.tsx': {
+    source: "import { useState } from 'react'\nexport function Probe({ on }: { on: boolean }) {\n  if (on) return null\n  const [n] = useState(0)\n  return <p>{n}</p>\n}\n",
+    rule: 'rules-of-hooks',
+  },
+  'missingDependency.tsx': {
+    source: "import { useEffect } from 'react'\nexport function Probe({ n, tell }: { n: number; tell: (n: number) => void }) {\n  useEffect(() => {\n    tell(n)\n  }, [tell])\n  return null\n}\n",
+    rule: 'exhaustive-deps',
+  },
+  'missingKey.tsx': {
+    source: 'export function Probe({ items }: { items: string[] }) {\n  return <ul>{items.map((i) => <li>{i}</li>)}</ul>\n}\n',
+    rule: 'jsx-key',
+  },
+  'missingAlt.tsx': { source: 'export function Probe() {\n  return <img src="/icon-192.png" />\n}\n', rule: 'alt-text' },
+  'clickOnDiv.tsx': {
+    source: 'export function Probe({ go }: { go: () => void }) {\n  return <div onClick={go}>Go</div>\n}\n',
+    rule: 'click-events-have-key-events',
+  },
 }
 
 let dir = ''
