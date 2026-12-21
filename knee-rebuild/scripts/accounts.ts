@@ -10,9 +10,9 @@
  * The npm script sets NODE_USE_ENV_PROXY=1 so Node's fetch uses a configured HTTPS proxy.
  */
 import { neon } from '@neondatabase/serverless'
-import { PEPPER_CHECK_KEY, adminExists, clearAttempts, endSessions, insertBootstrapAdmin, listAccounts, migrate, mintAccount, neonDb, readMeta, recodeAccount, revokeAccount, type Db, type MakeSql } from '../api/_accounts.ts'
+import { PEPPER_CHECK_KEY, accountById, adminExists, clearAttempts, endSessions, insertBootstrapAdmin, listAccounts, migrate, mintAccount, neonDb, readMeta, recodeAccount, restoreAccount, revokeAccount, type Db, type MakeSql } from '../api/_accounts.ts'
 import { formatCode, generateCode, hashCode, pepperCheck } from '../api/_code.ts'
-import { USAGE, formatList, parseCommand, secretProblem } from './accounts.lib.ts'
+import { USAGE, formatList, parseCommand, revokeRefusal, secretProblem } from './accounts.lib.ts'
 
 const now = () => Math.floor(Date.now() / 1000)
 const out = (text: string) => process.stdout.write(`${text}\n`)
@@ -67,8 +67,16 @@ async function run(argv: readonly string[]): Promise<number> {
       await clearAttempts(db)
       out('The redeem rate limit is cleared.')
       return 0
-    case 'revoke':
-      out((await revokeAccount(db, command.id, now())) ? `Revoked ${command.id}: its code redeems nothing, and its sessions end on their next call.` : 'No live account has that id.')
+    case 'revoke': {
+      // The admin account is only revoked on purpose: a slip there drops both of Shawn's contexts to tester mode.
+      const refusal = revokeRefusal(await accountById(db, command.id), command.admin)
+      if (refusal) return fail(refusal)
+      out((await revokeAccount(db, command.id, now())) ? `Revoked ${command.id}: its code redeems nothing, and its sessions end on their next call. To undo: restore ${command.id}.` : 'No live account has that id.')
+      return 0
+    }
+    case 'restore':
+      if (!(await restoreAccount(db, command.id))) return fail('No revoked account has that id.')
+      out(`Restored ${command.id}: its code redeems again, and the sessions it had before the revoke work again. If it was revoked for a lost phone or a code someone saw, run sign-out or recode next.`)
       return 0
     case 'sign-out':
       if (!(await endSessions(db, command.id))) return fail('No account has that id.')

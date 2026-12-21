@@ -88,6 +88,8 @@ Every value marked **(Sensitive)** is write-only in Vercel once saved. **Save ea
 10. **List accounts:** `npm run accounts -- list`. It shows id, name, role, made, revoked and last seen, but never a code.
 11. **Revoke one:** `npm run accounts -- revoke <id>`.
     - It takes effect on that phone's next `/api` call, and the code redeems nothing after that.
+    - **Undo it:** `npm run accounts -- restore <id>`. The code redeems again, and the sessions the account had before the revoke work again. If the revoke was for a lost phone or a code someone saw, follow it with `sign-out <id>` or `recode <id>` (step 12).
+    - **Your own (admin) account is refused** unless you add `--admin`. Revoking it signs out Safari and the home-screen app, and each then runs the program as written (no loads, no readings, no red-flag stop) until an admin signs in again. A revoked admin still holds the one admin place, so neither `bootstrap` nor a new `AUTH_BOOTSTRAP_CODE` can make another: `restore <id>` is the way back.
     - Their Strava authorization stays at Strava until they remove it at strava.com/settings/apps. Check the athlete count on your Strava API app's page, because the self-serve cap is 10.
 12. **Sign one account out everywhere:** `npm run accounts -- sign-out <id>`.
     - Every context signed in as that account reads signed out on its next `/api` call and types the code again. The code still works.

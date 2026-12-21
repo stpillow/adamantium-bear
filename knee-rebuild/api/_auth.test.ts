@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { PEPPER_CHECK_KEY, accountById, endSessions, findByCodeHash, listAccounts, mintAccount, readMeta, recodeAccount, recordAttempt, revokeAccount, type Db, type MakeSql, liveDb, forgetLiveDb } from './_accounts.ts'
+import { PEPPER_CHECK_KEY, accountById, endSessions, findByCodeHash, listAccounts, mintAccount, readMeta, recodeAccount, recordAttempt, restoreAccount, revokeAccount, type Db, type MakeSql, liveDb, forgetLiveDb } from './_accounts.ts'
 import { checkSymbol, formatCode, hashCode, pepperCheck } from './_code.ts'
 import { PER_CLIENT_LIMIT, handle } from './auth.ts'
 import { seal, sealSession, unseal, type AuthEnv } from './_session.ts'
@@ -353,6 +353,21 @@ describe('the bootstrap code', () => {
     await redeem(BOOT, {}, env)
     const res = await redeem(OTHER, {}, { ...env, AUTH_BOOTSTRAP_CODE: OTHER })
     expect(res.status).toBe(401)
+    expect((await listAccounts(db)).length).toBe(1)
+  })
+
+  it('a revoked admin’s code redeems nothing, a fresh bootstrap code makes no second admin, and a restore brings the first back', async () => {
+    const first = await redeem(BOOT, {}, env)
+    const session = jar(first)
+    const [admin] = await listAccounts(db)
+    await revokeAccount(db, admin!.id, NOW + 1)
+    expect((await redeem(BOOT, {}, ENV, NOW + 2)).status).toBe(401)
+    expect((await redeem(OTHER, {}, { ...ENV, AUTH_BOOTSTRAP_CODE: OTHER }, NOW + 3)).status).toBe(401)
+    expect(await (await call(request('me', { cookie: session }), ENV, NOW + 4)).json()).toEqual({ configured: true, signedIn: false })
+    expect(await restoreAccount(db, admin!.id)).toBe(true)
+    expect(await (await redeem(BOOT, {}, ENV, NOW + 5)).json()).toEqual({ configured: true, signedIn: true, name: 'Shawn', role: 'admin' })
+    // The session from before the revoke opens again too: a restore undoes the revoke, nothing more.
+    expect(await (await call(request('me', { cookie: session }), ENV, NOW + 6)).json()).toEqual({ configured: true, signedIn: true, name: 'Shawn', role: 'admin' })
     expect((await listAccounts(db)).length).toBe(1)
   })
 

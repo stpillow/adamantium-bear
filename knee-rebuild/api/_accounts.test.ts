@@ -19,6 +19,7 @@ import {
   readMeta,
   recodeAccount,
   recordAttempt,
+  restoreAccount,
   revokeAccount,
   touchLastSeen,
   writeMeta,
@@ -93,6 +94,27 @@ describe('the statements', () => {
     expect(await revokeAccount(db, 'nobody', NOW)).toBe(false)
     expect((await findByCodeHash(db, H('2')))?.revoked).toBe(true)
     expect(await recodeAccount(db, 'a', H('3'))).toBe(false)
+  })
+
+  it('restoreAccount brings a revoked account back once; a live or unknown id is left alone', async () => {
+    await tester('a', H('1'))
+    expect(await restoreAccount(db, 'a')).toBe(false)
+    await revokeAccount(db, 'a', NOW)
+    expect(await restoreAccount(db, 'a')).toBe(true)
+    expect(await accountById(db, 'a')).toMatchObject({ revoked: false, session_epoch: 0 })
+    expect((await listAccounts(db))[0]?.revoked).toBeNull()
+    expect(await restoreAccount(db, 'a')).toBe(false)
+    expect(await restoreAccount(db, 'nobody')).toBe(false)
+  })
+
+  it('a revoked admin still holds the one admin place, so only restoreAccount brings an admin back', async () => {
+    expect(await insertBootstrapAdmin(db, { id: 'adm', name: 'Shawn', hash: H('1'), at: NOW })).not.toBeNull()
+    await revokeAccount(db, 'adm', NOW + 1)
+    expect(await adminExists(db)).toBe(true)
+    expect(await insertBootstrapAdmin(db, { id: 'adm2', name: 'Shawn', hash: H('2'), at: NOW + 2 })).toBeNull()
+    expect(await recodeAccount(db, 'adm', H('3'))).toBe(false)
+    expect(await restoreAccount(db, 'adm')).toBe(true)
+    expect(await accountById(db, 'adm')).toMatchObject({ role: 'admin', revoked: false })
   })
 
   it('recodeAccount and endSessions each move the session epoch on by one; endSessions leaves the code alone', async () => {

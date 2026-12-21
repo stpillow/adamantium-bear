@@ -217,6 +217,11 @@ export async function revokeAccount(db: Db, id: string, at: number): Promise<boo
   return (await db.query('UPDATE accounts SET revoked_at = to_timestamp($2) WHERE id = $1 AND revoked_at IS NULL RETURNING id', [id, at])).length === 1
 }
 
+/** Undoes a revoke (`npm run accounts -- restore <id>`): the code redeems again and sessions from before the revoke are honoured again. True when it restored a revoked account. */
+export async function restoreAccount(db: Db, id: string): Promise<boolean> {
+  return (await db.query('UPDATE accounts SET revoked_at = NULL WHERE id = $1 AND revoked_at IS NOT NULL RETURNING id', [id])).length === 1
+}
+
 /** A new code for a live account, in one statement with the epoch: the old code stops working and every session it made ends. */
 export async function recodeAccount(db: Db, id: string, hash: string): Promise<boolean> {
   return (await db.query('UPDATE accounts SET code_hash = $2, session_epoch = session_epoch + 1 WHERE id = $1 AND revoked_at IS NULL RETURNING id', [id, hash])).length === 1
