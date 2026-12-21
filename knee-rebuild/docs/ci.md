@@ -49,6 +49,7 @@ Each of its pull requests runs the gate above. It does nothing until the owner s
 
 - `"installCommand": "npm ci"`: exactly the lockfile. `npm install`, Vercel's default beside a `package-lock.json`, repairs a lockfile that disagrees with `package.json` instead of failing.
 - `"buildCommand": "npm run build"`: the package's own script, which ends in the bundle check. A Build Command typed into the dashboard can no longer skip it.
+- `"functions"`: `api/auth.ts` and `api/strava.ts`, each `"maxDuration": 15` (Vercel's "Configuring maximum duration": keys are paths or globs from the project root, `api/hello.ts` and `api/*.js` being its own examples). Neither function sets a timeout on what it calls, so without this a hung Neon or Strava connection holds an invocation until the platform's default, minutes later. The longest honest path is a Strava import: a token refresh and at most three pages of activities. The two are named, not globbed, so the underscore files and tests beside them are not in the pattern, and a renamed function fails the build instead of losing its limit. First deploy after this: check the preview's `/api/strava?action=status` and `/api/auth?action=me` answer JSON, as `docs/review-plan.md`'s exit asks of any `api/` change.
 - Node: `package.json`'s `engines.node` is `22.x`, one major, where `>=22` let the build and the two functions move to a new major on Vercel's schedule. `.nvmrc` carries the same number for CI and for `nvm use`. Moving to 24 is a two-line change (`engines`, `.nvmrc`) and a green gate.
 
 ## Response headers

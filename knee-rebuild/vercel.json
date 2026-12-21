@@ -3,6 +3,14 @@
   "framework": "vite",
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
+  "functions": {
+    "api/auth.ts": {
+      "maxDuration": 15
+    },
+    "api/strava.ts": {
+      "maxDuration": 15
+    }
+  },
   "rewrites": [
     {
       "source": "/((?!api/|assets/).*)",

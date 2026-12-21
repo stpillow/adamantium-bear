@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -12,6 +12,7 @@ interface VercelConfig {
   buildCommand?: string
   rewrites?: { source: string; destination: string }[]
   headers?: { source: string; headers: { key: string; value: string }[] }[]
+  functions?: Record<string, { maxDuration?: number }>
 }
 const read = (file: string): string => readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8')
 const config = JSON.parse(read('vercel.json')) as VercelConfig
@@ -84,5 +85,13 @@ describe('what Vercel sends', () => {
   })
   it('the SPA fallback answers neither a missing /assets/ file nor /api/ with the page', () => {
     expect(config.rewrites).toEqual([{ source: '/((?!api/|assets/).*)', destination: '/index.html' }])
+  })
+})
+
+describe('the two functions', () => {
+  it('each named, each given 15 seconds: a hung upstream ends there, not at the platform’s default', () => {
+    const deployed = readdirSync(fileURLToPath(new URL('../api', import.meta.url))).filter((f) => f.endsWith('.ts') && !f.startsWith('_') && !f.endsWith('.test.ts'))
+    expect(deployed.sort()).toEqual(['auth.ts', 'strava.ts'])
+    expect(config.functions).toEqual(Object.fromEntries(deployed.map((f) => [`api/${f}`, { maxDuration: 15 }])))
   })
 })
