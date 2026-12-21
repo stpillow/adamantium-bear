@@ -87,6 +87,13 @@ describe('Strava pieces', () => {
       max_heartrate: 171,
     })
   })
+  it('keeps a field only when it is text, a finite number or null: an object, a list or a flag where a value belongs is left out', () => {
+    expect(trim({ id: { evil: 1 }, name: ['x'], sport_type: true, distance: '5000', moving_time: Number.NaN, start_date_local: 42, perceived_exertion: null, max_heartrate: Number.POSITIVE_INFINITY })).toEqual({
+      distance: '5000',
+      start_date_local: 42,
+      perceived_exertion: null,
+    })
+  })
   it('refreshes a token that expires within a minute, keeping the rotated refresh token', async () => {
     const { fetcher, calls } = fakeStrava({ 'https://www.strava.com/oauth/token': tokenResponse(tokens({ access_token: 'a2', refresh_token: 'r2', expires_at: NOW + 21600 })) })
     expect(await fresh(ENV, tokens(), NOW, fetcher)).toEqual({ tokens: tokens(), refreshed: false })
@@ -142,6 +149,17 @@ describe('the flow', () => {
     const sent = calls.at(-1)?.init?.headers as Record<string, string> | undefined
     expect(sent?.Authorization).toBe('Bearer a1')
     expect(res.headers.get('set-cookie')).toBeNull()
+  })
+
+  it('activities leaves out anything in Strava’s list that isn’t an object, and answers 502 for a body that isn’t a list', async () => {
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const page = (body: unknown) => fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response(JSON.stringify(body)) }).fetcher
+    const mixed = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, page([1, 'x', null, ['y'], { id: 7, name: 'Run', athlete: { id: 9 } }]))
+    expect(mixed.status).toBe(200)
+    expect(await mixed.json()).toEqual({ activities: [{ id: 7, name: 'Run' }] })
+    const notList = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, page({ message: 'hello' }))
+    expect(notList.status).toBe(502)
+    expect(await notList.json()).toEqual({ error: 'Strava sent an unreadable list.' })
   })
 
   it('activities says so when Strava rate-limits, and asks to connect again when a refresh fails', async () => {

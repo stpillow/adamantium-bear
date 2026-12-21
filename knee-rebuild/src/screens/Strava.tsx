@@ -7,10 +7,10 @@ import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useHistory, useSettings } from '../db/hooks.ts'
 import { scheduledSession } from '../rules/calendar.ts'
-import { candidates, importedStravaIds, stravaActivityUrl, syncAfter, type Candidate } from '../rules/stravaImport.ts'
+import { candidates, importedStravaIds, readActivities, stravaActivityUrl, syncAfter, type Candidate } from '../rules/stravaImport.ts'
 import { runTypeFor } from '../rules/weekPlan.ts'
 import { dateChoices } from './RunLogger.helpers.ts'
-import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, resultLine, stravaPanel } from './Strava.helpers.ts'
+import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, droppedWords, resultLine, stravaPanel } from './Strava.helpers.ts'
 
 const LABEL = 'font-mono text-small uppercase tracking-[0.22em] text-on-dark-muted'
 
@@ -26,6 +26,8 @@ export function Strava({ result }: { result?: string | undefined }) {
   const history = useHistory()
   const [status, setStatus] = useState<StravaStatus | null>(null)
   const [list, setList] = useState<Candidate[] | null>(null)
+  // How many of Strava's rows the last Check couldn't read (src/rules/stravaImport.ts readActivities).
+  const [dropped, setDropped] = useState(0)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   // What ended the connection, in words: a Disconnect, or a Check that found Strava no longer accepts it.
@@ -78,8 +80,14 @@ export function Strava({ result }: { result?: string | undefined }) {
         setList(null)
         return
       }
+      const read = readActivities(answer.activities)
+      if (read === null) {
+        setProblem('Strava could not be read: the import answered without a list.')
+        return
+      }
+      setDropped(read.dropped)
       setList(
-        candidates(answer.activities, importedStravaIds(history.runs), {
+        candidates(read.activities, importedStravaIds(history.runs), {
           dates,
           scheduledRun: (date) => {
             const session = scheduledSession(date, settings.startDate, PROGRAM.weeklyTemplate, history.sessionMoves).session
@@ -135,6 +143,7 @@ export function Strava({ result }: { result?: string | undefined }) {
             {busy ? 'Reading Strava…' : `Check Strava for the last ${dates.length} days`}
           </Button>
           {list !== null && list.length === 0 ? <p className="text-body text-on-dark-dim">Nothing new: every activity in those days is already logged.</p> : null}
+          {list !== null && droppedWords(dropped) ? <p className="text-body text-on-dark-dim">{droppedWords(dropped)}</p> : null}
           {list !== null && list.length > 0 ? (
             <ol className="flex flex-col">
               {list.map((c) => {

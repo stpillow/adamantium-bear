@@ -65,6 +65,11 @@ describe('stravaActivities', () => {
     expect(calls[0]?.init?.credentials).toBe('same-origin')
     expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal)
   })
+  it('an answer that isn’t JSON (a platform page, the app shell) or carries no list is a problem to say, never a list', async () => {
+    await expect(stravaActivities(0, answer(200, '<!doctype html>', 'text/html').fetcher)).rejects.toThrow('the import answered 200')
+    await expect(stravaActivities(0, answer(504, '<html>Gateway Timeout</html>', 'text/html').fetcher)).rejects.toThrow('the import answered 504')
+    expect(await stravaActivities(0, answer(200, { hello: 1 }).fetcher)).toEqual({ kind: 'ok', activities: undefined })
+  })
   it('reads a 401 that says connected false as the connection being gone, with the function’s sentence', async () => {
     expect(await stravaActivities(0, answer(401, { error: 'Strava no longer accepts this connection; connect again.', connected: false }).fetcher)).toEqual({
       kind: 'disconnected',

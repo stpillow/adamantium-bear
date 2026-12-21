@@ -70,6 +70,12 @@ export function needsWords(needs: readonly string[], guessed: readonly 'type'[] 
   return checks.length === 0 ? waits : `${waits} Check it: ${checks.join(' and ')}.`
 }
 
+/** How many of Strava's activities couldn't be read and were left out of the list, in words; null when every one read. */
+export function droppedWords(dropped: number): string | null {
+  if (dropped <= 0) return null
+  return dropped === 1 ? '1 activity could not be read and was left out.' : `${dropped} activities could not be read and were left out.`
+}
+
 /** After Disconnect: whether Strava confirmed it, and where to remove the app by hand when it didn't. */
 export function disconnectWords(revoked: boolean): string {
   return revoked

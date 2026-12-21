@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { joinTime } from './RunLogger.helpers.ts'
-import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, needsWords, resultLine, resultWords, stravaPanel } from './Strava.helpers.ts'
+import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, droppedWords, needsWords, resultLine, resultWords, stravaPanel } from './Strava.helpers.ts'
 
 describe('resultWords', () => {
   it('says what came back from the consent page', () => {
@@ -25,6 +25,14 @@ describe('disconnectWords', () => {
   it('says whether Strava confirmed the disconnect, and where to finish it by hand', () => {
     expect(disconnectWords(true)).toMatch(/can no longer read/)
     expect(disconnectWords(false)).toMatch(/My Apps/)
+  })
+})
+
+describe('droppedWords', () => {
+  it('says how many activities couldn’t be read, and nothing when all could', () => {
+    expect(droppedWords(0)).toBeNull()
+    expect(droppedWords(1)).toBe('1 activity could not be read and was left out.')
+    expect(droppedWords(3)).toBe('3 activities could not be read and were left out.')
   })
 })
 

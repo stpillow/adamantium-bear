@@ -92,8 +92,12 @@ export function scopeGranted(scope: string | null): boolean {
 /** What the PWA needs of an activity, and nothing more: the summary's average and max heart rate come through (metrics phase 2); maps, GPS and heart-rate streams still don't. */
 export function trim(a: Record<string, unknown>): Record<string, unknown> {
   const keep = ['id', 'name', 'sport_type', 'type', 'distance', 'moving_time', 'elapsed_time', 'start_date_local', 'perceived_exertion', 'workout_type', 'average_heartrate', 'max_heartrate']
-  return Object.fromEntries(keep.filter((k) => a[k] !== undefined).map((k) => [k, a[k]]))
+  // Text, a finite number or null only: nothing nested is passed on, whatever Strava (or something answering as Strava) sent in a field's place.
+  const plain = (v: unknown) => v === null || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v))
+  return Object.fromEntries(keep.filter((k) => plain(a[k])).map((k) => [k, a[k]]))
 }
+
+const isRow = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /**
  * Why a token request failed. Only `refused` means the grant is dead: Strava's token endpoint answered
@@ -321,9 +325,10 @@ export async function handle(
               return json({ error: 'Strava no longer accepts this connection; connect again.', connected: false }, 401, { 'Set-Cookie': cookie(AUTH_COOKIE, '', 0) })
             }
             if (!res.ok) return json({ error: `Strava answered ${res.status}.` }, 502, headers)
-            const batch = (await res.json()) as Record<string, unknown>[]
+            const batch = (await res.json()) as unknown
             if (!Array.isArray(batch)) return json({ error: 'Strava sent an unreadable list.' }, 502, headers)
-            activities.push(...batch.map(trim))
+            // The page's length, not the kept rows', decides whether there is another page.
+            activities.push(...batch.filter(isRow).map(trim))
             if (batch.length < PER_PAGE) break
           }
         } catch (e: unknown) {

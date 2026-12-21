@@ -1,4 +1,4 @@
-import type { RunDraft, StravaActivity } from '../rules/stravaImport.ts'
+import type { RunDraft } from '../rules/stravaImport.ts'
 
 /*
  * The PWA's side of the Strava import: three calls to its own /api/strava function (never to Strava,
@@ -69,8 +69,12 @@ export async function stravaStatus(fetcher: typeof fetch = fetch, timeoutMs = ST
 /** The page that starts Strava's consent: a full navigation, so the function can redirect. */
 export const STRAVA_CONNECT_URL = `${BASE}?action=connect`
 
-/** What a Check came back with: the list, or word that this phone's connection is gone (the function has cleared its cookie). */
-export type ActivitiesAnswer = { kind: 'ok'; activities: StravaActivity[] } | { kind: 'disconnected'; words: string }
+/**
+ * What a Check came back with: the list as the function sent it, unchecked (src/rules/stravaImport.ts
+ * `readActivities` reads it row by row), or word that this phone's connection is gone (the function
+ * has cleared its cookie).
+ */
+export type ActivitiesAnswer = { kind: 'ok'; activities: unknown } | { kind: 'disconnected'; words: string }
 
 /**
  * The activities since `after`. A 401 that says `connected: false` (never connected, a renewal Strava
@@ -83,7 +87,9 @@ export async function stravaActivities(after: number, fetcher: typeof fetch = fe
     const body = (await res.clone().json().catch(() => ({}))) as { error?: unknown; connected?: unknown }
     if (body.connected === false) return { kind: 'disconnected', words: typeof body.error === 'string' ? body.error : 'Strava is no longer connected; connect again.' }
   }
-  return { kind: 'ok', activities: (await readJson<{ activities: StravaActivity[] }>(res)).activities }
+  // Anything but JSON is not the function's answer: a platform error page, or the app shell where no function is deployed.
+  if (!(res.headers.get('content-type') ?? '').includes('application/json')) throw new Error(`the import answered ${res.status}`)
+  return { kind: 'ok', activities: (await readJson<{ activities?: unknown }>(res)).activities }
 }
 
 /** Disconnects; true when Strava confirmed the revoke, false when only this phone's cookie went. */
