@@ -205,6 +205,15 @@ interface StateSeal {
 const STATE_CONTEXT = 'kr-strava-state'
 const STATE_MAX_AGE = 600
 
+/** The methods each action takes, and nothing else (status also answers a HEAD, for an uptime check). */
+const METHODS: Record<string, readonly string[]> = {
+  status: ['GET', 'HEAD'],
+  connect: ['GET'],
+  callback: ['GET'],
+  activities: ['GET'],
+  disconnect: ['POST'],
+}
+
 /** The whole function, with its environment, clock and fetch passed in so tests can drive it. */
 export async function handle(
   request: Request,
@@ -215,6 +224,9 @@ export async function handle(
 ): Promise<Response> {
   const url = new URL(request.url)
   const action = url.searchParams.get('action')
+  // A method an action doesn't take is refused first, naming the ones it does (RFC 9110 section 15.5.6), before the gate wakes the database.
+  const allowed = action !== null && Object.hasOwn(METHODS, action) ? METHODS[action] : undefined
+  if (allowed && !allowed.includes(request.method)) return json({ error: `Use ${allowed.join(' or ')}.` }, 405, { Allow: allowed.join(', ') })
   // The /api gate (M-U2). Off is today's behaviour, untouched; broken fails closed.
   const mode = accountsMode(env)
   let sub: string | null = null
@@ -299,8 +311,10 @@ export async function handle(
 
       case 'activities': {
         if (!auth) return json({ error: 'Not connected to Strava.', connected: false }, 401)
-        const after = Number(url.searchParams.get('after'))
-        if (!Number.isInteger(after) || after < 0) return json({ error: 'after must be epoch seconds.' }, 400)
+        // Read as text: Number() would take a missing or blank one as 0 (everything since 1970), and hex and exponent forms as numbers.
+        const given = url.searchParams.getAll('after')
+        if (given.length !== 1 || !/^\d{1,10}$/.test(given[0] ?? '')) return json({ error: 'after must be epoch seconds.' }, 400)
+        const after = Number(given[0])
         let current: { tokens: Tokens; refreshed: boolean }
         try {
           current = await fresh(env, auth, now(), fetcher, limits())
@@ -339,7 +353,6 @@ export async function handle(
       }
 
       case 'disconnect': {
-        if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405)
         // The cookie goes either way; `revoked` says whether Strava took the revoke, which needs a live token, so an expired one is renewed first.
         // oauth/deauthorize is announced to give way to oauth/revoke in 2027.
         let revoked = false

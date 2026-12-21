@@ -151,6 +151,41 @@ describe('the flow', () => {
     expect(res.headers.get('set-cookie')).toBeNull()
   })
 
+  it('after must be plain epoch seconds: missing, empty, hex, exponent, signed and overlong forms are refused before Strava is asked', async () => {
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const { fetcher, calls } = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('[]') })
+    const ask = (query: string) => handle(req(`/api/strava?action=activities${query}`, { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, fetcher)
+    for (const bad of ['', '&after=', '&after=%20', '&after=0x10', '&after=1e21', '&after=9007199254740993', '&after=-1', '&after=+5', '&after=1.5', '&after=12%2034', '&after=1&after=2x']) {
+      const res = await ask(bad)
+      expect(res.status, bad).toBe(400)
+      expect(await res.json(), bad).toEqual({ error: 'after must be epoch seconds.' })
+    }
+    expect(calls).toHaveLength(0)
+    expect((await ask('&after=0')).status).toBe(200)
+    expect((await ask('&after=1799000000')).status).toBe(200)
+    expect(calls.map((c) => new URL(c.url).searchParams.get('after'))).toEqual(['0', '1799000000'])
+  })
+
+  it('each action takes its own method only, and a refusal names it in Allow (RFC 9110 15.5.6), before anything else is read', async () => {
+    const { fetcher, calls } = fakeStrava({})
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const refused = async (action: string, method: string) => {
+      const res = await handle(req(`/api/strava?action=${action}&after=0`, { method, cookies: `kr_strava=${sealed}; kr_strava_state=s1` }), ENV, () => NOW, fetcher)
+      return [res.status, res.headers.get('allow'), res.headers.getSetCookie().length]
+    }
+    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
+      for (const action of ['status', 'connect', 'callback', 'activities']) expect(await refused(action, method), `${method} ${action}`).toEqual([405, action === 'status' ? 'GET, HEAD' : 'GET', 0])
+    }
+    for (const action of ['connect', 'callback', 'activities']) expect(await refused(action, 'HEAD'), `HEAD ${action}`).toEqual([405, 'GET', 0])
+    for (const method of ['GET', 'HEAD', 'PUT', 'DELETE']) expect(await refused('disconnect', method), `${method} disconnect`).toEqual([405, 'POST', 0])
+    expect(calls).toHaveLength(0)
+    // The methods in use still answer; status also answers a HEAD (an uptime check).
+    expect((await handle(req('/api/strava?action=status', { method: 'HEAD' }), ENV)).status).toBe(200)
+    expect((await handle(req('/api/strava?action=status'), ENV)).status).toBe(200)
+    // An action the function doesn't have is still a 404, whatever the method.
+    expect((await handle(req('/api/strava?action=nope', { method: 'DELETE' }), ENV)).status).toBe(404)
+  })
+
   it('activities leaves out anything in Strava’s list that isn’t an object, and answers 502 for a body that isn’t a list', async () => {
     const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
     const page = (body: unknown) => fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response(JSON.stringify(body)) }).fetcher
@@ -357,6 +392,13 @@ describe('with accounts (M-U2)', () => {
   const reqH = (path: string, init: { method?: string; headers?: Record<string, string> } = {}) => new Request(`${ORIGIN}${path}`, init)
   const signedIn = async (sub = 't1', env: FunctionEnv = ACC) => `kr_session=${await sealSession(sub, env, NOW)}`
   const run = (r: Request, env: FunctionEnv = ACC, fetcher: typeof fetch = fakeStrava({}).fetcher, d: () => Promise<Db> = getDb) => handle(r, env, () => NOW, fetcher, d)
+
+  it('a wrong method is refused before the account check wakes the database', async () => {
+    for (const [action, method, allow] of [['status', 'POST', 'GET, HEAD'], ['activities', 'DELETE', 'GET'], ['connect', 'POST', 'GET'], ['callback', 'POST', 'GET'], ['disconnect', 'GET', 'POST']] as const) {
+      const res = await run(reqH(`/api/strava?action=${action}`, { method, headers: { cookie: await signedIn() } }), ACC, fakeStrava({}).fetcher, noDb)
+      expect([res.status, res.headers.get('allow')], `${method} ${action}`).toEqual([405, allow])
+    }
+  })
 
   it('signed out: status, activities and disconnect need an account, and connect goes back to say so', async () => {
     for (const path of ['/api/strava?action=status', '/api/strava?action=activities&after=0']) {
