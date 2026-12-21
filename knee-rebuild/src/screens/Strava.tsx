@@ -10,9 +10,22 @@ import { scheduledSession } from '../rules/calendar.ts'
 import { candidates, importedStravaIds, readActivities, stravaActivityUrl, syncAfter, type Candidate } from '../rules/stravaImport.ts'
 import { runTypeFor } from '../rules/weekPlan.ts'
 import { dateChoices } from './RunLogger.helpers.ts'
-import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, droppedWords, importProblemWords, resultLine, stravaPanel } from './Strava.helpers.ts'
+import { DISCONNECTED, accountNeededWords, candidateWords, checkOutcomeWords, disconnectWords, importProblemWords, resultLine, stravaPanel } from './Strava.helpers.ts'
 
 const LABEL = 'font-mono text-small uppercase tracking-[0.22em] text-on-dark-muted'
+
+/**
+ * The screen's status message (WCAG 2.2 SC 4.1.3): what came back from Strava's consent page, or what
+ * ended the connection. Always mounted, from the first render on, so a screen reader hears the words
+ * when they arrive; empty, it takes no room (the margin gives back the Screen's gap).
+ */
+function StatusLine({ line }: { line: string | null }) {
+  return (
+    <div role="status" className={line ? undefined : '-mb-6'}>
+      {line ? <p className="text-body text-on-dark">{line}</p> : null}
+    </div>
+  )
+}
 
 /**
  * Import from Strava (`#/strava`, Nov 6; PROGRAM-QUESTIONS 142): connect once, then Check Strava lists
@@ -52,7 +65,7 @@ export function Strava({ result }: { result?: string | undefined }) {
   if (settings === undefined || history === undefined || status === null) {
     return (
       <Screen title="Import from Strava" lead="Checking the connection…">
-        {null}
+        <StatusLine line={null} />
       </Screen>
     )
   }
@@ -113,11 +126,11 @@ export function Strava({ result }: { result?: string | undefined }) {
   }
   const came = resultLine(result, status, left !== null)
   const panel = stravaPanel(status)
+  const outcome = checkOutcomeWords(list === null ? null : list.length, dropped)
 
   return (
     <Screen title="Import from Strava" lead="Bring in runs, elliptical and rowing sessions you recorded on Strava.">
-      {came ? <p className="text-body text-on-dark">{came}</p> : null}
-      {left ? <p className="text-body text-on-dark">{left}</p> : null}
+      <StatusLine line={left ?? came} />
       {status.account ? (
         <div className="flex flex-col gap-3">
           <p className="text-body text-on-dark-dim">{accountNeededWords(status.account)}</p>
@@ -139,37 +152,45 @@ export function Strava({ result }: { result?: string | undefined }) {
           <Button variant="primary" wide disabled={busy} onClick={() => void check()}>
             {busy ? 'Reading Strava…' : `Check Strava for the last ${dates.length} days`}
           </Button>
-          {list !== null && list.length === 0 ? <p className="text-body text-on-dark-dim">Nothing new: every activity in those days is already logged.</p> : null}
-          {list !== null && droppedWords(dropped) ? <p className="text-body text-on-dark-dim">{droppedWords(dropped)}</p> : null}
-          {list !== null && list.length > 0 ? (
-            <ol className="flex flex-col">
-              {list.map((c) => {
-                const words = candidateWords(c)
-                return (
-                  <li key={c.activityId} className="flex flex-col gap-2 border-t border-on-dark-faint py-3">
-                    <span className="text-body font-medium text-on-dark wrap-anywhere">{words.title}</span>
-                    <span className="text-small text-on-dark-dim wrap-anywhere">{words.detail}</span>
-                    <div className="flex flex-wrap items-center gap-3">
-                      {c.kind === 'run' ? (
-                        <Button
-                          onClick={() => {
-                            handDraft(c.draft)
-                            navigate({ name: 'run' })
-                          }}
-                        >
-                          Log it
-                        </Button>
-                      ) : null}
-                      {c.kind === 'lift' ? <Button onClick={() => navigate({ name: 'preview', date: c.date })}>Open that day</Button> : null}
-                      <a href={stravaActivityUrl(c.activityId)} target="_blank" rel="noreferrer" className="tap inline-flex items-center text-small text-on-dark-dim underline underline-offset-4">
-                        View on Strava
-                      </a>
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          ) : null}
+          {/* What the Check found, as a status message mounted before any Check; busy while one is being read. Empty, it takes no room. */}
+          <div aria-busy={busy} className={outcome.length > 0 ? 'flex flex-col gap-4' : '-mb-4'}>
+            <div role="status" className="flex flex-col gap-4">
+              {outcome.map((line) => (
+                <p key={line} className="text-body text-on-dark-dim">
+                  {line}
+                </p>
+              ))}
+            </div>
+            {list !== null && list.length > 0 ? (
+              <ol className="flex flex-col">
+                {list.map((c) => {
+                  const words = candidateWords(c)
+                  return (
+                    <li key={c.activityId} className="flex flex-col gap-2 border-t border-on-dark-faint py-3">
+                      <span className="text-body font-medium text-on-dark wrap-anywhere">{words.title}</span>
+                      <span className="text-small text-on-dark-dim wrap-anywhere">{words.detail}</span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {c.kind === 'run' ? (
+                          <Button
+                            onClick={() => {
+                              handDraft(c.draft)
+                              navigate({ name: 'run' })
+                            }}
+                          >
+                            Log it
+                          </Button>
+                        ) : null}
+                        {c.kind === 'lift' ? <Button onClick={() => navigate({ name: 'preview', date: c.date })}>Open that day</Button> : null}
+                        <a href={stravaActivityUrl(c.activityId)} target="_blank" rel="noreferrer" className="tap inline-flex items-center text-small text-on-dark-dim underline underline-offset-4">
+                          View on Strava
+                        </a>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            ) : null}
+          </div>
           <Button variant="quiet" disabled={busy} onClick={() => void disconnect()}>
             Disconnect Strava
           </Button>

@@ -105,6 +105,18 @@ export function droppedWords(dropped: number): string | null {
   return dropped === 1 ? '1 activity could not be read and was left out.' : `${dropped} activities could not be read and were left out.`
 }
 
+/**
+ * What the last Check found, as the lines of the screen's status message under the button (WCAG 2.2
+ * SC 4.1.3): none before a Check; how many activities are listed, or that nothing is new; and how many
+ * rows were left out unread. "Nothing new" is only said when nothing was left out.
+ */
+export function checkOutcomeWords(found: number | null, dropped: number): string[] {
+  if (found === null) return []
+  const left = droppedWords(dropped)
+  if (found === 0) return [left ?? 'Nothing new: every activity in those days is already logged.']
+  return [found === 1 ? '1 activity found.' : `${found} activities found.`, ...(left ? [left] : [])]
+}
+
 /** After Disconnect: whether Strava confirmed it, and where to remove the app by hand when it didn't. */
 export function disconnectWords(revoked: boolean): string {
   return revoked

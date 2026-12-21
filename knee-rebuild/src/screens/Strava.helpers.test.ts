@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ImportFailure } from '../app/strava.ts'
 import { joinTime } from './RunLogger.helpers.ts'
-import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, droppedWords, importProblemWords, needsWords, resultLine, resultWords, stravaPanel } from './Strava.helpers.ts'
+import { DISCONNECTED, accountNeededWords, candidateWords, checkOutcomeWords, disconnectWords, droppedWords, importProblemWords, needsWords, resultLine, resultWords, stravaPanel } from './Strava.helpers.ts'
 
 describe('resultWords', () => {
   it('says what came back from the consent page', () => {
@@ -70,6 +70,22 @@ describe('droppedWords', () => {
     expect(droppedWords(0)).toBeNull()
     expect(droppedWords(1)).toBe('1 activity could not be read and was left out.')
     expect(droppedWords(3)).toBe('3 activities could not be read and were left out.')
+  })
+})
+
+describe('checkOutcomeWords: what a Check found, for the status line under the button', () => {
+  it('is empty before any Check', () => {
+    expect(checkOutcomeWords(null, 0)).toEqual([])
+    expect(checkOutcomeWords(null, 3)).toEqual([])
+  })
+  it('says how many activities were found, in words', () => {
+    expect(checkOutcomeWords(1, 0)).toEqual(['1 activity found.'])
+    expect(checkOutcomeWords(3, 0)).toEqual(['3 activities found.'])
+    expect(checkOutcomeWords(3, 2)).toEqual(['3 activities found.', '2 activities could not be read and were left out.'])
+  })
+  it('says nothing is new only when nothing was left out unread', () => {
+    expect(checkOutcomeWords(0, 0)).toEqual(['Nothing new: every activity in those days is already logged.'])
+    expect(checkOutcomeWords(0, 1)).toEqual(['1 activity could not be read and was left out.'])
   })
 })
 
