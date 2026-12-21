@@ -43,10 +43,11 @@ jobs:
           # Through env, never interpolated into the script.
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          # Run everything unless the base is known and nothing under knee-rebuild/ differs from it.
+          # Run everything unless the base is known and nothing the suite reads differs from it: knee-rebuild/, and the
+          # root files its tests guard (.github/ and .gitignore; scripts/workflows.test.ts, scripts/gitignore.test.ts).
           app=true
           if [ -n "$BASE" ] && ! printf '%s' "$BASE" | grep -Eq '^0+$' && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            if git diff --quiet "$BASE" HEAD -- knee-rebuild .github/workflows/knee-rebuild-ci.yml; then
+            if git diff --quiet "$BASE" HEAD -- knee-rebuild .github .gitignore; then
               app=false
             fi
           fi

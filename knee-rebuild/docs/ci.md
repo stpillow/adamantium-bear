@@ -8,7 +8,7 @@ What gates a change before it merges, what each gate proves, and what is deliber
 
 | Job | What it runs | Limit |
 |---|---|---|
-| `changes` | Compares the commit with its base (the pull request's base, or the commit before the push) for anything under `knee-rebuild/` or the workflow file. Unknown base: it says "changed" | 3 min |
+| `changes` | Compares the commit with its base (the pull request's base, or the commit before the push) for anything under `knee-rebuild/`, under `.github/` or in the root `.gitignore`: the app, and the root files the unit suite guards (`scripts/workflows.test.ts`, `scripts/gitignore.test.ts`), so a pull request that weakens one of those cannot pass with its guard skipped. Unknown base: it says "changed" | 3 min |
 | `check` | `npm ci --ignore-scripts`, `npm run check` (typecheck, lint, the unit suite), `npm run build` (the command Vercel runs, so the bundle check is in the gate) | 10 min |
 | `e2e` | `npm ci --ignore-scripts`, `npx playwright install --with-deps chromium` (the Chromium the pinned `@playwright/test` wants), `npm run e2e`. On a failure it uploads `test-results/` (traces and screenshots, which `playwright.config.ts` keeps on failure) for 7 days | 15 min |
 | `gate` | Always runs; fails unless `changes` succeeded and `check` and `e2e` each succeeded or were skipped | 2 min |

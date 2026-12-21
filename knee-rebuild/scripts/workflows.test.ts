@@ -77,7 +77,13 @@ describe('knee-rebuild-ci.yml', () => {
   it('has no workflow-level path filter: a required check a filter skips stays pending for ever', () => {
     expect(topLevel(text, 'on')).not.toMatch(/paths(?:-ignore)?:/)
     // The filter is the `changes` job instead, and the base commit reaches its script through env only.
-    expect(all['changes']).toMatch(/git diff --quiet "\$BASE" HEAD -- knee-rebuild \.github\/workflows\/knee-rebuild-ci\.yml/)
+    const compared = /git diff --quiet "\$BASE" HEAD -- (.+?);/.exec(all['changes'] ?? '')?.[1]?.split(' ') ?? []
+    expect(compared).toContain('knee-rebuild')
+    // Everything outside knee-rebuild/ that this suite reads is in the comparison too, or a pull request could weaken one of
+    // those files with the tests that guard it skipped and the gate green (scripts/gitignore.test.ts, and the two describes below).
+    for (const read of ['.gitignore', '.github/dependabot.yml', '.github/workflows/bootstrap-smoke-test.yml', '.github/workflows/knee-rebuild-ci.yml']) {
+      expect(compared.some((entry) => read === entry || read.startsWith(`${entry}/`)), read).toBe(true)
+    }
     for (const line of code(text)) if (/^\s+(?:run: |git |echo |if |npm |npx )/.test(line)) expect(line).not.toMatch(/\$\{\{\s*github\.(?:event|head_ref)/)
   })
   it('check runs the same check and build a milestone exits on, from a clean install without install scripts', () => {
