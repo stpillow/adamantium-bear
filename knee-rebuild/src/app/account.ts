@@ -54,12 +54,21 @@ export function timeoutSignal(ms: number): AbortSignal | undefined {
 }
 
 /** `fetcher` with a deadline on every call that brings no signal of its own. */
+/** One signal that ends when either does; where the engine can't join two (no AbortSignal.any), this call's own deadline. */
+function sooner(own: AbortSignal | undefined, theirs: AbortSignal | undefined): AbortSignal | undefined {
+  if (!own || !theirs) return own ?? theirs
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([own, theirs]) : own
+}
+
 function within(io: Pick<AccountIo, 'fetch' | 'deadline'>, ms: number): { fetch: typeof fetch; timedOut: () => boolean } {
   const signals: AbortSignal[] = []
   return {
     fetch: (input, init) => {
-      const signal = init?.signal ?? io.deadline(ms)
-      if (signal) signals.push(signal)
+      // This call's own deadline always applies: a caller that brings a signal of its own (the Strava
+      // client's longer wait, on Sign out's revoke) is ended by whichever runs out first, never by its own alone.
+      const own = io.deadline(ms)
+      if (own) signals.push(own)
+      const signal = sooner(own, init?.signal ?? undefined)
       return io.fetch(input, signal ? { ...init, signal } : init)
     },
     // Asked of the signal, not of the error: engines differ on what a timed-out fetch rejects with.
