@@ -100,7 +100,7 @@ function KoosBody({ today, entries }: { today: IsoDate; entries: readonly KoosEn
   return (
     <Screen title={TITLE} lead={KOOS_LEAD}>
       {KOOS_FORM_SECTIONS.map((section, index) => (
-        <section key={index} aria-label={section.name || section.subscale} className={SECTION}>
+        <section key={index} aria-label={section.name || undefined} className={SECTION}>
           {section.name ? (
             <h2 className="font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted">{section.name}</h2>
           ) : null}

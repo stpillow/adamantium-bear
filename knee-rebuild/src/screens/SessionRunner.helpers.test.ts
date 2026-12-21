@@ -18,6 +18,7 @@ import {
   countLabel,
   countWords,
   cuesWrittenFor,
+  slotRowName,
   doneWords,
   draftFromSet,
   durationWords,
@@ -621,5 +622,15 @@ describe('activeCardKey', () => {
   it('changes with the mode, so a flip remounts the card with the new mode’s draft (M-U3, PROGRAM-QUESTIONS 233)', () => {
     expect(activeCardKey({ ...base, mode: 'tester' })).not.toBe(activeCardKey({ ...base, mode: 'full' }))
     expect(activeCardKey({ ...base, mode: 'tester', editingId: 'x' })).not.toBe(activeCardKey({ ...base, mode: 'full', editingId: 'x' }))
+  })
+})
+
+describe('a row\'s name in This session', () => {
+  it('starts with the slot and the exercise, then says everything the row shows', () => {
+    expect(slotRowName('2', 'Seated leg curl', '3 × 10 at RPE 7', 'Done', 'Slow on the way back')).toBe('Slot 2: Seated leg curl · 3 × 10 at RPE 7, Done. Slow on the way back')
+  })
+  it('leaves out a status or a cue the row does not show', () => {
+    expect(slotRowName('1', 'Leg press, both legs', '3 × 12', '', undefined)).toBe('Slot 1: Leg press, both legs · 3 × 12')
+    expect(slotRowName('1', 'Leg press, both legs', '3 × 12', '', 'Stop at pain 4')).toBe('Slot 1: Leg press, both legs · 3 × 12. Stop at pain 4')
   })
 })

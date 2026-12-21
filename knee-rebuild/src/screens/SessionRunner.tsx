@@ -636,6 +636,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
       </div>
       {!late && sets.length === 0 && workout.status === 'in-progress' ? (
         <TimeWindow
+          level={2}
           minutes={minutes}
           onChange={(m) => {
             setMinutes(m)

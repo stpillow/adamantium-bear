@@ -338,6 +338,17 @@ export function durationWords(startedAt: string | undefined, finishedAt: string 
 }
 
 /**
+ * A row's name in "This session", for a screen reader and for voice control: "Slot 2: Seated leg
+ * curl", then everything the row shows (the written sets and reps, the status word, the cue), so
+ * what is heard is what is seen and the name holds the words a person would say to pick the row
+ * (WCAG 2.5.3).
+ */
+export function slotRowName(label: string, exerciseName: string, prescriptionText: string, statusWord: string, cue: string | undefined): string {
+  const head = `Slot ${label}: ${exerciseName} · ${prescriptionText}`
+  return [statusWord ? `${head}, ${statusWord}` : head, cue].filter(Boolean).join('. ')
+}
+
+/**
  * A slot's cues are program.md's words for the slot's own exercise. When another exercise runs (the
  * gym moved it, a swap chose it, the engine backed it off), they stay on screen, since some carry the
  * pain stop, labelled for the exercise they were written for: "Cues written for Leg press, both legs".
