@@ -1,0 +1,47 @@
+# Dependabot (knee-rebuild/docs/ci.md). It reads this file from the repository's DEFAULT branch, and
+# raises security updates against the default branch whatever `target-branch` says, so it does
+# nothing until Dependabot alerts are on and the default branch is main or dev (owner settings).
+# Every pull request it opens runs the Knee Rebuild CI gate.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /knee-rebuild
+    # Feature work goes to dev; main moves only by a release pull request.
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    # A release has to be a week old: time for a bad publish to be noticed and pulled.
+    cooldown:
+      default-days: 7
+    groups:
+      # What the phone and the two functions run.
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      # The toolchain. Majors of either kind arrive alone, to be read on their own.
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Pinned exactly: a minor moves the Chromium build every development machine has installed
+      # (playwright.config.ts). Patches keep the browser, so they still come.
+      - dependency-name: '@playwright/test'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+    commit-message:
+      prefix: chore(knee-rebuild)
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci

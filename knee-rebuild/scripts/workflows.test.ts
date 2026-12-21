@@ -111,3 +111,33 @@ describe('knee-rebuild-ci.yml', () => {
 describe('bootstrap-smoke-test.yml', () => {
   hardened('bootstrap-smoke-test.yml')
 })
+
+describe('dependabot.yml', () => {
+  const file = fileURLToPath(new URL('../../.github/dependabot.yml', import.meta.url))
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  /** Each `- package-ecosystem:` entry, by its ecosystem. */
+  const entries = Object.fromEntries(
+    text
+      .split(/^ {2}- (?=package-ecosystem:)/m)
+      .slice(1)
+      .map((e) => [/package-ecosystem: (\S+)/.exec(e)?.[1] ?? '', e]),
+  )
+
+  it('watches the app’s lockfile weekly, into dev, minor and patch updates grouped', () => {
+    const npm = entries['npm'] ?? ''
+    expect(npm).toMatch(/directory: \/knee-rebuild\n/)
+    expect(npm).toMatch(/target-branch: dev\n/)
+    expect(npm).toMatch(/interval: weekly\n/)
+    expect(npm).toMatch(/dependency-type: production\n\s+update-types: \[minor, patch\]/)
+    expect(npm).toMatch(/dependency-type: development\n\s+update-types: \[minor, patch\]/)
+  })
+  it('keeps the workflows’ SHA pins fresh, weekly', () => {
+    const actions = entries['github-actions'] ?? ''
+    expect(actions).toMatch(/directory: \/\n/)
+    expect(actions).toMatch(/interval: weekly\n/)
+  })
+  it('waits a week before taking a fresh release', () => {
+    for (const [name, entry] of Object.entries(entries)) expect(entry, name).toMatch(/cooldown:\n\s+default-days: 7\n/)
+    expect(Object.keys(entries).sort()).toEqual(['github-actions', 'npm'])
+  })
+})

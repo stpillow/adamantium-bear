@@ -34,6 +34,15 @@ Owner settings a session cannot make or read (the API answers 403), without whic
 2. Actions settings: default `GITHUB_TOKEN` permission read-only, and approval required for workflows on pull requests from outside collaborators (the repository is public).
 3. Dependabot alerts and security updates on, secret scanning and push protection on, and `main` (or `dev`) as the default branch: today it is a Claude working branch, and Dependabot, alerts and scheduled workflows all read the default branch.
 
+## Dependabot
+
+`.github/dependabot.yml`, two entries, both weekly into `dev`, both waiting until a release is 7 days old:
+
+- npm in `/knee-rebuild`: minor and patch updates in two grouped pull requests, production (what the phone and the two functions run) and development (the toolchain); a major arrives alone. `@playwright/test` takes patches only: it is pinned exactly because a minor moves the Chromium build the development machines have installed, so a minor is a hand change (bump it, `npx playwright install chromium`, run `npm run e2e`).
+- github-actions in `/`: keeps the workflows' SHA pins current, one grouped pull request.
+
+Each of its pull requests runs the gate above. It does nothing until the owner settings in the list above are made: Dependabot reads its config from the default branch and raises security updates against the default branch whatever `target-branch` says.
+
 ## The lint gate
 
 `npm run lint` is `oxlint --deny-warnings` with `.oxlintrc.json`. Before Dec 21 it was bare `oxlint`, which reports its default rules as warnings and exits 0, so the lint step of `npm run check` could not fail. `scripts/lintGate.test.ts` holds the gate: it lints small fixtures with the script's own flags and the project's config and expects a non-zero exit and the rule named.
