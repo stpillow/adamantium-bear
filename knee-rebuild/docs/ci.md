@@ -51,6 +51,38 @@ Each of its pull requests runs the gate above. It does nothing until the owner s
 - `"buildCommand": "npm run build"`: the package's own script, which ends in the bundle check. A Build Command typed into the dashboard can no longer skip it.
 - Node: `package.json`'s `engines.node` is `22.x`, one major, where `>=22` let the build and the two functions move to a new major on Vercel's schedule. `.nvmrc` carries the same number for CI and for `nvm use`. Moving to 24 is a two-line change (`engines`, `.nvmrc`) and a green gate.
 
+## Response headers
+
+`vercel.json` sends these; `e2e/staticServer.ts` reads the same file and serves `dist/` under them, so `e2e/pwa.spec.ts` runs every PWA check under production's policy and asserts each value; `scripts/vercelConfig.test.ts` holds the shape without a browser. The references are the OWASP Secure Headers Project and HTTP Headers cheat sheet, MDN's CSP pages, and Vite's and vite-plugin-pwa's deployment notes on caching.
+
+On every path, the two functions' answers included:
+
+| Header | Value | Why |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests` | Nothing inline, nothing evaluated, nothing from another origin. Dec 21 added `object-src 'none'` and `upgrade-insecure-requests` and dropped `'unsafe-inline'` from `style-src` (measured, below) |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` | Two years. No `preload`: that list is a one-way door and the owner has not asked for it |
+| `X-Content-Type-Options` | `nosniff` | |
+| `X-Frame-Options` | `DENY` | Says what `frame-ancestors 'none'` says, for anything that reads only the older header |
+| `Referrer-Policy` | `no-referrer` | The Evidence and Strava links leave without saying where from |
+| `Cross-Origin-Opener-Policy` | `same-origin` | No other origin holds a handle on the app's window |
+| `Cross-Origin-Resource-Policy` | `same-origin` | No other origin embeds its files or reads a function's answer |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), bluetooth=(), midi=(), browsing-topics=()` | What the app never asks for. `screen-wake-lock` and `fullscreen` are left alone on purpose (a session screen may want the first). Chromium on Linux does not know `bluetooth` and says so in a console warning on each load; the browsers that have Web Bluetooth do |
+| `X-Robots-Tag` | `noindex, nofollow` | A private health log is not for a search index |
+
+Dropping `'unsafe-inline'` from `style-src`, as measured on Dec 21: the whole e2e suite (34 tests) run once with every header above sent by both servers (the static server from `vercel.json`, and `vite preview` through a temporary `preview.headers`, not committed) and a `securitypolicyviolation` listener in every page, after a control run with `style-src 'none'` to see the listener report. The app raised no style violation on any screen: the built `index.html` has no `style` attribute and no `<style>` element, and React's `style` prop (the two Progress charts) writes through the CSSOM, which the directive does not govern. The only three style reports were the suite's own `page.addStyleTag` in `e2e/program.spec.ts`. So `style-src 'self'` stands, with no `style-src-attr` exception. One report on every page is older than this change and still there: `script-src` refusing an `eval` in the entry chunk. That is Zod 4 probing whether it may compile validators; the refusal is caught and Zod falls back, and `z.config({ jitless: true })` would stop the probe (a `src/` change, not made here).
+
+Cache lifetimes, by path:
+
+| Path | `Cache-Control` | Why |
+|---|---|---|
+| `/assets/*` | `public, max-age=31536000, immutable` | Vite names each by its content |
+| `/workbox-<8 hex>.js` | the same | Workbox's build names its runtime by content too (a Rollup chunk hash) |
+| `/`, `/index.html`, `/sw.js`, `/manifest.webmanifest` | `no-cache` | Names that never change: a deploy has to be seen on the next load, which is what shows the update prompt |
+| everything else (the icons) | Vercel's default, `public, max-age=0, must-revalidate` | |
+| `/api/*` | the functions' own `no-store` (`api/_session.ts`) | No rule here names `/api` |
+
+The SPA rewrite is `/((?!api/|assets/).*)` to `/index.html`. Before Dec 21 it left out only `api/`, so a script name from the previous deploy (a tab left open across one) was answered `200 text/html`: the browser refused the page as a module and the screen stayed blank. A missing `/assets/` file is now a real 404, which the app can see and act on.
+
 ## The lint gate
 
 `npm run lint` is `oxlint --deny-warnings` with `.oxlintrc.json`. Before Dec 21 it was bare `oxlint`, which reports its default rules as warnings and exits 0, so the lint step of `npm run check` could not fail. `scripts/lintGate.test.ts` holds the gate: it lints small fixtures with the script's own flags and the project's config and expects a non-zero exit and the rule named.

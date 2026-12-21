@@ -142,6 +142,76 @@ test('the manifest is installable: name, standalone, theme color, icons 192, 512
   }
 })
 
+/*
+ * What production sends with every response (vercel.json, which the server above mirrors), stated
+ * here a second time on purpose: a header dropped or loosened in vercel.json fails this, and the
+ * rest of this file runs under exactly these (docs/ci.md, Response headers).
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+  'content-security-policy':
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests",
+  'strict-transport-security': 'max-age=63072000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), bluetooth=(), midi=(), browsing-topics=()',
+  // A private health log: nothing here belongs in a search index.
+  'x-robots-tag': 'noindex, nofollow',
+}
+const IMMUTABLE = 'public, max-age=31536000, immutable'
+/** Vercel's own answer for a static file no rule names: revalidate every time. */
+const REVALIDATE = 'public, max-age=0, must-revalidate'
+
+/** The built files' paths, read from the page and the service worker: one hashed script, the Workbox runtime. */
+async function builtPaths(request: Page['request'], url: string): Promise<{ script: string; workbox: string }> {
+  const html = await (await request.get(`${url}/`)).text()
+  const sw = await (await request.get(`${url}/sw.js`)).text()
+  const script = /src="(\/assets\/index-[^"]+\.js)"/.exec(html)?.[1] ?? ''
+  const workbox = /"\.\/(workbox-[0-9a-f]+)"/.exec(sw)?.[1] ?? ''
+  expect(script).not.toBe('')
+  expect(workbox).not.toBe('')
+  return { script, workbox: `/${workbox}.js` }
+}
+
+test('every response carries the security headers: the page, a script, the service worker, a function’s path and a 404', async ({ page }) => {
+  server = await serveDist(DIST, VERCEL_JSON)
+  const { script } = await builtPaths(page.request, server.url)
+  for (const path of ['/', '/index.html', script, '/sw.js', '/manifest.webmanifest', '/icon-192.png', '/api/auth?action=nothing', '/assets/gone-0a1b2c3d.js']) {
+    const headers = (await page.request.get(`${server.url}${path}`)).headers()
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect(headers[name], `${name} on ${path}`).toBe(value)
+  }
+})
+
+test('hashed files are cached for a year; the page, the service worker and the manifest are checked on every load', async ({ page }) => {
+  server = await serveDist(DIST, VERCEL_JSON)
+  const { script, workbox } = await builtPaths(page.request, server.url)
+  const cacheControl = async (path: string) => (await page.request.get(`${server?.url}${path}`)).headers()['cache-control']
+  // Vite names these by their content; so does Workbox's build for its runtime.
+  expect(await cacheControl(script)).toBe(IMMUTABLE)
+  expect(workbox).toMatch(/^\/workbox-[0-9a-f]{8}\.js$/)
+  expect(await cacheControl(workbox)).toBe(IMMUTABLE)
+  // A deploy has to be seen at once: these names never change.
+  for (const path of ['/', '/index.html', '/sw.js', '/manifest.webmanifest']) expect(await cacheControl(path), path).toBe('no-cache')
+  // An icon keeps its name across deploys and no rule names it.
+  expect(await cacheControl('/icon-192.png')).toBe(REVALIDATE)
+})
+
+test('a missing script is a 404, not the page: a tab left open across a deploy fails cleanly instead of reading HTML as a module', async ({ page }) => {
+  server = await serveDist(DIST, VERCEL_JSON)
+  for (const path of ['/assets/App-0a1b2c3d.js', '/assets/index-0a1b2c3d.css', '/api/nothing']) {
+    const response = await page.request.get(`${server.url}${path}`)
+    expect(response.status(), path).toBe(404)
+    expect(response.headers()['content-type'], path).not.toContain('text/html')
+  }
+  // Any other unknown path is still the app (the SPA rewrite), and a file that exists is itself.
+  const route = await page.request.get(`${server.url}/somewhere/else`)
+  expect(route.status()).toBe(200)
+  expect(route.headers()['content-type']).toContain('text/html')
+  expect((await page.request.get(`${server.url}/icon-192.png`)).headers()['content-type']).toBe('image/png')
+})
+
 test('the precache lists each file once: the page, its scripts and styles, every font, icon and the manifest', async ({ page }) => {
   server = await serveDist(DIST, VERCEL_JSON)
   const sw = await (await page.request.get(`${server.url}/sw.js`)).text()
