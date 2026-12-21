@@ -64,3 +64,30 @@ export function watchForUpdates(registration: ServiceWorkerRegistration): void {
   document.addEventListener('visibilitychange', check)
   window.setInterval(check, TICK_MS)
 }
+
+/**
+ * Who asked for the reload (hardening rob-7). Activating a waiting worker hands it every open window
+ * of the app at once, and the plugin's default is to reload each of them; "It will not reload on its
+ * own" has to hold in a window whose Reload now was not tapped, where a reload loses an unlogged
+ * draft. So each window keeps its own answer:
+ *  - `tap`: Reload now was tapped here. 'activate' wakes the waiting worker, and the reload follows
+ *    its takeover; 'reload' when another window already brought it in, so a plain reload is all that
+ *    is left to do.
+ *  - `takeover`: the new worker took control of this window. 'reload' only if this window asked.
+ */
+export function reloadConsent(): { tap: () => 'activate' | 'reload'; takeover: () => 'reload' | 'stay' } {
+  let asked = false
+  let takenOver = false
+  return {
+    tap: () => {
+      if (takenOver) return 'reload'
+      asked = true
+      return 'activate'
+    },
+    takeover: () => {
+      if (asked) return 'reload'
+      takenOver = true
+      return 'stay'
+    },
+  }
+}

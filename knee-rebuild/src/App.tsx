@@ -6,7 +6,7 @@ import { EngineModeContext, useEngineMode, useEngineModeSource } from './app/mod
 import { replaceRoute, routeHash, useRoute } from './app/router.ts'
 import { TimeZoneContext } from './app/timeZone.ts'
 import { useToday } from './app/today.ts'
-import { watchForUpdates } from './app/update.ts'
+import { reloadConsent, watchForUpdates } from './app/update.ts'
 import { Button } from './components/Button.tsx'
 import { storageFailedWords } from './components/ErrorBoundary.helpers.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
@@ -39,9 +39,15 @@ import { Welcome } from './screens/Welcome.tsx'
 /**
  * The service worker's registration: once registered, an app left open keeps looking for a new
  * version (on return to the front and about hourly, src/app/update.ts), which the prompt below then
- * offers; a registration that fails is said to the console, where before it was silent.
+ * offers; a registration that fails is said to the console, where before it was silent. One window's
+ * Reload now reloads that window alone (`reloadConsent`).
  */
+const consent = reloadConsent()
 const REGISTER_OPTIONS = {
+  // A new worker took control: reload only the window whose Reload now was tapped (another window's tap brings it in here too).
+  onNeedReload: (): void => {
+    if (consent.takeover() === 'reload') window.location.reload()
+  },
   onRegisteredSW: (_url: string, registration: ServiceWorkerRegistration | undefined): void => {
     if (registration) watchForUpdates(registration)
   },
@@ -66,7 +72,13 @@ export function App() {
       {needRefresh ? (
         <div role="status" className="mx-auto flex max-w-[36rem] items-center justify-between gap-4 px-4 pt-4 text-small text-on-dark">
           <span>A new version is ready. It will not reload on its own.</span>
-          <Button variant="primary" onClick={() => void updateServiceWorker(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (consent.tap() === 'reload') window.location.reload()
+              else void updateServiceWorker(true)
+            }}
+          >
             Reload now
           </Button>
         </div>

@@ -119,3 +119,42 @@ test('nothing is looked for while the session runner is on screen; the check hap
   await expect(prompt(page)).toBeVisible()
   expect(await stillThisPage(page)).toBe(true)
 })
+
+test('Reload now in one window reloads that window only; another open window keeps its page until its own button is tapped', async ({ page, context }) => {
+  server = await serveDist(DIST, VERCEL_JSON)
+  await controlled(page, server.url)
+  // A second window on the same app: a desktop browser, or Safari beside the page it opened.
+  const other = await context.newPage()
+  await other.clock.install({ time: new Date(TUESDAY_WEEK_1) })
+  await other.goto(`${server.url}/`)
+  await expect(other.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  await other.waitForTimeout(3_000)
+  await other.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r?.update()))
+  await mark(other)
+
+  deploy()
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r?.update()))
+  await expect(prompt(page)).toBeVisible()
+  await expect(prompt(other)).toBeVisible()
+
+  // Reload now, in the first window: it asked, so it reloads.
+  const reloaded = page.waitForEvent('load')
+  await prompt(page).getByRole('button', { name: 'Reload now' }).click()
+  await reloaded
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  expect(await stillThisPage(page)).toBe(false)
+  await expect(prompt(page)).toHaveCount(0)
+
+  // The other window did not ask: "It will not reload on its own" holds there too.
+  await other.waitForTimeout(3_000)
+  expect(await stillThisPage(other)).toBe(true)
+  await expect(prompt(other)).toBeVisible()
+
+  // Its own button still works: the new worker is already in charge, so this is a plain reload.
+  const otherReloaded = other.waitForEvent('load')
+  await prompt(other).getByRole('button', { name: 'Reload now' }).click()
+  await otherReloaded
+  await expect(other.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  expect(await stillThisPage(other)).toBe(false)
+  await expect(prompt(other)).toHaveCount(0)
+})

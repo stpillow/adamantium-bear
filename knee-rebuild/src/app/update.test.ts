@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { UPDATE_CHECK_EVERY_MS, updateCheckDue, type UpdateCheckInput } from './update.ts'
+import { UPDATE_CHECK_EVERY_MS, reloadConsent, updateCheckDue, type UpdateCheckInput } from './update.ts'
 
 const HOUR = 60 * 60 * 1000
 const LAUNCH = Date.UTC(2026, 10, 3, 14, 0, 0)
@@ -31,5 +31,33 @@ describe('updateCheckDue: when an open app asks whether a new version was deploy
 
   it('a clock that went backwards (a time-zone change, a corrected clock) waits rather than asking in a loop', () => {
     expect(updateCheckDue({ ...due, now: LAUNCH - HOUR })).toBe(false)
+  })
+})
+
+describe('reloadConsent: a window reloads for a new version only when its own Reload now was tapped (hardening rob-7)', () => {
+  it('the window that asked: the tap activates the waiting worker, and its takeover reloads the page', () => {
+    const consent = reloadConsent()
+    expect(consent.tap()).toBe('activate')
+    expect(consent.takeover()).toBe('reload')
+  })
+
+  it('a window that did not ask stays as it is when another window brings the new worker in', () => {
+    const consent = reloadConsent()
+    expect(consent.takeover()).toBe('stay')
+    // However often the worker reports it.
+    expect(consent.takeover()).toBe('stay')
+  })
+
+  it('and its own Reload now is then a plain reload: the worker it would wake is already in charge', () => {
+    const consent = reloadConsent()
+    consent.takeover()
+    expect(consent.tap()).toBe('reload')
+  })
+
+  it('a second tap while the worker is still coming in asks again rather than reloading early', () => {
+    const consent = reloadConsent()
+    expect(consent.tap()).toBe('activate')
+    expect(consent.tap()).toBe('activate')
+    expect(consent.takeover()).toBe('reload')
   })
 })
