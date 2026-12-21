@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCREEN_NAMES, bootFailedWords, crashWords, storageFailedWords } from './ErrorBoundary.helpers.ts'
+import { RESCUE_EXPORT_NOTE, SCREEN_NAMES, bootFailedWords, crashWords, rescueExportWords, storageFailedWords, unreadableRowsWords } from './ErrorBoundary.helpers.ts'
 
 describe('crashWords: what a screen that threw says instead of a blank app', () => {
   it('names the screen, says in words that what was saved is kept, and points to Today or Reload', () => {
@@ -85,5 +85,27 @@ describe('index.html: the screen the page carries until the app’s first render
     expect(html).not.toContain('<style')
     expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script type="module" src="/src/main.tsx">'])
     expect(html).not.toMatch(/\son[a-z]+=/)
+  })
+})
+
+describe('the export offered where the app stopped (hardening rob-2)', () => {
+  it('says what the button does before it is tapped', () => {
+    expect(RESCUE_EXPORT_NOTE).toBe('Export JSON saves everything on this phone to one file, to keep a copy somewhere else before anything else is tried.')
+  })
+
+  it('says what became of the file, in words, each way it can go', () => {
+    const name = 'knee-rebuild-2026-11-03.json'
+    expect(rescueExportWords({ kind: 'shared', name })).toBe('knee-rebuild-2026-11-03.json went to the share sheet. Keep it off this phone: in Files on iCloud Drive, or on a Mac.')
+    expect(rescueExportWords({ kind: 'saving', name })).toBe('knee-rebuild-2026-11-03.json is saving to Downloads. Keep a copy off this phone: in Files on iCloud Drive, or on a Mac.')
+    expect(rescueExportWords({ kind: 'closed' })).toBe('Not exported: the share sheet closed before the file went anywhere. Share the file again when ready.')
+    expect(rescueExportWords({ kind: 'needs-tap' })).toBe('The phone wants a fresh tap before it shares. Tap Share the file again.')
+    expect(rescueExportWords({ kind: 'share-failed', reason: new Error('no targets') })).toBe('The share sheet failed (no targets). Save the file with the link instead.')
+    expect(rescueExportWords({ kind: 'nothing', reason: new Error('the database is closed') })).toBe('Nothing was exported (the database is closed).')
+    expect(rescueExportWords({ kind: 'nothing', reason: '' })).toBe('Nothing was exported (no reason was given).')
+  })
+
+  it('names how many stored rows no longer read, as Settings’ Export does: the file keeps them', () => {
+    expect(unreadableRowsWords(1)).toBe('One row on this phone no longer read as the app stores them. The file keeps them as they are, but importing it would be refused until they are fixed:')
+    expect(unreadableRowsWords(3)).toBe('3 rows on this phone no longer read as the app stores them. The file keeps them as they are, but importing it would be refused until they are fixed:')
   })
 })

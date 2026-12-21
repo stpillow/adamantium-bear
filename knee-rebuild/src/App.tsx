@@ -10,6 +10,8 @@ import { reloadConsent, watchForUpdates } from './app/update.ts'
 import { Button } from './components/Button.tsx'
 import { storageFailedWords } from './components/ErrorBoundary.helpers.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
+import { rescueExporter } from './components/ErrorBoundary.export.ts'
+import { RescueExport } from './components/ErrorBoundaryExport.tsx'
 import { TabBar } from './components/TabBar.tsx'
 import { useActiveLocation, useMorningChecksOn, useOnboardingState, usePreAccountsLog, useSettings, useTimeZoneSetting } from './db/hooks.ts'
 import { foldSettings, getTimeZoneSetting, launch, requestPersistentStorage } from './db/repo.ts'
@@ -42,6 +44,9 @@ import { Welcome } from './screens/Welcome.tsx'
  * offers; a registration that fails is said to the console, where before it was silent. One window's
  * Reload now reloads that window alone (`reloadConsent`).
  */
+/** For main.tsx's boundary around the app: the export lives in this chunk, with everything else that reads storage. */
+export { rescueExporter }
+
 const consent = reloadConsent()
 const REGISTER_OPTIONS = {
   // A new worker took control: reload only the window whose Reload now was tapped (another window's tap brings it in here too).
@@ -83,7 +88,7 @@ export function App() {
           </Button>
         </div>
       ) : null}
-      <ErrorBoundary screen={null}>
+      <ErrorBoundary screen={null} exporter={rescueExporter}>
         <Shell updateReady={needRefresh} />
       </ErrorBoundary>
     </>
@@ -146,6 +151,8 @@ function Shell({ updateReady }: { updateReady: boolean }) {
             Reload
           </Button>
         )}
+        {/* What can still be read leaves the phone from here: Settings can't be reached past this screen. */}
+        <RescueExport exporter={rescueExporter} />
       </main>
     )
   }

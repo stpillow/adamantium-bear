@@ -35,11 +35,11 @@ if (seedError) {
   }
   // App's own boundary names the screen that threw; this one catches the app shell itself (storage, the tab bar).
   import('./App.tsx')
-    .then(({ App }) => {
+    .then(({ App, rescueExporter }) => {
       booted()
       root.render(
         <StrictMode>
-          <ErrorBoundary screen={null}>
+          <ErrorBoundary screen={null} exporter={rescueExporter}>
             <App />
           </ErrorBoundary>
         </StrictMode>,
