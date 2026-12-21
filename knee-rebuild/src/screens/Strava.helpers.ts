@@ -1,4 +1,4 @@
-import type { StravaStatus } from '../app/strava.ts'
+import { ImportFailure, type StravaStatus } from '../app/strava.ts'
 import type { Candidate } from '../rules/stravaImport.ts'
 import { milesWords, timeWords } from './RunLogger.helpers.ts'
 import { runLabel, shortDateWords } from './Today.helpers.ts'
@@ -68,6 +68,35 @@ export function needsWords(needs: readonly string[], guessed: readonly 'type'[] 
   const waits = needs.length === 0 ? 'Nothing to fill in.' : `${needs.join(' and ').replace(/^./, (c) => c.toUpperCase())} to rate before it saves.`
   const checks = guessed.map(() => 'the run type is a guess')
   return checks.length === 0 ? waits : `${waits} Check it: ${checks.join(' and ')}.`
+}
+
+/** A sentence with exactly one period at its end, whatever it came with. */
+function oneSentence(text: string): string {
+  return `${text.trim().replace(/[.\s]+$/, '')}.`
+}
+
+/**
+ * Why a Check or a Disconnect failed, in plain words with what to do next. The function's own sentence
+ * is passed through (one period, not two); a fetch that failed outright is the phone not reaching the
+ * server; a wait that ran out and an answer that wasn't the function's each get a sentence. The
+ * browser's own error text ("Failed to fetch", "Load failed", "e is not iterable") is never shown.
+ */
+export function importProblemWords(error: unknown, online: boolean, action: 'read' | 'disconnect'): string {
+  const what = action === 'read' ? 'Strava could not be read.' : 'Strava was not disconnected.'
+  return `${what} ${problemDetail(error, online)}`
+}
+
+function problemDetail(error: unknown, online: boolean): string {
+  if (error instanceof ImportFailure) {
+    if (error.kind === 'said') return oneSentence(error.message)
+    if (error.kind === 'slow') return 'The app’s server took too long to answer. Try again in a minute.'
+    return error.status === null ? 'The import didn’t answer properly. Try again in a minute.' : `The import didn’t answer properly (${error.status}). Try again in a minute.`
+  }
+  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined
+  if (name === 'TypeError' || name === 'AbortError') {
+    return online ? 'This phone couldn’t reach the app’s server. Check the connection and try again.' : 'This phone is offline. Try again once it has a connection.'
+  }
+  return 'Something went wrong on this phone. Try again in a minute.'
 }
 
 /** How many of Strava's activities couldn't be read and were left out of the list, in words; null when every one read. */

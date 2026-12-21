@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { ImportFailure } from '../app/strava.ts'
 import { joinTime } from './RunLogger.helpers.ts'
-import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, droppedWords, needsWords, resultLine, resultWords, stravaPanel } from './Strava.helpers.ts'
+import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, droppedWords, importProblemWords, needsWords, resultLine, resultWords, stravaPanel } from './Strava.helpers.ts'
 
 describe('resultWords', () => {
   it('says what came back from the consent page', () => {
@@ -25,6 +26,42 @@ describe('disconnectWords', () => {
   it('says whether Strava confirmed the disconnect, and where to finish it by hand', () => {
     expect(disconnectWords(true)).toMatch(/can no longer read/)
     expect(disconnectWords(false)).toMatch(/My Apps/)
+  })
+})
+
+describe('importProblemWords', () => {
+  const said = (text: string, status = 502) => new ImportFailure('said', status, text)
+
+  it('passes the function’s own sentence through with exactly one period (it used to print "Strava answered 401..")', () => {
+    expect(importProblemWords(said('Strava answered 500.'), true, 'read')).toBe('Strava could not be read. Strava answered 500.')
+    expect(importProblemWords(said('Strava’s rate limit is reached; try again in 15 minutes.', 429), true, 'read')).toBe('Strava could not be read. Strava’s rate limit is reached; try again in 15 minutes.')
+    expect(importProblemWords(said('Sign in on this phone first: Settings, Account.', 401), true, 'disconnect')).toBe('Strava was not disconnected. Sign in on this phone first: Settings, Account.')
+    expect(importProblemWords(said('No period at the end'), true, 'read')).toBe('Strava could not be read. No period at the end.')
+    expect(importProblemWords(said('  Two periods and a space..  '), true, 'read')).toBe('Strava could not be read. Two periods and a space.')
+    for (const text of ['Strava answered 401.', 'Not connected to Strava.', 'x']) expect(importProblemWords(said(text), true, 'read')).not.toMatch(/\.\./)
+  })
+
+  it('says a network failure in plain words, never the browser’s own text', () => {
+    const reach = 'This phone couldn’t reach the app’s server. Check the connection and try again.'
+    // Chromium's and WebKit's words for the same failure.
+    expect(importProblemWords(new TypeError('Failed to fetch'), true, 'read')).toBe(`Strava could not be read. ${reach}`)
+    expect(importProblemWords(new TypeError('Load failed'), true, 'disconnect')).toBe(`Strava was not disconnected. ${reach}`)
+    expect(importProblemWords(new DOMException('The user aborted a request.', 'AbortError'), true, 'read')).toBe(`Strava could not be read. ${reach}`)
+    expect(importProblemWords(new TypeError('Failed to fetch'), false, 'read')).toBe('Strava could not be read. This phone is offline. Try again once it has a connection.')
+  })
+
+  it('says a wait that ran out, and an answer that wasn’t the function’s, each in its own sentence', () => {
+    expect(importProblemWords(new ImportFailure('slow', null, 'the app’s server took too long to answer; try again in a minute'), true, 'read')).toBe(
+      'Strava could not be read. The app’s server took too long to answer. Try again in a minute.',
+    )
+    expect(importProblemWords(new ImportFailure('status', 504, 'the import answered 504'), true, 'read')).toBe('Strava could not be read. The import didn’t answer properly (504). Try again in a minute.')
+    expect(importProblemWords(new ImportFailure('status', null, 'the import answered without a list'), true, 'read')).toBe('Strava could not be read. The import didn’t answer properly. Try again in a minute.')
+  })
+
+  it('never repeats an unexpected error’s own text', () => {
+    for (const e of [new Error('e is not iterable'), new RangeError('Cannot read properties of undefined (reading \'slice\')'), 'a string', null, undefined, { message: 'x' }]) {
+      expect(importProblemWords(e, true, 'read')).toBe('Strava could not be read. Something went wrong on this phone. Try again in a minute.')
+    }
   })
 })
 

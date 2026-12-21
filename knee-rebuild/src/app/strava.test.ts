@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CALL_TIMEOUT_MS, STATUS_TIMEOUT_MS, TOO_SLOW, stravaActivities, stravaDisconnect, stravaStatus } from './strava.ts'
+import { CALL_TIMEOUT_MS, ImportFailure, STATUS_TIMEOUT_MS, TOO_SLOW, stravaActivities, stravaDisconnect, stravaStatus } from './strava.ts'
 
 /** A stand-in for the app's own function: one answer, and the calls made. */
 function answer(status: number, body: unknown, type = 'application/json') {
@@ -50,6 +50,16 @@ describe('a function that never answers', () => {
   })
   it('a Disconnect stops waiting and says so in words', async () => {
     await expect(stravaDisconnect(hangs, 20)).rejects.toThrow(TOO_SLOW)
+  })
+  it('each failure says what kind it was, for the screen to put in words', async () => {
+    const kind = (p: Promise<unknown>) => p.then(() => 'no failure', (e: unknown) => (e instanceof ImportFailure ? [e.kind, e.status] : 'not an ImportFailure'))
+    expect(await kind(stravaActivities(0, hangs, 20))).toEqual(['slow', null])
+    expect(await kind(stravaActivities(0, answer(502, { error: 'Strava answered 500.' }).fetcher))).toEqual(['said', 502])
+    expect(await kind(stravaActivities(0, answer(500, {}).fetcher))).toEqual(['status', 500])
+    expect(await kind(stravaActivities(0, answer(504, '<html>', 'text/html').fetcher))).toEqual(['status', 504])
+    expect(await kind(stravaDisconnect(answer(403, { error: 'This only works from inside the app.' }).fetcher))).toEqual(['said', 403])
+    // A fetch that failed outright stays the browser's TypeError: the screen reads it as "couldn't reach".
+    expect(await kind(stravaActivities(0, (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch))).toBe('not an ImportFailure')
   })
   it('waits long enough for the function’s own time limits to answer first, and never forever', () => {
     expect(STATUS_TIMEOUT_MS).toBe(10_000)

@@ -34,14 +34,34 @@ async function within(ms: number, fetcher: typeof fetch, url: string, init: Requ
   try {
     return await fetcher(url, { credentials: 'same-origin', ...init, signal: AbortSignal.timeout(ms) })
   } catch (e: unknown) {
-    if (typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'TimeoutError') throw new Error(TOO_SLOW)
+    if (typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'TimeoutError') throw new ImportFailure('slow', null, TOO_SLOW)
     throw e
   }
 }
 
+/**
+ * A call to the function that failed, for the screen to put in words (Strava.helpers.ts
+ * `importProblemWords`): `said` carries the function's own sentence, `status` an answer that wasn't the
+ * function's (a platform page, a body with no sentence), `slow` a wait that ran out. A fetch that
+ * failed outright stays the browser's own TypeError.
+ */
+export class ImportFailure extends Error {
+  readonly kind: 'said' | 'status' | 'slow'
+  readonly status: number | null
+  constructor(kind: 'said' | 'status' | 'slow', status: number | null, message: string) {
+    super(message)
+    this.name = 'ImportFailure'
+    this.kind = kind
+    this.status = status
+  }
+}
+
 async function readJson<T>(res: Response): Promise<T> {
-  const body = (await res.json().catch(() => ({}))) as T & { error?: string }
-  if (!res.ok) throw new Error(body.error ?? `the import answered ${res.status}`)
+  const body = (await res.json().catch(() => ({}))) as T & { error?: unknown }
+  if (!res.ok) {
+    if (typeof body.error === 'string' && body.error.trim() !== '') throw new ImportFailure('said', res.status, body.error)
+    throw new ImportFailure('status', res.status, `the import answered ${res.status}`)
+  }
   return body
 }
 
@@ -88,7 +108,7 @@ export async function stravaActivities(after: number, fetcher: typeof fetch = fe
     if (body.connected === false) return { kind: 'disconnected', words: typeof body.error === 'string' ? body.error : 'Strava is no longer connected; connect again.' }
   }
   // Anything but JSON is not the function's answer: a platform error page, or the app shell where no function is deployed.
-  if (!(res.headers.get('content-type') ?? '').includes('application/json')) throw new Error(`the import answered ${res.status}`)
+  if (!(res.headers.get('content-type') ?? '').includes('application/json')) throw new ImportFailure('status', res.status, `the import answered ${res.status}`)
   return { kind: 'ok', activities: (await readJson<{ activities?: unknown }>(res)).activities }
 }
 

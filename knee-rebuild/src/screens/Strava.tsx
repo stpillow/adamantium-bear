@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { navigate, routeHash } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
-import { STRAVA_CONNECT_URL, handDraft, stravaActivities, stravaDisconnect, stravaStatus, type StravaStatus } from '../app/strava.ts'
+import { ImportFailure, STRAVA_CONNECT_URL, handDraft, stravaActivities, stravaDisconnect, stravaStatus, type StravaStatus } from '../app/strava.ts'
 import { useToday } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
@@ -10,7 +10,7 @@ import { scheduledSession } from '../rules/calendar.ts'
 import { candidates, importedStravaIds, readActivities, stravaActivityUrl, syncAfter, type Candidate } from '../rules/stravaImport.ts'
 import { runTypeFor } from '../rules/weekPlan.ts'
 import { dateChoices } from './RunLogger.helpers.ts'
-import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, droppedWords, resultLine, stravaPanel } from './Strava.helpers.ts'
+import { DISCONNECTED, accountNeededWords, candidateWords, disconnectWords, droppedWords, importProblemWords, resultLine, stravaPanel } from './Strava.helpers.ts'
 
 const LABEL = 'font-mono text-small uppercase tracking-[0.22em] text-on-dark-muted'
 
@@ -81,10 +81,7 @@ export function Strava({ result }: { result?: string | undefined }) {
         return
       }
       const read = readActivities(answer.activities)
-      if (read === null) {
-        setProblem('Strava could not be read: the import answered without a list.')
-        return
-      }
+      if (read === null) throw new ImportFailure('status', null, 'the import answered without a list')
       setDropped(read.dropped)
       setList(
         candidates(read.activities, importedStravaIds(history.runs), {
@@ -96,7 +93,7 @@ export function Strava({ result }: { result?: string | undefined }) {
         }),
       )
     } catch (e: unknown) {
-      setProblem(`Strava could not be read: ${e instanceof Error ? e.message : String(e)}.`)
+      setProblem(importProblemWords(e, navigator.onLine, 'read'))
     } finally {
       setBusy(false)
     }
@@ -109,7 +106,7 @@ export function Strava({ result }: { result?: string | undefined }) {
       setStatus(DISCONNECTED)
       setList(null)
     } catch (e: unknown) {
-      setProblem(`Could not disconnect: ${e instanceof Error ? e.message : String(e)}.`)
+      setProblem(importProblemWords(e, navigator.onLine, 'disconnect'))
     } finally {
       setBusy(false)
     }
