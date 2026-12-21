@@ -25,3 +25,10 @@ venv/
 
 # Logs
 *.log
+
+# Secrets. env.example says to copy it to .env; the Vercel CLI writes .vercel/ and .env.local into
+# whichever folder it is run from. The examples stay tracked.
+.env
+.env.*
+!.env.example
+.vercel/
