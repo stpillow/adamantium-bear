@@ -31,6 +31,7 @@ Built Nov 9, 2026 (M-U2; docs/multiuser-and-release-plan.md section 7 item 2; PR
   - Under concurrency: each try is recorded first and then counted, itself included, and a refused try takes its row back. So redeems arriving at once can only be over-counted (a burst may refuse a few tries that would have fitted), never let through together past the limit. A client at its limit adds no rows, so it can't use up the 200 alone.
   - Attempt rows are kept for 24 hours.
   - A wrong, revoked or unknown code always gets the same words.
+- **A database that stalls.** Every statement the function or `npm run accounts` sends to Neon has an 8-second limit of its own. Past it the statement fails, and the function answers what it answers for any database failure: 503 "Accounts can't be checked right now. Try again in a minute."
 - **Sign out** clears this context's session and its Strava cookie. If Strava is connected, it revokes Strava first, which frees the athlete slot. Strava's revoke takes every token the app holds for that athlete, so signing out in Safari disconnects Strava in the home-screen app too (and on any other phone or browser the account uses); each connects again after signing back in. The app says so. Your log is untouched, and Reset all data doesn't sign you out.
 
 ## Shawn's setup, in order

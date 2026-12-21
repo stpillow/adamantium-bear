@@ -285,6 +285,20 @@ describe('redeem', () => {
     forgetLiveDb()
   })
 
+  it('a database that times out is the same 503 on me and on redeem, never a hang or a 500', async () => {
+    forgetLiveDb()
+    const make: MakeSql = () => ({ query: () => Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError')) })
+    const slow = () => liveDb(ENV.DATABASE_URL!, make)
+    const unavailable = { error: 'Accounts can’t be checked right now. Try again in a minute.', problem: 'unavailable' }
+    const me = await call(request('me', { cookie: `kr_session=${await sealSession('t1', ENV, NOW)}` }), ENV, NOW, slow)
+    expect(me.status).toBe(503)
+    expect(await me.json()).toEqual(unavailable)
+    const res = await call(post('redeem', { code: TESTER }), ENV, NOW, slow)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual(unavailable)
+    forgetLiveDb()
+  })
+
   it('a different account taking over a context forgets the Strava cookie; the same account or a first sign-in keeps it', async () => {
     await addTester()
     await addTester('t2', OTHER, 'Sam')

@@ -12,13 +12,16 @@ export interface Db {
   query<T extends Record<string, unknown>>(text: string, params?: readonly unknown[]): Promise<T[]>
 }
 
-/** What the Neon driver's `neon(url)` hands back, as far as this file uses it. */
-export type MakeSql = (url: string) => { query: (text: string, params: unknown[]) => Promise<unknown> }
+/** What the Neon driver's `neon(url)` hands back, as far as this file uses it: its third argument reaches the driver's own fetch. */
+export type MakeSql = (url: string) => { query: (text: string, params: unknown[], options?: { fetchOptions?: { signal?: AbortSignal } }) => Promise<unknown> }
 
-/** Neon's HTTP driver as a Db. `make` is injectable so a test can prove the pass-through with no network. */
-export function neonDb(url: string, make: MakeSql): Db {
+/** No statement waits on Neon longer than this. A stalled database then rejects, and every caller already answers a rejection with the 503 "can't be checked right now". */
+export const QUERY_TIMEOUT_MS = 8_000
+
+/** Neon's HTTP driver as a Db, each statement under its own time limit. `make` is injectable so a test can prove the pass-through with no network. */
+export function neonDb(url: string, make: MakeSql, timeoutMs = QUERY_TIMEOUT_MS): Db {
   const sql = make(url)
-  return { query: async (text, params = []) => (await sql.query(text, [...params])) as never }
+  return { query: async (text, params = []) => (await sql.query(text, [...params], { fetchOptions: { signal: AbortSignal.timeout(timeoutMs) } })) as never }
 }
 
 // ---------------------------------------------------------------------------------------------

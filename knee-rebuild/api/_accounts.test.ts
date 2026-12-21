@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   MIGRATIONS,
+  QUERY_TIMEOUT_MS,
   accountById,
   adminExists,
   attemptCounts,
@@ -208,14 +209,34 @@ describe('the statements', () => {
 
 describe('the Neon adapter', () => {
   it('passes the text and parameters through and hands back the rows', async () => {
-    const calls: { text: string; params: unknown[] }[] = []
+    const calls: { text: string; params: unknown[]; options: unknown }[] = []
     const make: MakeSql = (url) => {
       expect(url).toBe('postgres://x')
-      return { query: async (text, params) => (calls.push({ text, params }), [{ ok: 1 }]) }
+      return { query: async (text, params, options) => (calls.push({ text, params, options }), [{ ok: 1 }]) }
     }
     const neon = neonDb('postgres://x', make)
     expect(await neon.query('SELECT $1', [7])).toEqual([{ ok: 1 }])
-    expect(calls).toEqual([{ text: 'SELECT $1', params: [7] }])
+    expect(calls.map(({ text, params }) => ({ text, params }))).toEqual([{ text: 'SELECT $1', params: [7] }])
+  })
+
+  it('gives every statement a time limit of its own, passed to the driver’s fetch', async () => {
+    const signals: unknown[] = []
+    const make: MakeSql = () => ({ query: async (_text, _params, options) => (signals.push(options?.fetchOptions?.signal), []) })
+    const neon = neonDb('postgres://x', make)
+    await neon.query('SELECT 1')
+    await neon.query('SELECT 2')
+    expect(signals).toHaveLength(2)
+    for (const s of signals) expect(s).toBeInstanceOf(AbortSignal)
+    expect(signals[0]).not.toBe(signals[1])
+    expect(QUERY_TIMEOUT_MS).toBe(8000)
+  })
+
+  it('a statement that never answers is ended by its time limit and rejects, which every caller reads as unavailable', async () => {
+    // What the driver's fetch does: pending until its signal aborts, then rejecting with the signal's reason.
+    const make: MakeSql = () => ({
+      query: (_text, _params, options) => new Promise((_resolve, reject) => options?.fetchOptions?.signal?.addEventListener('abort', () => reject(options.fetchOptions?.signal?.reason as Error))),
+    })
+    await expect(neonDb('postgres://x', make, 20).query('SELECT 1')).rejects.toMatchObject({ name: 'TimeoutError' })
   })
 
   it('migrates once per cold start, and tries again after a failure', async () => {
