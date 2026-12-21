@@ -1,18 +1,36 @@
-import { describe, expect, it } from 'vitest'
-import { accountStatus, keptAccount, keptRaw, parseKept, readAnswer, redeemCode, replacesKept, signOut, signOutSteps, subscribeAccount, type AccountIo } from './account.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ACTION_TIMEOUT_MS, CHECK_TIMEOUT_MS, accountStatus, keptAccount, keptRaw, parseKept, readAnswer, redeemCode, replacesKept, signOut, signOutSteps, subscribeAccount, timeoutSignal, type AccountIo } from './account.ts'
 
 type Route = (url: string, init?: RequestInit) => Response | Promise<Response>
 const jsonRes = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const html = () => new Response('<!doctype html><html></html>', { status: 200, headers: { 'content-type': 'text/html' } })
 
-/** A phone: its storage, whether it thinks it's online, and the app's own function answering by URL. */
-function phone(routes: Record<string, Route>, opts: { online?: boolean; stored?: Record<string, string>; storageThrows?: boolean } = {}) {
+/** A request that never gets an answer (a stalled connection): it ends only when its deadline does, as fetch ends. */
+const stalled: Route = (_url, init) =>
+  new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+  })
+
+/**
+ * A phone: its storage, whether it thinks it's online, and the app's own function answering by URL.
+ * Each call's deadline is recorded (`deadlines`, in milliseconds) and kept out of `calls`; with
+ * `timeUp` every deadline runs out at once, so a stalled request ends the way a real one does.
+ */
+function phone(routes: Record<string, Route>, opts: { online?: boolean; stored?: Record<string, string>; storageThrows?: boolean; timeUp?: boolean } = {}) {
   const store = new Map(Object.entries(opts.stored ?? {}))
   const calls: { url: string; init?: RequestInit }[] = []
+  const deadlines: number[] = []
   const io: AccountIo = {
+    deadline: (ms) => {
+      deadlines.push(ms)
+      const controller = new AbortController()
+      if (opts.timeUp) setTimeout(() => controller.abort(new DOMException('The operation timed out.', 'TimeoutError')), 0)
+      return controller.signal
+    },
     fetch: (async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input)
-      calls.push({ url, init })
+      const { signal: _signal, ...sent } = init ?? {}
+      calls.push(init ? { url, init: sent } : { url, init })
       const route = routes[url]
       if (!route) throw new TypeError('Load failed')
       return route(url, init)
@@ -30,7 +48,7 @@ function phone(routes: Record<string, Route>, opts: { online?: boolean; stored?:
         : { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) },
     online: () => opts.online ?? true,
   }
-  return { io, calls, store }
+  return { io, calls, store, deadlines }
 }
 const ME = '/api/auth?action=me'
 const SIGNED_IN = { configured: true, signedIn: true, name: 'Alex', role: 'tester' }
@@ -73,10 +91,38 @@ describe('accountStatus', () => {
     expect(await accountStatus(kept.io)).toEqual({ answer: SIGNED_IN, from: 'cache', online: true })
   })
 
-  it('a failed fetch while the phone thinks it is online keeps the signed-in answer', async () => {
+  it('a failed fetch while the phone thinks it is online keeps the signed-in answer, and says the check failed', async () => {
     const { io, store } = phone({}, { stored: KEPT })
-    expect(await accountStatus(io)).toEqual({ answer: SIGNED_IN, from: 'cache', online: true })
+    expect(await accountStatus(io)).toEqual({ answer: SIGNED_IN, from: 'cache', online: true, check: 'failed' })
     expect(JSON.parse(store.get('knee-rebuild:account') ?? 'null')).toEqual(SIGNED_IN)
+  })
+
+  it('a check that gets no answer ends at its deadline (hardening rob-4): the kept answer, said as timed out, never a wait without end', async () => {
+    const { io, store, deadlines } = phone({ [ME]: stalled }, { stored: KEPT, timeUp: true })
+    expect(await accountStatus(io)).toEqual({ answer: SIGNED_IN, from: 'cache', online: true, check: 'timed-out' })
+    expect(deadlines).toEqual([CHECK_TIMEOUT_MS])
+    expect(CHECK_TIMEOUT_MS).toBe(8_000)
+    expect(JSON.parse(store.get('knee-rebuild:account') ?? 'null')).toEqual(SIGNED_IN)
+    // With nothing kept there is nothing to show, as before.
+    expect(await accountStatus(phone({ [ME]: stalled }, { timeUp: true }).io)).toEqual({ answer: null, from: 'cache', online: true, check: 'timed-out' })
+  })
+
+  it('an answer whose body stalls after its headers ends at the same deadline', async () => {
+    const half = () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError')),
+      }) as unknown as Response
+    const { io } = phone({ [ME]: half }, { stored: KEPT, timeUp: true })
+    expect((await accountStatus(io)).answer).toEqual(SIGNED_IN)
+  })
+
+  it('every call carries a deadline, and an answer in time is read as before', async () => {
+    const { io, deadlines } = phone({ [ME]: () => jsonRes(200, SIGNED_IN) })
+    expect(await accountStatus(io)).toEqual({ answer: SIGNED_IN, from: 'server', online: true })
+    expect(deadlines).toEqual([CHECK_TIMEOUT_MS])
   })
 
   it('passes a problem through without keeping it', async () => {
@@ -114,6 +160,13 @@ describe('redeemCode', () => {
     expect(await r(() => jsonRes(503, { error: 'x', problem: 'unavailable' }))).toEqual({ ok: false, status: 503, problem: 'unavailable' })
     expect(await r(html)).toEqual({ ok: false, status: 200 })
     expect(await redeemCode('x', phone({}).io)).toEqual({ ok: false, status: 'network' })
+  })
+  it('a redeem that gets no answer ends at its deadline and says so, apart from no network at all', async () => {
+    const { io, store, deadlines } = phone({ [REDEEM]: stalled }, { timeUp: true })
+    expect(await redeemCode('7K3M-Q9X2-T4HB-8RD7', io)).toEqual({ ok: false, status: 'timeout' })
+    expect(deadlines).toEqual([ACTION_TIMEOUT_MS])
+    expect(ACTION_TIMEOUT_MS).toBe(10_000)
+    expect(store.has('knee-rebuild:account')).toBe(false)
   })
   it('an answer that reads signed in but isn’t a 2xx signs nothing in and keeps nothing', async () => {
     const { io, store } = phone({ [REDEEM]: () => jsonRes(500, SIGNED_IN) })
@@ -188,6 +241,21 @@ describe('signing out', () => {
     expect(JSON.parse(store.get('knee-rebuild:account') ?? 'null')).toEqual(SIGNED_IN)
   })
 
+  it('a sign-out that gets no answer ends at its deadline: not signed out, and the kept answer stays', async () => {
+    const { io, store, deadlines } = phone({ [STATUS]: () => jsonRes(200, { configured: true, connected: false }), [SIGN_OUT]: stalled }, { stored: KEPT, timeUp: true })
+    expect(await signOut(io)).toEqual({ ok: false })
+    expect(deadlines).toEqual([ACTION_TIMEOUT_MS, ACTION_TIMEOUT_MS])
+    expect(JSON.parse(store.get('knee-rebuild:account') ?? 'null')).toEqual(SIGNED_IN)
+  })
+
+  it('a Strava status or revoke that gets no answer does not hold sign-out: it signs out and never says Strava is fine', async () => {
+    const status = phone({ [STATUS]: stalled, [SIGN_OUT]: () => jsonRes(200, { ok: true }) }, { stored: KEPT, timeUp: true })
+    expect(await signOut(status.io)).toEqual({ ok: true, strava: 'not-confirmed' })
+    const revoke = phone({ [STATUS]: () => jsonRes(200, { configured: true, connected: true }), [DISCONNECT]: stalled, [SIGN_OUT]: () => jsonRes(200, { ok: true }) }, { stored: KEPT, timeUp: true })
+    expect(await signOut(revoke.io)).toEqual({ ok: true, strava: 'not-confirmed' })
+    expect(revoke.deadlines).toEqual([ACTION_TIMEOUT_MS, ACTION_TIMEOUT_MS, ACTION_TIMEOUT_MS])
+  })
+
   it('no network: not signed out, and the kept answer stays', async () => {
     const { io, store } = phone({}, { stored: KEPT })
     expect(await signOut(io)).toEqual({ ok: false })
@@ -260,5 +328,38 @@ describe('the kept answer and its listeners (M-U3: it sets the engine mode)', ()
     const state = await accountStatus(io)
     expect(state.answer).toEqual({ configured: false, signedIn: false })
     expect(JSON.parse(store.get('knee-rebuild:account') ?? 'null')).toEqual(SIGNED_IN)
+  })
+})
+
+describe('timeoutSignal: the deadline every call to the app’s own function carries', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('uses AbortSignal.timeout where the engine has it', () => {
+    const made = new AbortController().signal
+    const timeout = vi.fn(() => made)
+    vi.stubGlobal('AbortSignal', { timeout })
+    expect(timeoutSignal(8_000)).toBe(made)
+    expect(timeout).toHaveBeenCalledWith(8_000)
+  })
+
+  it('on an engine without it, aborts by a timer of its own, with a TimeoutError as the reason', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('AbortSignal', {})
+    const signal = timeoutSignal(8_000)
+    expect(signal?.aborted).toBe(false)
+    vi.advanceTimersByTime(7_999)
+    expect(signal?.aborted).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(signal?.aborted).toBe(true)
+    expect((signal?.reason as { name?: string }).name).toBe('TimeoutError')
+  })
+
+  it('on an engine with neither, gives no signal: the call goes out as it always did', () => {
+    vi.stubGlobal('AbortSignal', undefined)
+    vi.stubGlobal('AbortController', undefined)
+    expect(timeoutSignal(8_000)).toBeUndefined()
   })
 })

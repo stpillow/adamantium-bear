@@ -1,20 +1,22 @@
 import { useEffect, useId, useState } from 'react'
-import { accountStatus, redeemCode, signOut, type AccountState } from '../../app/account.ts'
+import { accountStatus, keptAccount, redeemCode, signOut, type AccountState } from '../../app/account.ts'
 import { useEngineMode } from '../../app/mode.ts'
 import { Button } from '../../components/Button.tsx'
 import { Note, Section } from '../../components/FormParts.tsx'
-import { SIGNED_OUT_LEAD, SIGNED_OUT_NOTE, SIGN_OUT_NOTE, accountView, codeProblem, redeemWords, signOutWords } from '../Account.helpers.ts'
+import { SIGNED_OUT_LEAD, SIGNED_OUT_NOTE, SIGN_OUT_NOTE, accountView, codeProblem, openingAccount, redeemWords, signOutWords } from '../Account.helpers.ts'
 import { modeLine } from '../Today.helpers.ts'
 
 /**
  * Settings, Account (M-U2; PROGRAM-QUESTIONS 220): an invite code typed here signs this phone's app
  * in. Hidden on a deployment without accounts. The code is the one free-text field outside notes: a
  * one-time entry, not logging. What shows is accountView's call; the role decides nothing here, and
- * the engine mode it sets (src/rules/engineMode.ts, M-U3) is said under it in words.
+ * the engine mode it sets (src/rules/engineMode.ts, M-U3) is said under it in words. It opens on the
+ * answer this phone last kept, said as being checked, and never waits on the network to appear; the
+ * check Settings starts replaces it, or says in words that it got no answer.
  */
 export function AccountSection() {
   const id = useId()
-  const [state, setState] = useState<AccountState | null>(null)
+  const [state, setState] = useState<AccountState | null>(() => openingAccount(keptAccount(), navigator.onLine))
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -74,6 +76,11 @@ export function AccountSection() {
   return (
     <Section label="Account" saved={false} problem={problem}>
       {said ? <p className="text-body text-on-dark">{said}</p> : null}
+      {(view.kind === 'signed-in' || view.kind === 'signed-out') && view.check ? (
+        <p role="status" className="text-body text-on-dark-dim">
+          {view.check}
+        </p>
+      ) : null}
       {view.kind === 'note' ? <p className="text-body text-on-dark-dim">{view.line}</p> : null}
       {line && (view.kind === 'signed-in' || view.kind === 'signed-out') ? <p className="text-body text-on-dark">{line}</p> : null}
       {view.kind === 'signed-in' ? (
