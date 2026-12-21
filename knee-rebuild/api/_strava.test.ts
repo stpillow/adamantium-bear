@@ -155,6 +155,31 @@ describe('the flow', () => {
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0')
   })
 
+  it('a renewal that fails for any reason but Strava refusing the grant keeps the cookie, so the next tap tries again with the same refresh token', async () => {
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const renewal = (fetcher: typeof fetch) => handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, fetcher)
+    const token = 'https://www.strava.com/oauth/token'
+    const down = await renewal(fakeStrava({ [token]: () => new Response('upstream unavailable', { status: 503 }) }).fetcher)
+    const limited = await renewal(fakeStrava({ [token]: () => new Response('', { status: 429 }) }).fetcher)
+    const offline = await renewal((() => Promise.reject(new TypeError('fetch failed'))) as typeof fetch)
+    const garbled = await renewal(fakeStrava({ [token]: () => new Response('<html>', { status: 200 }) }).fetcher)
+    const partial = await renewal(fakeStrava({ [token]: () => new Response(JSON.stringify({ access_token: 'a2' }), { status: 200 }) }).fetcher)
+    for (const [label, res, status] of [['503', down, 502], ['429', limited, 429], ['network', offline, 502], ['not JSON', garbled, 502], ['half a token', partial, 502]] as const) {
+      expect(res.status, label).toBe(status)
+      expect(res.headers.getSetCookie(), label).toEqual([])
+      const text = await res.text()
+      expect(text, label).not.toMatch(/connect again/)
+      expect(text, label).not.toMatch(/fetch failed|upstream unavailable|html/)
+    }
+    // Strava refusing the grant itself (RFC 6749 5.2: 400 invalid_grant, 401 invalid_client) is the one case that ends the connection.
+    for (const status of [400, 401]) {
+      const res = await renewal(fakeStrava({ [token]: () => new Response('{"message":"Bad Request"}', { status }) }).fetcher)
+      expect(res.status, String(status)).toBe(401)
+      expect(res.headers.getSetCookie(), String(status)).toEqual(['kr_strava=; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=0'])
+      expect(((await res.json()) as { error: string }).error).toBe('Strava would not renew access; connect again.')
+    }
+  })
+
   it('keeps a renewed token in the cookie even when the page that follows fails (Strava rotates the refresh token)', async () => {
     const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
     const renewed = tokens({ access_token: 'a2', refresh_token: 'r2', expires_at: NOW + 21600 })

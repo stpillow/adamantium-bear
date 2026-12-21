@@ -11,6 +11,12 @@ Written Nov 6, 2026, from a research pass over the vendors' developer docs and a
   - `vercel.json` keeps `/api/*` out of the SPA rewrite; the service worker's navigate fallback skips `/api/*`; the CSP stays `connect-src 'self'` because the page only ever calls its own origin.
   - **With accounts on (M-U2, docs/accounts.md):** every Strava action needs a signed-in account on that phone (Settings, Account); signed out, the screen says so in words and Connect goes back with "Strava needs an account on this app first". Strava's return to the callback is a cross-site navigation, which never carries the `SameSite=Strict` session cookie, so Connect seals the account (with the state, the time and the key generation) into the short state cookie and the callback checks that account instead. Disconnect also requires a same-origin request. With accounts off, all of this is exactly as before. Strava data is shown only to its own athlete: the token cookie is bound to the account that connected it and reads as not connected (and is cleared) for any other, a different account redeeming on a phone forgets the Strava cookie there, and Sign out revokes Strava before signing out.
 
+## When Strava doesn't answer well
+
+What `api/strava.ts` does when Strava fails, so a blip never costs a new consent (the consent flow is the part still untested on a real phone, below):
+
+- **Renewing access.** Strava's access token lasts six hours; a Check after that renews it first. Only Strava refusing the grant itself (400 or 401 from its token endpoint; RFC 6749 section 5.2) ends the connection: the cookie is cleared and the screen says to connect again. A Strava outage (5xx), a rate limit (429), a network failure or an unreadable answer keeps the cookie and its refresh token, answers 502 or 429 in words, and the next tap tries again.
+
 ## Setting up Strava (Shawn, once)
 
 1. **Strava subscription.** Since June 2026 a Strava subscription is required to own a Standard-tier API app (about $11.99/month or $79.99/year in the US).

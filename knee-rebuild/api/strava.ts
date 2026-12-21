@@ -35,6 +35,7 @@ const AUTH_COOKIE = 'kr_strava'
 const STATE_COOKIE = 'kr_strava_state'
 const AUTH_MAX_AGE = 180 * 24 * 3600
 const MAX_PAGES = 3
+const RATE_LIMITED = 'Strava’s rate limit is reached; try again in 15 minutes.'
 const PER_PAGE = 100
 
 export interface Env {
@@ -77,15 +78,40 @@ export function trim(a: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(keep.filter((k) => a[k] !== undefined).map((k) => [k, a[k]]))
 }
 
+/**
+ * Why a token request failed. Only `refused` means the grant is dead: Strava's token endpoint answered
+ * 400 or 401 (RFC 6749 section 5.2, invalid_grant or invalid_client). A rate limit (`limited`), or a
+ * 5xx, a fetch that threw, or a 200 that doesn't read as tokens (`unreachable`) says nothing about the
+ * grant, so the refresh token is kept and the next tap tries again.
+ */
+export type TokenFailureKind = 'refused' | 'limited' | 'unreachable'
+export class TokenFailure extends Error {
+  readonly kind: TokenFailureKind
+  constructor(kind: TokenFailureKind) {
+    super('Strava token request failed')
+    this.name = 'TokenFailure'
+    this.kind = kind
+  }
+}
+
 async function tokenRequest(env: Required<Env>, body: Record<string, string>, fetcher: typeof fetch): Promise<Tokens> {
-  const res = await fetcher(`${STRAVA_OAUTH}/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, ...body }).toString(),
-  })
-  if (!res.ok) throw new Error(`Strava token request failed (${res.status})`)
-  const json = (await res.json()) as Partial<Tokens>
-  if (!json.access_token || !json.refresh_token || typeof json.expires_at !== 'number') throw new Error('Strava sent an unreadable token')
+  let res: Response
+  try {
+    res = await fetcher(`${STRAVA_OAUTH}/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, ...body }).toString(),
+    })
+  } catch {
+    throw new TokenFailure('unreachable')
+  }
+  if (res.status === 400 || res.status === 401) throw new TokenFailure('refused')
+  if (res.status === 429) throw new TokenFailure('limited')
+  if (!res.ok) throw new TokenFailure('unreachable')
+  const json = (await res.json().catch(() => null)) as Partial<Tokens> | null
+  if (!json || typeof json.access_token !== 'string' || !json.access_token || typeof json.refresh_token !== 'string' || !json.refresh_token || typeof json.expires_at !== 'number') {
+    throw new TokenFailure('unreachable')
+  }
   return { access_token: json.access_token, refresh_token: json.refresh_token, expires_at: json.expires_at }
 }
 
@@ -239,8 +265,12 @@ export async function handle(
         let current: { tokens: Tokens; refreshed: boolean }
         try {
           current = await fresh(env, auth, now(), fetcher)
-        } catch {
-          return json({ error: 'Strava would not renew access; connect again.' }, 401, { 'Set-Cookie': cookie(AUTH_COOKIE, '', 0) })
+        } catch (e: unknown) {
+          // Only a refused grant ends the connection; an outage, a rate limit or a blip keeps the cookie and its refresh token.
+          const kind = e instanceof TokenFailure ? e.kind : 'unreachable'
+          if (kind === 'refused') return json({ error: 'Strava would not renew access; connect again.' }, 401, { 'Set-Cookie': cookie(AUTH_COOKIE, '', 0) })
+          if (kind === 'limited') return json({ error: RATE_LIMITED }, 429)
+          return json({ error: 'Strava could not be reached to renew access. Try again in a minute.' }, 502)
         }
         // A renewal rotates the refresh token and kills the old one, so the new tokens go back in the cookie on every answer from here, failures included.
         const headers: Record<string, string> = current.refreshed ? { 'Set-Cookie': cookie(AUTH_COOKIE, await sealTokens(current.tokens, owner, env.STRAVA_COOKIE_KEY), AUTH_MAX_AGE) } : {}
@@ -248,7 +278,7 @@ export async function handle(
         try {
           for (let page = 1; page <= MAX_PAGES; page++) {
             const res = await fetcher(`${STRAVA_API}/athlete/activities?after=${after}&per_page=${PER_PAGE}&page=${page}`, { headers: { Authorization: `Bearer ${current.tokens.access_token}` } })
-            if (res.status === 429) return json({ error: 'Strava’s rate limit is reached; try again in 15 minutes.' }, 429, headers)
+            if (res.status === 429) return json({ error: RATE_LIMITED }, 429, headers)
             if (!res.ok) return json({ error: `Strava answered ${res.status}.` }, 502, headers)
             const batch = (await res.json()) as Record<string, unknown>[]
             if (!Array.isArray(batch)) return json({ error: 'Strava sent an unreadable list.' }, 502, headers)
