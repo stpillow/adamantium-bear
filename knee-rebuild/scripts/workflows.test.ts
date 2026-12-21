@@ -106,3 +106,8 @@ describe('knee-rebuild-ci.yml', () => {
     expect(pkg.engines?.node).toBe(`${nvmrc}.x`)
   })
 })
+
+// The skills repository's own workflow, hardened the same way without changing what it tests.
+describe('bootstrap-smoke-test.yml', () => {
+  hardened('bootstrap-smoke-test.yml')
+})
