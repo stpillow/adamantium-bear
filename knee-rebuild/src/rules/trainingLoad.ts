@@ -449,3 +449,94 @@ export function weeklyTrainingLoads(entries: readonly TrainingLoadEntry[], start
     }
   })
 }
+
+/*
+ * Fitness, fatigue and form (Batch G; the open half of feature-plan candidate 4; PROGRAM-QUESTIONS
+ * 244): the chart Strava and TrainingPeaks draw, over the training load already logged. Fitness is
+ * the long smoothed rate of the daily training load, fatigue the short one, form the first minus
+ * the second. Like the warning above it describes and decides nothing: no prescription, reading,
+ * cap or gate reads it (trainingLoad.guard.test.ts holds this module where it is).
+ *
+ * The time constants are the published ones, 42 and 7 days, in the published form: each day the
+ * rate moves toward that day's load by 1 − e^(−1/τ) (Coggan's Performance Manager, after Banister's
+ * impulse-response model). That is deliberately not the warning's λ = 2/(N + 1): a 42-day time
+ * constant weighs the past about twice as long as a 42-day span would, and these are meant to read
+ * like the numbers the other apps print. Two departures from them, both on purpose:
+ *
+ * - The zero seed is bias-corrected (`smoothedLoad`), as the warning's is. Seeded at zero and left
+ *   alone, fitness is still catching up for months, so a steady program reads fatigue above fitness
+ *   by construction; corrected, steady training reads level from the first day it shows.
+ * - Each is printed as a week at that rate (× 7), not a day's, so the numbers sit on the same scale
+ *   as the weekly columns and the warning beside them.
+ *
+ * Through yesterday, as the warning is, so it reads the same before and after today's session.
+ */
+export const FITNESS_DAYS = 42
+export const FATIGUE_DAYS = 7
+export const FITNESS_LAMBDA = 1 - Math.exp(-1 / FITNESS_DAYS)
+export const FATIGUE_LAMBDA = 1 - Math.exp(-1 / FATIGUE_DAYS)
+/**
+ * How far fatigue has to sit from fitness, as a share of fitness, before the words say so: inside a
+ * tenth either way reads level. A line for the words only; nothing else reads it (PROGRAM-QUESTIONS
+ * 244, Shawn to confirm).
+ */
+export const FORM_LEVEL_SHARE = 0.1
+
+/** The recent rate against the longer one: fatigue above fitness, about level with it, or below it. */
+export type FormWord = 'above' | 'level' | 'below'
+
+export interface FitnessForm {
+  /** 'too-early' until the first session or run is 42 days back; 'none' when no load is counted; else 'shown'. */
+  state: 'too-early' | 'none' | 'shown'
+  /** The last day counted: the day before the day asked about. */
+  through: IsoDate
+  /** While too early with something logged: the first day it shows. */
+  startsOn: IsoDate | null
+  /** A week at the long smoothed rate; null unless shown. */
+  fitness: number | null
+  /** A week at the short smoothed rate; null unless shown. */
+  fatigue: number | null
+  /** fitness − fatigue: negative while the recent weeks run above the longer rate. Null unless shown. */
+  form: number | null
+  word: FormWord | null
+}
+
+/** Strictly: fatigue more than a tenth of fitness above it reads above, more than a tenth below reads below, else level. */
+export function formWordFor(fitness: number, fatigue: number): FormWord {
+  const share = (fatigue - fitness) / fitness
+  return share > FORM_LEVEL_SHARE ? 'above' : share < -FORM_LEVEL_SHARE ? 'below' : 'level'
+}
+
+/**
+ * Fitness, fatigue and form as of the morning of `day`: the daily training load from the first
+ * entry through the day before, smoothed twice. Entries dated `day` or later are not read, so a
+ * past day's numbers never move when later sessions are logged.
+ */
+export function fitnessForm(entries: readonly TrainingLoadEntry[], day: IsoDate): FitnessForm {
+  const through = addDays(day, -1)
+  const firstDate = entries.reduce<IsoDate | null>((first, e) => (first === null || e.date < first ? e.date : first), null)
+  const blank = { through, fitness: null, fatigue: null, form: null, word: null }
+  if (firstDate === null || firstDate > addDays(day, -FITNESS_DAYS)) {
+    return { ...blank, state: 'too-early', startsOn: firstDate === null ? null : addDays(firstDate, FITNESS_DAYS) }
+  }
+  const series = dailyTrainingLoads(entries, firstDate, through)
+  const fitness = 7 * smoothedLoad(series, FITNESS_LAMBDA)
+  const fatigue = 7 * smoothedLoad(series, FATIGUE_LAMBDA)
+  if (!(fitness > 0)) return { ...blank, state: 'none', startsOn: null }
+  return { state: 'shown', through, startsOn: null, fitness, fatigue, form: fitness - fatigue, word: formWordFor(fitness, fatigue) }
+}
+
+/**
+ * The same three numbers looking back a week at a time: as of `today`, 7 days before, 14 before,
+ * newest first, `points` of them at most, stopping at the first that is too early to show. A day
+ * with nothing counted yet is kept as it reads ('none').
+ */
+export function fitnessFormTrend(entries: readonly TrainingLoadEntry[], today: IsoDate, points: number): FitnessForm[] {
+  const trend: FitnessForm[] = []
+  for (let i = 0; i < points; i++) {
+    const at = fitnessForm(entries, addDays(today, -7 * i))
+    if (at.state === 'too-early') break
+    trend.push(at)
+  }
+  return trend
+}

@@ -3,7 +3,24 @@ import type { EngineMode } from '../rules/engineMode.ts'
 import { addDays, daysBetween, weekOf } from '../rules/calendar.ts'
 import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord } from '../rules/history.ts'
 import { awaitingMorningCheck, consecutiveCleanDays, loadSeries, milesSeries, symmetryLeftOut, symmetrySeries, type LoadPoint, type MilesWeek, type SymmetryLeftOut, type SymmetryPoint } from '../rules/progress.ts'
-import { ACUTE_HIGH, ACUTE_LOW, acuteChronic, hrPair, trainingLoads, weeklyTrainingLoads, type AcuteChronic, type Band, type HrPair, type TrainingLoadEntry, type TrainingLoadWeek } from '../rules/trainingLoad.ts'
+import { bestSets, type BestSet } from '../rules/bests.ts'
+import {
+  ACUTE_HIGH,
+  ACUTE_LOW,
+  FITNESS_DAYS,
+  acuteChronic,
+  fitnessFormTrend,
+  hrPair,
+  trainingLoads,
+  weeklyTrainingLoads,
+  type AcuteChronic,
+  type Band,
+  type FitnessForm,
+  type FormWord,
+  type HrPair,
+  type TrainingLoadEntry,
+  type TrainingLoadWeek,
+} from '../rules/trainingLoad.ts'
 import { KOOS_SUBSCALES, KOOS_SUBSCALE_WORDS, koosDue, koosSeries, koosSubscaleScore } from '../rules/koos.ts'
 import { latestReading, replacesToday, vo2Problem, vo2Series } from '../rules/vo2.ts'
 import { weekAdherence, type WeekAdherence } from '../rules/weekPlan.ts'
@@ -1465,5 +1482,119 @@ export function exerciseView(input: { records: readonly WorkoutRecord[]; setLogs
     chart,
     symmetry: row.twoSided ? symmetrySeries(records, row.id, injuredSide) : [],
     leftOut: row.twoSided ? leftOutLines(symmetryLeftOut(records, row.id, injuredSide)) : [],
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Best sets (Batch G, PROGRAM-QUESTIONS 243): the picked exercise's best finished set per side
+// ---------------------------------------------------------------------------------------------
+
+export interface BestSetsView {
+  /** One line per side with a finished set, injured side first; empty with none. */
+  lines: string[]
+  /** What the lines are and are not; null with no lines. */
+  note: string | null
+}
+
+/** A best set's value and setup in words: "100 lb × 12", "20 lb × 10, 8 in. step", "45 s", "12 reps". */
+export function bestSetWords(set: SetLog, exercise: Pick<Exercise, 'stages'> | null): string {
+  const seconds = set.seconds !== undefined
+  const count = set.seconds ?? set.reps ?? 0
+  const value = set.load > 0 ? `${fmt(set.load)} lb × ${fmt(count)}${seconds ? ' s' : ''}` : `${fmt(count)} ${seconds ? 's' : plural(count, 'rep', 'reps')}`
+  const setup = [
+    set.heightIn !== undefined ? `${fmt(set.heightIn)} in. step` : null,
+    set.rangeStopDeg !== undefined ? `to ${fmt(set.rangeStopDeg)}°` : null,
+    set.stage !== undefined ? (exercise?.stages?.[set.stage] ?? null) : null,
+  ].filter((part): part is string => part !== null && part !== '')
+  return [value, ...setup].join(', ')
+}
+
+/** How long a best has stood, by sessions: the only one so far, the latest, or how many have come since. */
+export function sinceWords(best: Pick<BestSet, 'sessions' | 'since'>): string {
+  if (best.sessions === 1) return 'the only session so far'
+  if (best.since === 0) return 'the latest session'
+  return `${best.since} ${plural(best.since, 'session', 'sessions')} since`
+}
+
+/**
+ * The picked exercise's best finished set on each side (src/rules' `bestSets`), under its load
+ * chart, in words. A record and never a target: no word of beating it, and it is never shown in
+ * the session runner. The same in full and tester mode: it is the log, and carries no reading.
+ */
+export function bestSetsView(input: { records: readonly WorkoutRecord[]; row: Pick<ExerciseRow, 'id'>; exercise: Pick<Exercise, 'stages' | 'loadDirection'> | null; injuredSide: Side }): BestSetsView {
+  const { injuredSide, exercise } = input
+  const other: Side = injuredSide === 'left' ? 'right' : 'left'
+  const order: SetSide[] = [injuredSide, other, 'both']
+  const bests = bestSets(input.records, input.row.id, exercise?.loadDirection ?? 'up')
+  const perSide = bests.some((b) => b.side !== 'both')
+  const lines = order.flatMap((side) => {
+    const best = bests.find((b) => b.side === side)
+    if (!best) return []
+    const label = side === 'both' ? (perSide ? 'Both legs' : 'Best set') : side === injuredSide ? `${sideWord(side)} (injured)` : sideWord(side)
+    return [`${label}: ${bestSetWords(best.set, exercise)} · ${shortDateWords(best.date)} · ${sinceWords(best)}`]
+  })
+  if (lines.length === 0) return { lines, note: null }
+  const assist = exercise?.loadDirection === 'down' ? ' The load is the assist, so less of it is the better set.' : ''
+  return { lines, note: `The best finished set${perSide ? ' on each side' : ''} at the setup the latest session used. A record, not a target: the program sets the load.${assist}` }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fitness, fatigue and form (Batch G, PROGRAM-QUESTIONS 244): the smoothed rates, in words
+// ---------------------------------------------------------------------------------------------
+
+export interface FitnessFormView {
+  /** An arrow and a word, never a color; null until there is something to show. */
+  mark: string | null
+  text: string
+  /** The weeks before, newest first, one line each; empty until there are any. */
+  trend: string[]
+}
+
+const FORM_MARK: Record<FormWord, string> = { above: '↑ Above', level: '– Level', below: '↓ Below' }
+const FORM_SENTENCE: Record<FormWord, string> = {
+  above: 'The last week or so has run above your six-week rate',
+  level: 'The last week or so is about level with your six-week rate',
+  below: 'The last week or so has run below your six-week rate',
+}
+
+/** Form with its sign said: "+45", "−45" (a true minus), "0". */
+export function signedNumber(n: number): string {
+  const rounded = Math.round(n)
+  if (rounded === 0) return '0'
+  return `${rounded > 0 ? '+' : '−'}${trainingLoadNumber(Math.abs(rounded))}`
+}
+
+/** "fitness 1,310 · fatigue 1,420 · form −110": each a week at that smoothed rate. */
+export function fitnessFormNumbers(at: Pick<FitnessForm, 'fitness' | 'fatigue' | 'form'>): string {
+  return `fitness ${trainingLoadNumber(at.fitness ?? 0)} · fatigue ${trainingLoadNumber(at.fatigue ?? 0)} · form ${signedNumber(at.form ?? 0)}`
+}
+
+/** How many earlier weeks the trend lists under today's line. */
+export const FORM_TREND_WEEKS = 5
+
+/**
+ * Fitness, fatigue and form on Progress, under the training-load warning: today's three numbers
+ * with a word for how the recent rate sits against the longer one, then the same numbers a week at
+ * a time going back. It describes; it is no target and changes nothing, and the words say so.
+ */
+export function fitnessFormView(input: { records: readonly WorkoutRecord[]; runs: readonly Run[]; today: IsoDate }): FitnessFormView {
+  const entries = trainingLoads(input.records, input.runs)
+  const [now, ...earlier] = fitnessFormTrend(entries, input.today, FORM_TREND_WEEKS + 1)
+  if (now === undefined) {
+    const first = entries.reduce<IsoDate | null>((min, e) => (min === null || e.date < min ? e.date : min), null)
+    return {
+      mark: null,
+      text:
+        first === null
+          ? `Nothing logged yet. Fitness, fatigue and form start ${FITNESS_DAYS} days after the first session or run.`
+          : `Not yet: the long rate needs ${FITNESS_DAYS} days of history. It starts ${shortDateWords(addDays(first, FITNESS_DAYS))}.`,
+      trend: [],
+    }
+  }
+  if (now.state !== 'shown' || now.word === null) return { mark: null, text: 'No training load is counted yet, so there is nothing to smooth.', trend: [] }
+  return {
+    mark: FORM_MARK[now.word],
+    text: `${capitalize(fitnessFormNumbers(now))}, each a week at that rate, through yesterday. ${FORM_SENTENCE[now.word]}. A description only: no session or run changes because of it.`,
+    trend: earlier.filter((at) => at.state === 'shown').map((at) => `Through ${shortDateWords(at.through)}: ${fitnessFormNumbers(at)}`),
   }
 }

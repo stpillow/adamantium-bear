@@ -11,7 +11,9 @@ import { deleteVo2Reading, saveVo2Reading, type History } from '../db/repo.ts'
 import type { IsoDate, KoosEntry, Settings, Vo2Reading } from '../schema/index.ts'
 import {
   LIST_LIMIT,
+  bestSetsView,
   exerciseView,
+  fitnessFormView,
   loadSubtitle,
   pickedRow,
   progressLead,
@@ -21,9 +23,11 @@ import {
   visibleRows,
   vo2Entry,
   type AdherenceView,
+  type BestSetsView,
   type CleanDaysView,
   type ExerciseRow,
   type ExerciseView,
+  type FitnessFormView,
   type MilesView,
   type SymmetryRef,
   type KoosView,
@@ -93,6 +97,13 @@ function ProgressBody({ today, settings, history, vo2Readings, koosEntries }: { 
     [row, view.records, history.setLogs, settings.injuredSide],
   )
 
+  // Batch G, both display only and the same in either mode: the picked exercise's best finished sets, and the smoothed training-load rates.
+  const bests = useMemo(
+    () => (row && exercise ? bestSetsView({ records: view.records, row, exercise: exercise.exercise, injuredSide: settings.injuredSide }) : null),
+    [row, exercise, view.records, settings.injuredSide],
+  )
+  const form = useMemo(() => fitnessFormView({ records: view.records, runs: history.runs, today }), [view.records, history.runs, today])
+
   const pick = (id: string) => {
     setPicked(id)
     // The chart sits under the list; bring it into view so the tap shows its answer.
@@ -103,10 +114,10 @@ function ProgressBody({ today, settings, history, vo2Readings, koosEntries }: { 
   return (
     <Screen title={TITLE} lead={progressLead(mode)}>
       <CleanDays clean={view.clean} adherence={view.adherence} downPeriods={view.downPeriods} />
-      <LoadSection rows={view.exercises} row={row} exercise={exercise} showAll={showAll} onShowAll={setShowAll} onPick={pick} chartRef={chartRef} />
+      <LoadSection rows={view.exercises} row={row} exercise={exercise} bests={bests} showAll={showAll} onShowAll={setShowAll} onPick={pick} chartRef={chartRef} />
       <SymmetrySection row={row} exercise={exercise} settings={settings} refs={view.refs} />
       <MilesSection miles={view.miles} />
-      <TrainingLoadSection training={view.training} />
+      <TrainingLoadSection training={view.training} form={form} />
       <Vo2Section vo2={view.vo2} readings={vo2Readings} today={today} />
       <KoosSection koos={view.koos} />
       {view.tags ? <TagsSection tags={view.tags} /> : null}
@@ -170,6 +181,7 @@ function LoadSection({
   rows,
   row,
   exercise,
+  bests,
   showAll,
   onShowAll,
   onPick,
@@ -178,6 +190,7 @@ function LoadSection({
   rows: ExerciseRow[]
   row: ExerciseRow | null
   exercise: ExerciseView | null
+  bests: BestSetsView | null
   showAll: boolean
   onShowAll: (v: boolean) => void
   onPick: (id: string) => void
@@ -227,6 +240,19 @@ function LoadSection({
         <h3 className="font-sans text-lead font-medium text-on-dark">{row.name}</h3>
         <p className="text-small text-on-dark-muted">{loadSubtitle(exercise.chart, exercise.exercise, row.name)}</p>
         <LoadChart key={row.id} chart={exercise.chart} name={row.name} />
+        {bests && bests.lines.length > 0 ? (
+          <div className="flex flex-col gap-1 pt-2">
+            <h4 className="font-mono text-label uppercase tracking-[0.22em] text-on-dark-muted">Best sets</h4>
+            <ul className="flex flex-col">
+              {bests.lines.map((line) => (
+                <li key={line} className="border-t border-on-dark-faint py-2 text-body text-on-dark wrap-anywhere">
+                  {line}
+                </li>
+              ))}
+            </ul>
+            {bests.note ? <p className="text-small text-on-dark-muted">{bests.note}</p> : null}
+          </div>
+        ) : null}
       </div>
     </section>
   )
@@ -290,7 +316,7 @@ function MilesSection({ miles }: { miles: MilesView }) {
  * this week's HR load (TRIMP) in words under the warning; the warning reads the RPE load alone, so
  * the two can disagree visibly.
  */
-function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
+function TrainingLoadSection({ training, form }: { training: TrainingLoadView; form: FitnessFormView }) {
   return (
     <section aria-label="Weekly training load" className={SECTION}>
       <h2 className={HEADING}>Weekly training load</h2>
@@ -314,6 +340,26 @@ function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
       ) : (
         <p className="text-body text-on-dark-dim">Log a session or run to see this. Each one adds its RPE times its minutes to its week.</p>
       )}
+      <div className="flex flex-col gap-2 border-t border-on-dark-faint pt-3">
+        <h3 className="font-sans text-lead font-medium text-on-dark">Fitness, fatigue and form</h3>
+        <p className="text-small text-on-dark-muted">
+          The same training load smoothed two ways: fitness over about six weeks, fatigue over about one, and form the first minus the second, as running apps chart it. Sessions with no
+          training load counted are not in it.
+        </p>
+        <p className="text-body text-on-dark">
+          {form.mark ? <span className="font-mono text-small uppercase tracking-[0.22em] text-on-dark">{form.mark} · </span> : null}
+          {form.text}
+        </p>
+        {form.trend.length > 0 ? (
+          <ul className="flex flex-col">
+            {form.trend.map((line) => (
+              <li key={line} className="border-t border-on-dark-faint py-2 text-small text-on-dark-dim wrap-anywhere">
+                {line}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       {training.olderRuns ? <p className="text-small text-on-dark-muted">{training.olderRuns}</p> : null}
       {training.notCounted.length > 0 ? <NotCountedList lines={training.notCounted} /> : null}
     </section>
