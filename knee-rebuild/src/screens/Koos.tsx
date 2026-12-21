@@ -12,10 +12,12 @@ import {
   buildKoosEntry,
   clearKoosDraft,
   dropOtherKoosDrafts,
+  entryNotDeletedWords,
   koosFormBlocker,
   koosEntryRows,
   koosReplaceLine,
   koosSaveSummary,
+  questionnaireNotSavedWords,
   readKoosDraft,
   withKoosAnswer,
   writeKoosDraft,
@@ -57,6 +59,8 @@ function KoosBody({ today, entries }: { today: IsoDate; entries: readonly KoosEn
   })
   const [saving, setSaving] = useState(false)
   const [savedLine, setSavedLine] = useState<string | null>(null)
+  // A write the phone refused, in words, beside the control that asked for it.
+  const [problem, setProblem] = useState<{ at: 'save' | 'entries'; text: string } | null>(null)
   const blocker = koosFormBlocker(answers)
   const replaces = koosReplaceLine(entries, today)
   const summary = useMemo(() => koosSaveSummary(answers), [answers])
@@ -70,13 +74,26 @@ function KoosBody({ today, entries }: { today: IsoDate; entries: readonly KoosEn
   const save = async () => {
     if (blocker !== null || saving) return
     setSaving(true)
+    setProblem(null)
     try {
       await saveKoosEntry(buildKoosEntry(answers, today))
       clearKoosDraft(window.localStorage, today)
       setAnswers({})
       setSavedLine('Saved. The subscale trends are on Progress.')
+    } catch (e) {
+      // The draft is cleared only after a save that worked: the answers stay on the form.
+      setProblem({ at: 'save', text: questionnaireNotSavedWords(e) })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const remove = async (date: IsoDate) => {
+    setProblem(null)
+    try {
+      await deleteKoosEntry(date)
+    } catch (e) {
+      setProblem({ at: 'entries', text: entryNotDeletedWords(e) })
     }
   }
 
@@ -121,6 +138,11 @@ function KoosBody({ today, entries }: { today: IsoDate; entries: readonly KoosEn
             {savedLine}
           </p>
         ) : null}
+        {problem?.at === 'save' ? (
+          <p role="alert" className="text-body text-on-dark">
+            {problem.text}
+          </p>
+        ) : null}
         <Button wide onClick={() => navigate({ name: 'progress' })}>
           Back to Progress
         </Button>
@@ -133,12 +155,17 @@ function KoosBody({ today, entries }: { today: IsoDate; entries: readonly KoosEn
             {rows.map((row) => (
               <li key={row.date} className="flex items-center justify-between gap-3 border-t border-on-dark-faint py-1 first:border-t-0">
                 <span className="text-small text-on-dark-dim">{row.words}</span>
-                <Button variant="quiet" className="shrink-0 px-0!" onClick={() => void deleteKoosEntry(row.date)}>
+                <Button variant="quiet" className="shrink-0 px-0!" onClick={() => void remove(row.date)}>
                   Delete
                 </Button>
               </li>
             ))}
           </ul>
+          {problem?.at === 'entries' ? (
+            <p role="alert" className="text-body text-on-dark">
+              {problem.text}
+            </p>
+          ) : null}
         </section>
       ) : null}
     </Screen>

@@ -1209,6 +1209,22 @@ export function vo2Entry(input: { value: number | null; readings: readonly Vo2Re
   }
 }
 
+/** A rejected write, in words (the run logger's `errorWords`). */
+function vo2RefusalWords(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  return text.trim().length > 0 ? text.trim() : 'no reason was given'
+}
+
+/** A reading's save the phone refused (storage full, the database closed): said under the field, where the typed number stays. */
+export function vo2NotSavedWords(error: unknown): string {
+  return `The reading did not save (${vo2RefusalWords(error)}). Nothing was written; tap Save again.`
+}
+
+/** A reading's delete the phone refused: the row is still listed, and the sentence says why. */
+export function vo2NotDeletedWords(error: unknown): string {
+  return `The reading was not deleted (${vo2RefusalWords(error)}). It is still on this phone; tap Delete again.`
+}
+
 // ---------------------------------------------------------------------------------------------
 // KOOS (Batch A): the five subscale trends in words and numbers; scores show here ONLY, never
 // on the Gates screen (Shawn, Nov 8; PROGRAM-QUESTIONS 158), and they inform and change nothing

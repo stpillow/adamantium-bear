@@ -69,6 +69,8 @@ import {
   visibleRows,
   koosView,
   vo2Entry,
+  vo2NotDeletedWords,
+  vo2NotSavedWords,
   vo2View,
   waitingWords,
   type HistoryLike,
@@ -1276,5 +1278,15 @@ describe('down periods on Progress (Batch E, PROGRAM-QUESTIONS 187)', () => {
     const p2 = { id: 'dp-2026-12-01', start: '2026-12-01', plannedEnd: '2026-12-03', declaredAt: AT }
     expect(downPeriodLines([p1, p2])).toEqual(['Tuesday Dec 1 to Thursday Dec 3 (3 days)', 'Saturday Nov 14 to Friday Nov 20, ended early on Tuesday Nov 17 (4 of 7 days)'])
     expect(downPeriodLines([])).toEqual([])
+  })
+})
+
+describe('VO2 max: a refused write, in words (hardening rob-5)', () => {
+  it('a save the phone refused says so and that nothing was written; a refused delete says the reading is still there', () => {
+    const quota = new Error('The quota has been exceeded.')
+    expect(vo2NotSavedWords(quota)).toBe('The reading did not save (The quota has been exceeded.). Nothing was written; tap Save again.')
+    expect(vo2NotSavedWords(undefined)).toBe('The reading did not save (undefined). Nothing was written; tap Save again.')
+    expect(vo2NotSavedWords(new Error('  '))).toBe('The reading did not save (no reason was given). Nothing was written; tap Save again.')
+    expect(vo2NotDeletedWords(quota)).toBe('The reading was not deleted (The quota has been exceeded.). It is still on this phone; tap Delete again.')
   })
 })

@@ -10,6 +10,8 @@ import {
   KOOS_QUESTIONS,
   buildKoosEntry,
   cleanKoosDraft,
+  entryNotDeletedWords,
+  questionnaireNotSavedWords,
   clearKoosDraft,
   dropOtherKoosDrafts,
   koosAnsweredCount,
@@ -151,5 +153,18 @@ describe('the resumable draft (PROGRAM-QUESTIONS 158)', () => {
     expect([...store.map.keys()].sort()).toEqual([`${KOOS_DRAFT_PREFIX}2026-11-08`, 'other-app:key'])
     clearKoosDraft(store, '2026-11-08')
     expect([...store.map.keys()]).toEqual(['other-app:key'])
+  })
+})
+
+describe('a refused write, in words (hardening rob-5)', () => {
+  const quota = new Error('The quota has been exceeded.')
+
+  it('a save the phone refused says so, that nothing was written, and that the answers are still on the form', () => {
+    expect(questionnaireNotSavedWords(quota)).toBe('The questionnaire did not save (The quota has been exceeded.). Nothing was written and your answers are still here; tap Save again.')
+    expect(questionnaireNotSavedWords('')).toBe('The questionnaire did not save (no reason was given). Nothing was written and your answers are still here; tap Save again.')
+  })
+
+  it('a delete the phone refused says the entry is still there', () => {
+    expect(entryNotDeletedWords(quota)).toBe('The entry was not deleted (The quota has been exceeded.). It is still on this phone; tap Delete again.')
   })
 })
