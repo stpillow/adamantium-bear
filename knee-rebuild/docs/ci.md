@@ -2,6 +2,38 @@
 
 What gates a change before it merges, what each gate proves, and what is deliberately left off with the reason. Written by the Dec 21, 2026 hardening pass. `docs/review-plan.md` stays the adversarial review; this page is the machinery under its exit line.
 
+## The workflow
+
+`.github/workflows/knee-rebuild-ci.yml` runs on every pull request to `dev` or `main`, on every push to them, and by hand. Four jobs on `ubuntu-24.04`:
+
+| Job | What it runs | Limit |
+|---|---|---|
+| `changes` | Compares the commit with its base (the pull request's base, or the commit before the push) for anything under `knee-rebuild/` or the workflow file. Unknown base: it says "changed" | 3 min |
+| `check` | `npm ci --ignore-scripts`, `npm run check` (typecheck, lint, the unit suite), `npm run build` (the command Vercel runs, so the bundle check is in the gate) | 10 min |
+| `e2e` | `npm ci --ignore-scripts`, `npx playwright install --with-deps chromium` (the Chromium the pinned `@playwright/test` wants), `npm run e2e`. On a failure it uploads `test-results/` (traces and screenshots, which `playwright.config.ts` keeps on failure) for 7 days | 15 min |
+| `gate` | Always runs; fails unless `changes` succeeded and `check` and `e2e` each succeeded or were skipped | 2 min |
+
+`gate` is the one status to require on `dev` and `main`. There is no `paths:` filter on the workflow, on purpose: a required check that a path filter skips stays Pending for ever and would block a pull request that only touches `skills/`. The `changes` job is the filter, and a skipped job counts as passed in `gate`.
+
+Hardening, each line held by `scripts/workflows.test.ts` (which reads the workflow files as text, there being no YAML parser among the dependencies):
+
+- `permissions: contents: read` at the top, no job widening it. No secret is used: the e2e suite stubs `/api/auth` and the database tests run on PGlite in-process.
+- Every action pinned to a full commit SHA with its version in a comment (`actions/checkout` v7.0.1, `actions/setup-node` v7.2.0, `actions/upload-artifact` v7.0.2, read with `git ls-remote --tags` on Dec 21, 2026). Dependabot's `github-actions` entry moves them.
+- `persist-credentials: false` on every checkout, so the token is not left in `.git/config` for later steps.
+- `pull_request`, never `pull_request_target`; the base commit reaches the script through `env`, never interpolated into it.
+- `npm ci --ignore-scripts`: exactly the lockfile, and no dependency's install script runs on the runner (only esbuild and fsevents have one; tsx, Vite, oxlint and Playwright were checked to run without).
+- A time limit on every job, and one run per pull request: a newer push cancels the run in progress. Pushes to `dev` and `main` each finish.
+- Node is `.nvmrc`'s major, the same number `package.json`'s `engines` gives Vercel.
+- `retries: 0` stays in `playwright.config.ts`: a flake shows instead of hiding.
+
+Not in the workflow: `npm audit`. A new advisory would turn every open pull request red without a line of theirs changing; Dependabot alerts are the right channel (below), and the security pass still reads the whole report by hand.
+
+Owner settings a session cannot make or read (the API answers 403), without which the above is advice:
+
+1. A ruleset on `main` and `dev`: require a pull request, require the `gate` status and the `Vercel` status, block force pushes and deletions. No required reviews (one owner; the checks are the control).
+2. Actions settings: default `GITHUB_TOKEN` permission read-only, and approval required for workflows on pull requests from outside collaborators (the repository is public).
+3. Dependabot alerts and security updates on, secret scanning and push protection on, and `main` (or `dev`) as the default branch: today it is a Claude working branch, and Dependabot, alerts and scheduled workflows all read the default branch.
+
 ## The lint gate
 
 `npm run lint` is `oxlint --deny-warnings` with `.oxlintrc.json`. Before Dec 21 it was bare `oxlint`, which reports its default rules as warnings and exits 0, so the lint step of `npm run check` could not fail. `scripts/lintGate.test.ts` holds the gate: it lints small fixtures with the script's own flags and the project's config and expects a non-zero exit and the rule named.
