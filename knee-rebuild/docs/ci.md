@@ -43,6 +43,14 @@ Owner settings a session cannot make or read (the API answers 403), without whic
 
 Each of its pull requests runs the gate above. It does nothing until the owner settings in the list above are made: Dependabot reads its config from the default branch and raises security updates against the default branch whatever `target-branch` says.
 
+## What Vercel runs
+
+`vercel.json` states it, so the repository and not the dashboard decides (Vercel's project configuration reference: `installCommand` and `buildCommand` override the Project Settings; `scripts/vercelConfig.test.ts` holds both):
+
+- `"installCommand": "npm ci"`: exactly the lockfile. `npm install`, Vercel's default beside a `package-lock.json`, repairs a lockfile that disagrees with `package.json` instead of failing.
+- `"buildCommand": "npm run build"`: the package's own script, which ends in the bundle check. A Build Command typed into the dashboard can no longer skip it.
+- Node: `package.json`'s `engines.node` is `22.x`, one major, where `>=22` let the build and the two functions move to a new major on Vercel's schedule. `.nvmrc` carries the same number for CI and for `nvm use`. Moving to 24 is a two-line change (`engines`, `.nvmrc`) and a green gate.
+
 ## The lint gate
 
 `npm run lint` is `oxlint --deny-warnings` with `.oxlintrc.json`. Before Dec 21 it was bare `oxlint`, which reports its default rules as warnings and exits 0, so the lint step of `npm run check` could not fail. `scripts/lintGate.test.ts` holds the gate: it lints small fixtures with the script's own flags and the project's config and expects a non-zero exit and the rule named.
