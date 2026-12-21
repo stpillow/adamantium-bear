@@ -11,7 +11,7 @@ import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
 import { exportBackup, markExported, replaceAll } from '../db/backup.ts'
 import { useHrSettings, useSettings, useTimeZoneSetting } from '../db/hooks.ts'
-import { getSettings, resetAll, saveHrSettings, saveSettings, saveSettingsAndMoves, saveTimeZone } from '../db/repo.ts'
+import { getSettings, resetAll, saveHrSettings, saveSettings, saveSettingsAndMoves, saveTimeZone, storageIsPersistent } from '../db/repo.ts'
 import { backupFileName, backupText, summarize, type Backup, type BackupSummary } from '../rules/backup.ts'
 import { timeZoneChange } from '../rules/calendar.ts'
 import type { HrSettings, IsoDate, IsoDateTime, Settings as SettingsRecord } from '../schema/index.ts'
@@ -45,6 +45,7 @@ import {
   heldWords,
   holdsLine,
   lastExportWords,
+  storageKeptWords,
   painWords,
   phaseWords,
   redFlagView,
@@ -865,6 +866,18 @@ function ExportSection({
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const firstLine = useRef<HTMLParagraphElement>(null)
+  // Whether the browser keeps this storage out of eviction, asked once the launch's own request has had its answer.
+  const [persistent, setPersistent] = useState<boolean | null>(null)
+  useEffect(() => {
+    let gone = false
+    void storageIsPersistent().then((answer) => {
+      if (!gone) setPersistent(answer)
+    })
+    return () => {
+      gone = true
+    }
+  }, [])
+  const keptWords = storageKeptWords(persistent)
 
   // Opened from Today's export line: start at this section, once.
   useEffect(() => {
@@ -934,6 +947,7 @@ function ExportSection({
       <p ref={firstLine} className="text-body text-on-dark">
         {lastExportWords(lastExportedAt, today, timeZone)}
       </p>
+      {keptWords ? <Note>{keptWords}</Note> : null}
       <Note>One JSON file with everything on this phone. iOS can clear a home-screen app’s storage when it goes unused, so keep a recent file somewhere else.</Note>
       <Button wide disabled={busy} onClick={() => void prepare()}>
         {busy && !ready ? 'Reading…' : ready ? 'Export JSON again' : 'Export JSON'}
