@@ -28,6 +28,8 @@ import {
   isJson,
   json,
   readBody,
+  report,
+  reported,
   requireSession,
   sameOrigin,
   sessionCookie,
@@ -145,7 +147,8 @@ async function redeem(request: Request, env: AuthEnv, now: number, getDb: () => 
       if (!account) return json(NO_CODE, 401)
     }
     await touchLastSeen(db, account.id, now)
-  } catch {
+  } catch (e: unknown) {
+    report('redeem', e)
     return json(UNAVAILABLE, 503)
   }
 
@@ -190,6 +193,8 @@ async function signOut(request: Request, env: AuthEnv, now: number, getDb: () =>
 
 export default {
   fetch(request: Request): Promise<Response> {
-    return handle(request, process.env as AuthEnv).catch(() => json({ error: 'Something went wrong on the server.' }, 500))
+    return handle(request, process.env as AuthEnv)
+      .catch(reported('auth'))
+      .catch(() => json({ error: 'Something went wrong on the server.' }, 500))
   },
 }

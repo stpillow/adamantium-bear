@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
  * reach the PWA: no app source imports from api/, from either package or from node:, or names an
  * account secret, and only the two client modules call /api/ at all (scripts/bundleCheck.ts then
  * reads the built bundle itself). On the server: every SQL statement lives in api/_accounts.ts, only
- * the two functions read the environment, nothing logs or repeats an error's own text, and imports
+ * the two functions read the environment, nothing repeats an error's own text or logs anything but one
+ * fixed line (api/_session.ts `report`), and imports
  * inside api/ end in .js, since Vercel's compile keeps a .ts specifier as written and the function
  * would fail to load.
  */
@@ -97,10 +98,12 @@ describe('the server functions', () => {
     }
   })
 
-  it('nothing in api/ logs, or repeats an error’s own message', () => {
+  it('nothing in api/ logs but the one fixed line in api/_session.ts (report), and nothing repeats an error’s own message', () => {
     for (const [path, source] of apiSources) {
-      expect(source, path).not.toMatch(/\bconsole\./)
-      expect(source, path).not.toMatch(/\.message\b|\.stack\b|String\(e(?:rr(?:or)?)?\)/)
+      // One call site in all of api/: `console.error('kr', site, errorClass(e))`, a fixed label and the error's class name.
+      const logs = source.match(/\bconsole\b[^\n]*/g) ?? []
+      expect(logs, path).toEqual(path === '/api/_session.ts' ? ["console.error('kr', site, errorClass(e))"] : [])
+      expect(source, path).not.toMatch(/\.message\b|\.stack\b|\.cause\b|String\(e(?:rr(?:or)?)?\)/)
     }
   })
 

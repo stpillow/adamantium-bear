@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PEPPER_CHECK_KEY, accountById, endSessions, findByCodeHash, listAccounts, mintAccount, readMeta, recodeAccount, recordAttempt, restoreAccount, revokeAccount, type Db, type MakeSql, liveDb, forgetLiveDb } from './_accounts.ts'
 import { checkSymbol, formatCode, hashCode, pepperCheck } from './_code.ts'
 import { PER_CLIENT_LIMIT, handle } from './auth.ts'
@@ -25,6 +25,19 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   await db.reset()
+})
+
+
+/** What the functions logged in a test: every console.error line, as its arguments. The line itself is kept off the test output. */
+let logged: unknown[][] = []
+beforeEach(() => {
+  logged = []
+  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    logged.push(args)
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 type Opts = { method?: string; cookie?: string; headers?: Record<string, string>; body?: string; ip?: string }
@@ -478,6 +491,17 @@ describe('what the function never says', () => {
       }
     }
     expect(await accountById(db, 't1')).not.toBeNull()
+    // None of it is an unexpected error, so none of it is logged: a wrong code, a sign-out and an unknown action are answers.
+    expect(logged).toEqual([])
+  })
+
+  it('a database failure is logged as one fixed line: where, and the error’s class, never the database’s address or the code', async () => {
+    const failing = () => Promise.reject(new Error(`could not reach ${ENV.DATABASE_URL} for ${TESTER} from ${IP}`))
+    expect((await call(post('redeem', { code: TESTER }), ENV, NOW, failing)).status).toBe(503)
+    expect((await call(request('me', { cookie: `kr_session=${await sealSession('t1', ENV, NOW)}` }), ENV, NOW, failing)).status).toBe(503)
+    expect(logged).toEqual([['kr', 'redeem', 'Error'], ['kr', 'session', 'Error']])
+    const text = JSON.stringify(logged)
+    for (const secret of [ENV.AUTH_COOKIE_KEY!, ENV.AUTH_CODE_PEPPER!, ENV.DATABASE_URL!, 'dbsecret', 'neon', 'postgres', TESTER, IP, 'could not reach']) expect(text, secret).not.toContain(secret)
   })
 
   it('a Strava-sealed value under the same key is not a session', async () => {

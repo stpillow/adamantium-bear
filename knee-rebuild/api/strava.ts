@@ -23,7 +23,7 @@
  * behaves exactly as it did before accounts. The sealing and cookie helpers moved to api/_session.ts.
  */
 import { accountById, liveDb, type Db } from './_accounts.js'
-import { accountsMode, cookie, crossSite, generation, json, readCookie, redirect, requireSession, sameOrigin, seal, toBase64Url, unseal, type AuthEnv } from './_session.js'
+import { accountsMode, cookie, crossSite, generation, json, readCookie, redirect, report, reported, requireSession, sameOrigin, seal, toBase64Url, unseal, type AuthEnv } from './_session.js'
 
 export { cookie, readCookie, seal, unseal } from './_session.js'
 
@@ -292,7 +292,8 @@ export async function handle(
           try {
             const account = await accountById(await getDb(), sealed.sub)
             if (!account || account.revoked) return back('account')
-          } catch {
+          } catch (e: unknown) {
+            report('strava-callback', e)
             return back('unavailable')
           }
           bound = sealed.sub
@@ -380,6 +381,8 @@ export async function handle(
 
 export default {
   fetch(request: Request): Promise<Response> {
-    return handle(request, process.env as FunctionEnv).catch(() => json({ error: 'Something went wrong on the server.' }, 500))
+    return handle(request, process.env as FunctionEnv)
+      .catch(reported('strava'))
+      .catch(() => json({ error: 'Something went wrong on the server.' }, 500))
   },
 }

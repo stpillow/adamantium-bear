@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TokenFailure, UPSTREAM_CALL_MS, UPSTREAM_TOTAL_MS, authorizeUrl, configured, cookie, dailyLimitReached, fresh, handle, readCookie, scopeGranted, seal, trim, unseal, type Env, type Tokens } from './strava.ts'
-import { afterAll, beforeAll, beforeEach } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { mintAccount, revokeAccount, type Db } from './_accounts.ts'
 import { sealSession } from './_session.ts'
 import { checkSymbol, hashCode } from './_code.ts'
@@ -13,6 +13,18 @@ const NOW = 1_800_000_000
 const tokens = (over: Partial<Tokens> = {}): Tokens => ({ access_token: 'a1', refresh_token: 'r1', expires_at: NOW + 3600, ...over })
 const req = (path: string, init: RequestInit & { cookies?: string } = {}) =>
   new Request(`https://knee-rebuild.vercel.app${path}`, { ...init, headers: init.cookies ? { cookie: init.cookies } : {} })
+
+/** What the functions logged in a test: every console.error line, as its arguments. The line itself is kept off the test output. */
+let logged: unknown[][] = []
+beforeEach(() => {
+  logged = []
+  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    logged.push(args)
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 /** A stand-in for Strava: records each call, answers from the routes given. */
 function fakeStrava(routes: Record<string, () => Response>) {
@@ -478,6 +490,21 @@ describe('with accounts (M-U2)', () => {
     expect(await res.text()).not.toMatch(/neon|postgres/)
     const connect = await run(reqH('/api/strava?action=connect', { headers: { cookie: await signedIn() } }), ACC, fakeStrava({}).fetcher, failing)
     expect(connect.headers.get('location')).toBe('/#/strava?result=unavailable')
+    // Each is logged as one fixed line; nothing of the error.
+    expect(logged).toEqual([['kr', 'session', 'Error'], ['kr', 'session', 'Error']])
+    expect(JSON.stringify(logged)).not.toMatch(/neon|postgres|hidden|pw/)
+  })
+
+  it('what Strava does wrong is an answer, not an unexpected error: an outage, a refusal, a timeout and a junk list log nothing', async () => {
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const sealedTokens = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const c = await signedIn()
+    const ask = (strava: string, fetcher: typeof fetch) => run(reqH('/api/strava?action=activities&after=0', { headers: { cookie: `${c}; kr_strava=${strava}` } }), ACC, fetcher)
+    await ask(expired, fakeStrava({ 'https://www.strava.com/oauth/token': () => new Response('secret-upstream-body', { status: 503 }) }).fetcher)
+    await ask(expired, fakeStrava({ 'https://www.strava.com/oauth/token': () => new Response('', { status: 400 }) }).fetcher)
+    await ask(sealedTokens, (() => Promise.reject(new DOMException('timed out', 'TimeoutError'))) as typeof fetch)
+    await ask(sealedTokens, fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('not json') }).fetcher)
+    expect(logged).toEqual([])
   })
 
   it('Strava not set up, accounts on: signed out needs an account; signed in hears it isn’t set up', async () => {

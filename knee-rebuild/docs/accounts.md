@@ -120,6 +120,7 @@ Every value marked **(Sensitive)** is write-only in Vercel once saved. **Save ea
 - A Strict cookie holds in the installed iOS app.
 - **After Strava's return:** WebKit may withhold a Strict cookie from the requests of a page reached through a cross-site redirect. If the screen reads "Strava needs an account" right after you allow the app on Strava's consent page, leave the screen and come back. Tell Claude: the fix is for the callback to answer a small page that refreshes to the app, which makes the next load same-site.
 - The Neon variable's name (step 1).
+- **If one of these fails, look at the function's log** (Vercel, the project, Logs). An error nothing expected is logged as one line of fixed words: `kr`, where it was caught (`auth` or `strava` for a function's last catch, which is where a module that failed to load or a bug lands; `session`, `redeem` or `strava-callback` for a database call that failed), and the error's class name (`TimeoutError`, `NeonDbError`, `TypeError`). The line never carries the error's text, a cookie, a code, an address or anything Strava sent, so it is safe to paste to Claude. A wrong code, a signed-out phone and anything Strava does wrong are answers, not errors, and log nothing.
 
 ## Who can see what
 

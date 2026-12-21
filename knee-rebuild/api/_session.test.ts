@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { endSessions, mintAccount, revokeAccount, accountById, type Db } from './_accounts.ts'
 import {
   SESSION_MAX_AGE,
@@ -7,12 +7,15 @@ import {
   clientKey,
   cookie,
   crossSite,
+  errorClass,
   generation,
   ipv6Prefix,
   isJson,
   json,
   readBody,
   readSession,
+  report,
+  reported,
   requireSession,
   sameOrigin,
   seal,
@@ -40,6 +43,71 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   await db.reset()
+})
+
+
+/** What the functions logged in a test: every console.error line, as its arguments. The line itself is kept off the test output. */
+let logged: unknown[][] = []
+beforeEach(() => {
+  logged = []
+  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    logged.push(args)
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('the one log line', () => {
+  const SECRET = 'connect ECONNREFUSED ep-secret-host.neon.tech postgres://user:pw@ep-secret-host/db kr_session=abc.def code 7K3MQ9X2T4HB8RD7'
+  const noneOfTheMessage = () => {
+    const text = JSON.stringify(logged)
+    for (const part of SECRET.split(/[\s:/@=.]+/).filter((p) => p.length > 2)) expect(text, part).not.toContain(part)
+  }
+
+  it('is a fixed label and the error’s class name, and no part of its message, stack or cause', () => {
+    const e = new Error(SECRET, { cause: new Error(SECRET) })
+    report('session', e)
+    expect(logged).toEqual([['kr', 'session', 'Error']])
+    noneOfTheMessage()
+    logged.length = 0
+    report('redeem', new DOMException(SECRET, 'TimeoutError'))
+    report('auth', new TypeError(SECRET))
+    expect(logged).toEqual([['kr', 'redeem', 'TimeoutError'], ['kr', 'auth', 'TypeError']])
+    noneOfTheMessage()
+  })
+
+  it('a name that isn’t plain letters is not repeated: an error can be given any name', () => {
+    const named = (name: unknown) => Object.assign(new Error(SECRET), { name })
+    for (const e of [named(SECRET), named('postgres://user:pw@host'), named('a b'), named(''), named('x'.repeat(41)), named(7), SECRET, { message: SECRET }, null, undefined, 42]) {
+      expect(errorClass(e)).toBe('unknown')
+    }
+    expect(errorClass(named('NeonDbError'))).toBe('NeonDbError')
+    logged.length = 0
+    report('strava', named(SECRET))
+    report('strava', SECRET)
+    expect(logged).toEqual([['kr', 'strava', 'unknown'], ['kr', 'strava', 'unknown']])
+    noneOfTheMessage()
+  })
+
+  it('reported() logs the line and throws the same error on, for the function’s plain 500 to answer', async () => {
+    const e = new RangeError(SECRET)
+    await expect(Promise.reject(e).catch(reported('auth'))).rejects.toBe(e)
+    expect(logged).toEqual([['kr', 'auth', 'RangeError']])
+    noneOfTheMessage()
+  })
+
+  it('a database failure in the gate is logged once, with nothing of the error', async () => {
+    const failing = () => Promise.reject(new Error(SECRET))
+    expect(await checkSession(req({ cookie: `kr_session=${await sealSession('a', ENV, NOW)}` }), ENV, failing, NOW)).toEqual({ kind: 'unavailable' })
+    expect(logged).toEqual([['kr', 'session', 'Error']])
+    noneOfTheMessage()
+    // Nothing is logged for what is expected: no cookie, a junk one, a stale one.
+    logged.length = 0
+    await checkSession(req({}), ENV, failing, NOW)
+    await checkSession(req({ cookie: 'kr_session=junk' }), ENV, failing, NOW)
+    expect(logged).toEqual([])
+  })
 })
 
 describe('the switch', () => {

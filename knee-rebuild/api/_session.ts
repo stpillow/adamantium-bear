@@ -1,8 +1,9 @@
 /*
  * What the two functions share (M-U2): sealed cookies, JSON answers, the accounts switch, the session
  * cookie and the /api gate. Shared server code: the underscore keeps Vercel from deploying it as a
- * function. Imports inside api/ end in `.js`. Nothing here logs, and no answer ever carries a secret
- * or an error's own message (a database error can name its host).
+ * function. Imports inside api/ end in `.js`. No answer ever carries a secret or an error's own
+ * message (a database error can name its host), and the only thing logged is `report`'s one line of
+ * fixed words for an error nothing expected.
  *
  * The sealing (AES-GCM, key = SHA-256 of the secret) moved here unchanged from api/strava.ts; an
  * optional context separates what each key seals, and with none the key is exactly the old one, so a
@@ -74,6 +75,38 @@ export function redirect(to: string, cookies: readonly string[] = []): Response 
   const headers = new Headers({ Location: to, 'Cache-Control': 'no-store' })
   for (const c of cookies) headers.append('Set-Cookie', c)
   return new Response(null, { status: 302, headers })
+}
+
+// ---------------------------------------------------------------------------------------------
+// The one log line
+
+/** Where an unexpected error was caught: a fixed vocabulary, so the line can carry nothing else. */
+export type ReportSite = 'auth' | 'strava' | 'session' | 'redeem' | 'strava-callback'
+
+/** An error's class name when it is plain letters ("TypeError", "NeonDbError", "TimeoutError"), else 'unknown': an error can be given any name. */
+export function errorClass(e: unknown): string {
+  const name = typeof e === 'object' && e !== null ? (e as { name?: unknown }).name : undefined
+  return typeof name === 'string' && /^[A-Za-z]{1,40}$/.test(name) ? name : 'unknown'
+}
+
+/**
+ * The one line the functions log, to Vercel's own function log, for an error nothing expected (a
+ * database call that failed, or whatever reached a function's last catch): `kr`, where, and the error's
+ * class name. Never its text, its stack, its cause, or anything from the request: a database error can
+ * name its host, and a request carries cookies and codes (PROGRAM-QUESTIONS 219). Without it, the first
+ * production switch-on shows a status code and nothing to tell a module that failed to load from a
+ * database that refused. What Strava does wrong is answered in words, not logged.
+ */
+export function report(site: ReportSite, e: unknown): void {
+  console.error('kr', site, errorClass(e))
+}
+
+/** For a function's last catch: logs the line and throws the same error on, for the plain 500 that follows. */
+export function reported(site: ReportSite): (e: unknown) => never {
+  return (e) => {
+    report(site, e)
+    throw e
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -308,7 +341,8 @@ export async function checkSession(request: Request, env: AuthEnv, getDb: () => 
     if (!row || row.revoked || (session.ep ?? 0) !== row.session_epoch) return { kind: 'none', clear: false }
     if (row.last_seen === null || now - row.last_seen >= 3600) await touchLastSeen(db, row.id, now)
     return { kind: 'ok', account: { id: row.id, name: row.display_name, role: row.role }, session }
-  } catch {
+  } catch (e: unknown) {
+    report('session', e)
     return { kind: 'unavailable' }
   }
 }
