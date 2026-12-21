@@ -163,4 +163,22 @@ describe('arriving forward: a tapped route starts at the top, the back gesture d
     stubWindow('#/week')
     expect(takeForwardArrival()).toBe(false)
   })
+
+  it('an arrival no screen took is never spent on a later back gesture to another screen', () => {
+    // Week, then a day's preview (taken), then the next day's in the same screen (once not taken), then back twice.
+    const window = stubWindow('#/week')
+    navigate({ name: 'preview', date: '2026-11-05' })
+    expect(takeForwardArrival()).toBe(true)
+    navigate({ name: 'preview', date: '2026-11-06' })
+    window.location.hash = '#/week'
+    expect(takeForwardArrival()).toBe(false)
+  })
+
+  it('a second tap before the first screen drew belongs to the screen it lands on', () => {
+    stubWindow('#/today')
+    navigate({ name: 'week' })
+    navigate({ name: 'progress' })
+    expect(takeForwardArrival()).toBe(true)
+    expect(takeForwardArrival()).toBe(false)
+  })
 })

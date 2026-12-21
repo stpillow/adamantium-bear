@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 /** First run's steps (M-U1), in order, after its first screen (`#/welcome`): one hash each, so the back gesture steps back. */
 export const FIRST_RUN_STEPS = ['side', 'start', 'gym', 'equipment', 'time', 'ready'] as const
@@ -128,20 +128,33 @@ export function routeHash(route: Route): string {
 /**
  * Whether the screen that mounts next was arrived at by going forward: a tap that pushed or replaced
  * a route, as opposed to the back or forward gesture. A screen reached forward starts at its top; one
- * reached by going back is left where the browser restores it. Set only when the hash really changes
- * (the same hash fires no hashchange, and a flag left up would send a later back gesture to the top).
+ * reached by going back is left where the browser restores it. Kept as the address gone to, and set
+ * only when the hash really changes (the same hash fires no hashchange): an arrival no screen took
+ * is then good for that address alone, and a later back gesture to another screen is never sent to
+ * the top by it.
  */
-let arrivedForward = false
+let arrivedAt: string | null = null
 
 function goingTo(hash: string): void {
-  if (window.location.hash !== hash) arrivedForward = true
+  if (window.location.hash !== hash) arrivedAt = hash
 }
 
-/** Reads and clears the forward-arrival flag: true once per forward navigation, for the screen it lands on (`Screen`). */
+/** Reads and clears the forward arrival: true once per forward navigation, for the screen at the address it went to (`Screen`). */
 export function takeForwardArrival(): boolean {
-  const was = arrivedForward
-  arrivedForward = false
-  return was
+  const was = arrivedAt
+  arrivedAt = null
+  return was !== null && was === window.location.hash
+}
+
+/** The current hash, re-read on every change of it: for an effect that must run once per navigation, not once per mount. */
+export function useHash(): string {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('hashchange', onChange)
+      return () => window.removeEventListener('hashchange', onChange)
+    },
+    () => window.location.hash,
+  )
 }
 
 const APP_NAME = 'Knee Rebuild'
