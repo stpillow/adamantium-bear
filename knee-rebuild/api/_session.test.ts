@@ -6,6 +6,7 @@ import {
   checkSession,
   clientKey,
   cookie,
+  crossSite,
   generation,
   ipv6Prefix,
   isJson,
@@ -100,6 +101,18 @@ describe('requests', () => {
     expect(sameOrigin(req({ 'sec-fetch-site': 'same-site' }))).toBe(false)
     expect(sameOrigin(req({ 'sec-fetch-site': 'cross-site' }))).toBe(false)
     expect(sameOrigin(req({}))).toBe(false)
+  })
+  it('cross-site: what the browser says (Sec-Fetch-Site) first, else an Origin that isn’t this request’s; a request with neither is not called cross-site', () => {
+    expect(crossSite(req({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' }))).toBe(true)
+    expect(crossSite(req({ 'sec-fetch-site': 'same-site' }))).toBe(true)
+    expect(crossSite(req({ 'sec-fetch-site': 'none' }))).toBe(true)
+    expect(crossSite(req({ origin: 'https://evil.example' }))).toBe(true)
+    expect(crossSite(req({ origin: 'null' }))).toBe(true)
+    expect(crossSite(req({ 'sec-fetch-site': 'same-origin' }))).toBe(false)
+    // The browser's word stands even where the platform's idea of this request's origin differs (an alias).
+    expect(crossSite(req({ 'sec-fetch-site': 'same-origin', origin: 'https://alias.example' }))).toBe(false)
+    expect(crossSite(req({ origin: ORIGIN }))).toBe(false)
+    expect(crossSite(req({}))).toBe(false)
   })
   it('JSON content type, with parameters, and nothing that only starts like it', () => {
     expect(isJson(req({ 'content-type': 'application/json' }))).toBe(true)

@@ -361,6 +361,31 @@ describe('the flow', () => {
     expect(res2.headers.get('set-cookie')).toContain('kr_strava=; ')
   })
 
+  it('accounts off: a disconnect another site sends is refused, with no cookie cleared and Strava not told; the app’s own still works', async () => {
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const { fetcher, calls } = fakeStrava({ 'https://www.strava.com/oauth/deauthorize': () => new Response('{}') })
+    const post = (headers: Record<string, string>, withCookie = true) =>
+      handle(new Request('https://knee-rebuild.vercel.app/api/strava?action=disconnect', { method: 'POST', headers: { ...headers, ...(withCookie ? { cookie: `kr_strava=${sealed}` } : {}) } }), ENV, () => NOW, fetcher)
+    // A cross-site form POST is a top-level navigation: the Lax cookie isn't sent, but the answer's Set-Cookie would still clear it.
+    for (const [label, res] of [
+      ['a form on another site', await post({ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site', 'content-type': 'application/x-www-form-urlencoded' }, false)],
+      ['another site, with the cookie', await post({ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' })],
+      ['a sibling site', await post({ 'sec-fetch-site': 'same-site' })],
+      ['another origin, from a browser without fetch metadata', await post({ origin: 'https://evil.example' })],
+    ] as const) {
+      expect(res.status, label).toBe(403)
+      expect(await res.json(), label).toEqual({ error: 'This only works from inside the app.' })
+      expect(res.headers.getSetCookie(), label).toEqual([])
+    }
+    expect(calls).toHaveLength(0)
+    const owns: Record<string, string>[] = [{ origin: 'https://knee-rebuild.vercel.app', 'sec-fetch-site': 'same-origin' }, { 'sec-fetch-site': 'same-origin' }, { origin: 'https://knee-rebuild.vercel.app' }]
+    for (const own of owns) {
+      const res = await post(own)
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ connected: false, revoked: true })
+    }
+  })
+
   it('disconnect takes POST only, tells Strava, and clears the cookie', async () => {
     const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
     const { fetcher, calls } = fakeStrava({ 'https://www.strava.com/oauth/deauthorize': () => new Response('{}') })

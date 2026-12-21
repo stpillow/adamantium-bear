@@ -23,7 +23,7 @@
  * behaves exactly as it did before accounts. The sealing and cookie helpers moved to api/_session.ts.
  */
 import { accountById, liveDb, type Db } from './_accounts.js'
-import { accountsMode, cookie, generation, json, readCookie, redirect, requireSession, sameOrigin, seal, toBase64Url, unseal, type AuthEnv } from './_session.js'
+import { accountsMode, cookie, crossSite, generation, json, readCookie, redirect, requireSession, sameOrigin, seal, toBase64Url, unseal, type AuthEnv } from './_session.js'
 
 export { cookie, readCookie, seal, unseal } from './_session.js'
 
@@ -239,7 +239,10 @@ export async function handle(
     }
     sub = gate.account.id
   }
-  if (mode === 'on' && action === 'disconnect' && !sameOrigin(request)) return json({ error: 'This only works from inside the app.' }, 403)
+  // Disconnect is the one request here that changes something, so another site can't send it (a cross-site form POST carries no
+  // Lax cookie, but its answer's Set-Cookie would still clear the phone's). With accounts on the origin must match; with them
+  // off, where this route must not break for a phone that connected before accounts, only a demonstrably cross-site one is refused.
+  if (action === 'disconnect' && (mode === 'on' ? !sameOrigin(request) : crossSite(request))) return json({ error: 'This only works from inside the app.' }, 403)
   if (!configured(env)) return action === 'status' ? json({ configured: false, connected: false }) : json({ error: 'Strava is not set up on this deployment.' }, 503)
   const held = heldFrom(await unseal<unknown>(readCookie(request.headers.get('cookie'), AUTH_COOKIE), env.STRAVA_COOKIE_KEY))
   // Whose the tokens are: with accounts on, the signed-in account's only; another account's are forgotten here, never used.

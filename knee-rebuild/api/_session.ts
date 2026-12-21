@@ -122,6 +122,21 @@ export function sameOrigin(request: Request): boolean {
   return request.headers.get('sec-fetch-site') === 'same-origin'
 }
 
+/**
+ * Whether a request demonstrably comes from another site: the browser says so (Sec-Fetch-Site, which a
+ * page can't set or remove), or, from a browser that sends no fetch metadata, its Origin isn't this
+ * request's own. Looser than `sameOrigin` on purpose, for the one route that must keep working exactly
+ * as it did with accounts off (Strava's disconnect; PROGRAM-QUESTIONS 218): a request with neither
+ * header is let through, and the browser's "same-origin" stands even if the platform's idea of this
+ * request's origin differs.
+ */
+export function crossSite(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site')
+  if (site !== null) return site !== 'same-origin'
+  const origin = request.headers.get('origin')
+  return origin !== null && origin !== new URL(request.url).origin
+}
+
 /** `application/json`, with or without parameters; a cross-site page can't send it without a preflight. */
 export function isJson(request: Request): boolean {
   return (request.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() === 'application/json'
