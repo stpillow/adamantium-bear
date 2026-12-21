@@ -125,8 +125,37 @@ export function routeHash(route: Route): string {
   }
 }
 
+/**
+ * Whether the screen that mounts next was arrived at by going forward: a tap that pushed or replaced
+ * a route, as opposed to the back or forward gesture. A screen reached forward starts at its top; one
+ * reached by going back is left where the browser restores it. Set only when the hash really changes
+ * (the same hash fires no hashchange, and a flag left up would send a later back gesture to the top).
+ */
+let arrivedForward = false
+
+function goingTo(hash: string): void {
+  if (window.location.hash !== hash) arrivedForward = true
+}
+
+/** Reads and clears the forward-arrival flag: true once per forward navigation, for the screen it lands on (`Screen`). */
+export function takeForwardArrival(): boolean {
+  const was = arrivedForward
+  arrivedForward = false
+  return was
+}
+
+const APP_NAME = 'Knee Rebuild'
+
+/** The browser tab's title for a screen: its own heading, then the app, so each screen is told apart (WCAG 2.4.2). */
+export function documentTitle(screenTitle: string): string {
+  const title = screenTitle.trim()
+  return title === '' || title === APP_NAME ? APP_NAME : `${title} · ${APP_NAME}`
+}
+
 export function navigate(route: Route): void {
-  window.location.hash = routeHash(route)
+  const hash = routeHash(route)
+  goingTo(hash)
+  window.location.hash = hash
 }
 
 /**
@@ -134,7 +163,9 @@ export function navigate(route: Route): void {
  * from its editor returns to where New was tapped, not to an empty New form.
  */
 export function replaceRoute(route: Route): void {
-  window.location.replace(routeHash(route))
+  const hash = routeHash(route)
+  goingTo(hash)
+  window.location.replace(hash)
 }
 
 /** `history.state` on an entry `navigateFrom` pushed: the hash of the entry under it. */

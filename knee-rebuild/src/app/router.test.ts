@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { FIRST_RUN_STEPS, backPops, parseHash, routeHash, stateFrom, type Route } from './router.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FIRST_RUN_STEPS, backPops, documentTitle, navigate, parseHash, replaceRoute, routeHash, stateFrom, takeForwardArrival, type Route } from './router.ts'
 
 describe('parseHash', () => {
   it('reads routes and session ids', () => {
@@ -104,5 +104,63 @@ describe('a step’s own Back (M-U1)', () => {
     expect(backPops({ other: 1 }, { name: 'welcome' })).toBe(false)
     // Change on Ready opened Home gym: what's under it is Ready, not What it has's step before it.
     expect(backPops(stateFrom({ name: 'welcome', step: 'ready' }), { name: 'welcome', step: 'start' })).toBe(false)
+  })
+})
+
+describe('a screen’s document title (WCAG 2.4.2)', () => {
+  it('is the screen’s heading, then the app', () => {
+    expect(documentTitle('Week')).toBe('Week · Knee Rebuild')
+    expect(documentTitle('  Morning check ')).toBe('Morning check · Knee Rebuild')
+  })
+
+  it('is the app alone with no heading, or when the heading is the app’s own name', () => {
+    expect(documentTitle('')).toBe('Knee Rebuild')
+    expect(documentTitle('Knee Rebuild')).toBe('Knee Rebuild')
+  })
+})
+
+describe('arriving forward: a tapped route starts at the top, the back gesture does not', () => {
+  /** A window with only what the router touches: the hash, and replace() writing it. */
+  function stubWindow(hash: string): { location: { hash: string; replace: (to: string) => void } } {
+    const location = {
+      hash,
+      replace(to: string) {
+        location.hash = to
+      },
+    }
+    const window = { location }
+    vi.stubGlobal('window', window)
+    return window
+  }
+
+  afterEach(() => {
+    takeForwardArrival()
+    vi.unstubAllGlobals()
+  })
+
+  it('a push to another route is a forward arrival, read once', () => {
+    const window = stubWindow('#/today')
+    navigate({ name: 'week' })
+    expect(window.location.hash).toBe('#/week')
+    expect(takeForwardArrival()).toBe(true)
+    expect(takeForwardArrival()).toBe(false)
+  })
+
+  it('a replace to another route is one too', () => {
+    stubWindow('#/welcome')
+    replaceRoute({ name: 'today' })
+    expect(takeForwardArrival()).toBe(true)
+  })
+
+  it('a tap on the route already showing is not: no hashchange follows, so nothing may wait for the next back gesture', () => {
+    stubWindow('#/week')
+    navigate({ name: 'week' })
+    replaceRoute({ name: 'week' })
+    expect(takeForwardArrival()).toBe(false)
+  })
+
+  it('with no tap at all (a back gesture, a first load) there is none', () => {
+    stubWindow('#/week')
+    expect(takeForwardArrival()).toBe(false)
   })
 })
