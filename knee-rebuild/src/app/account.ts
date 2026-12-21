@@ -229,6 +229,8 @@ export async function redeemCode(code: string, io: AccountIo = defaultIo): Promi
     return { ok: false, status: timed.timedOut() ? 'timeout' : 'network' }
   }
   const raw = await jsonOf(res)
+  // The headers came and the body stalled past the deadline: a timeout, as the check says it, not "the server answered 200".
+  if (raw === undefined && timed.timedOut()) return { ok: false, status: 'timeout' }
   const answer = readAnswer(raw)
   if (res.ok && answer?.signedIn) {
     remember(io, answer)
@@ -237,6 +239,19 @@ export async function redeemCode(code: string, io: AccountIo = defaultIo): Promi
   const named = typeof raw === 'object' && raw !== null ? (raw as { problem?: unknown }).problem : undefined
   const problem = named === 'setup' || named === 'unavailable' ? named : undefined
   return problem ? { ok: false, status: res.status, problem } : { ok: false, status: res.status }
+}
+
+/**
+ * What Settings calls: `redeemCode`, and after one that timed out, the account asked once. The
+ * session cookie rides the answer's headers, so a redeem whose body never arrived may have signed
+ * this context in all the same; a sign-in that did land is shown as one, not as a failure with the
+ * code field still open. Anything else is the timeout it was.
+ */
+export async function redeem(code: string, io: AccountIo = defaultIo): Promise<RedeemResult> {
+  const result = await redeemCode(code, io)
+  if (result.ok || result.status !== 'timeout') return result
+  const landed = await accountStatus(io)
+  return landed.from === 'server' && landed.answer?.signedIn ? { ok: true, answer: landed.answer } : result
 }
 
 /**

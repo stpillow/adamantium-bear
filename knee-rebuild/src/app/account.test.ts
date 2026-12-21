@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ACTION_TIMEOUT_MS, CHECK_TIMEOUT_MS, accountStatus, keptAccount, keptRaw, parseKept, readAnswer, redeemCode, replacesKept, signOut, signOutSteps, subscribeAccount, timeoutSignal, type AccountIo } from './account.ts'
+import { ACTION_TIMEOUT_MS, CHECK_TIMEOUT_MS, accountStatus, keptAccount, keptRaw, parseKept, readAnswer, redeem, redeemCode, replacesKept, signOut, signOutSteps, subscribeAccount, timeoutSignal, type AccountIo } from './account.ts'
 
 type Route = (url: string, init?: RequestInit) => Response | Promise<Response>
 const jsonRes = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -167,6 +167,35 @@ describe('redeemCode', () => {
     expect(deadlines).toEqual([ACTION_TIMEOUT_MS])
     expect(ACTION_TIMEOUT_MS).toBe(10_000)
     expect(store.has('knee-rebuild:account')).toBe(false)
+  })
+  /** A 200 whose JSON body never arrives: the headers (and any Set-Cookie) landed, the body died at the deadline. */
+  const half: Route = (_url, init) =>
+    ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: () =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        }),
+    }) as unknown as Response
+  it('a redeem whose body stalls after its headers is a timeout too, not "the server answered 200"', async () => {
+    const { io, store } = phone({ [REDEEM]: half }, { timeUp: true })
+    expect(await redeemCode('7K3M-Q9X2-T4HB-8RD7', io)).toEqual({ ok: false, status: 'timeout' })
+    expect(store.has('knee-rebuild:account')).toBe(false)
+  })
+  it('after a redeem that timed out the account is asked once: a sign-in that did land is shown and kept', async () => {
+    const { io, calls, store } = phone({ [REDEEM]: half, [ME]: () => jsonRes(200, SIGNED_IN) }, { timeUp: true })
+    expect(await redeem('7K3M-Q9X2-T4HB-8RD7', io)).toEqual({ ok: true, answer: SIGNED_IN })
+    expect(calls.map((c) => c.url)).toEqual([REDEEM, ME])
+    expect(JSON.parse(store.get('knee-rebuild:account') ?? 'null')).toEqual(SIGNED_IN)
+  })
+  it('and one that did not land stays a timeout; any other refusal asks nothing more', async () => {
+    const out = phone({ [REDEEM]: stalled, [ME]: () => jsonRes(200, { configured: true, signedIn: false }) }, { timeUp: true })
+    expect(await redeem('7K3M-Q9X2-T4HB-8RD7', out.io)).toEqual({ ok: false, status: 'timeout' })
+    const refused = phone({ [REDEEM]: () => jsonRes(401, { error: 'x' }), [ME]: () => jsonRes(200, SIGNED_IN) })
+    expect(await redeem('7K3M-Q9X2-T4HB-8RD7', refused.io)).toEqual({ ok: false, status: 401 })
+    expect(refused.calls.map((c) => c.url)).toEqual([REDEEM])
   })
   it('an answer that reads signed in but isn’t a 2xx signs nothing in and keeps nothing', async () => {
     const { io, store } = phone({ [REDEEM]: () => jsonRes(500, SIGNED_IN) })

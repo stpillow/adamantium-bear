@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { accountStatus, keptAccount, redeemCode, signOut, type AccountState } from '../../app/account.ts'
+import { accountStatus, keptAccount, redeem as redeemAndConfirm, signOut, type AccountState } from '../../app/account.ts'
 import { useEngineMode } from '../../app/mode.ts'
 import { Button } from '../../components/Button.tsx'
 import { Note, Section } from '../../components/FormParts.tsx'
@@ -59,7 +59,7 @@ export function AccountSection() {
     }
     setBusy(true)
     try {
-      const result = await redeemCode(code)
+      const result = await redeemAndConfirm(code)
       if (result.ok) {
         setState({ answer: result.answer, from: 'server', online: true })
         setCode('')
