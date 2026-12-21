@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { UPDATE_CHECK_EVERY_MS, reloadConsent, updateCheckDue, type UpdateCheckInput } from './update.ts'
+import { UPDATE_CHECK_EVERY_MS, promptShows, reloadConsent, updateCheckDue, type UpdateCheckInput } from './update.ts'
 
 const HOUR = 60 * 60 * 1000
 const LAUNCH = Date.UTC(2026, 10, 3, 14, 0, 0)
@@ -59,5 +59,18 @@ describe('reloadConsent: a window reloads for a new version only when its own Re
     expect(consent.tap()).toBe('activate')
     expect(consent.tap()).toBe('activate')
     expect(consent.takeover()).toBe('reload')
+  })
+})
+
+describe('whether the prompt shows', () => {
+  it('shows a waiting version on any screen but the session runner', () => {
+    expect(promptShows(true, false)).toBe(true)
+  })
+  it('is held while the runner is on screen, so it never moves the page mid-set', () => {
+    expect(promptShows(true, true)).toBe(false)
+  })
+  it('shows nothing with no version waiting', () => {
+    expect(promptShows(false, false)).toBe(false)
+    expect(promptShows(false, true)).toBe(false)
   })
 })

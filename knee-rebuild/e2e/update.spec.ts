@@ -120,6 +120,28 @@ test('nothing is looked for while the session runner is on screen; the check hap
   expect(await stillThisPage(page)).toBe(true)
 })
 
+test('a version found just before a session starts waits out the runner: its prompt shows once the runner is left', async ({ page }) => {
+  server = await serveDist(DIST, VERCEL_JSON)
+  await controlled(page, server.url)
+  deploy()
+  await page.clock.fastForward('01:05:00')
+  await expect(prompt(page)).toBeVisible()
+
+  // Start is tapped with the new version already waiting (or arriving): on the runner the banner is held.
+  await page.evaluate(() => {
+    window.location.hash = '#/session/2026-11-03-A'
+  })
+  await expect(prompt(page)).toHaveCount(0)
+  expect(await waiting(page)).toBe(true)
+
+  await page.evaluate(() => {
+    window.location.hash = '#/today'
+  })
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  await expect(prompt(page)).toBeVisible()
+  expect(await stillThisPage(page)).toBe(true)
+})
+
 test('Reload now in one window reloads that window only; another open window keeps its page until its own button is tapped', async ({ page, context }) => {
   server = await serveDist(DIST, VERCEL_JSON)
   await controlled(page, server.url)

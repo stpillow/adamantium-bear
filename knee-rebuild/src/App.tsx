@@ -6,7 +6,7 @@ import { EngineModeContext, useEngineMode, useEngineModeSource } from './app/mod
 import { replaceRoute, routeHash, useRoute } from './app/router.ts'
 import { TimeZoneContext } from './app/timeZone.ts'
 import { useToday } from './app/today.ts'
-import { reloadConsent, watchForUpdates } from './app/update.ts'
+import { promptShows, reloadConsent, watchForUpdates } from './app/update.ts'
 import { Button } from './components/Button.tsx'
 import { storageFailedWords } from './components/ErrorBoundary.helpers.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
@@ -72,9 +72,11 @@ export function App() {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW(REGISTER_OPTIONS)
+  // Set by the runner itself while it is drawn: the banner waits it out (`promptShows`).
+  const [runnerOnScreen, setRunnerOnScreen] = useState(false)
   return (
     <>
-      {needRefresh ? (
+      {promptShows(needRefresh, runnerOnScreen) ? (
         <div role="status" className="mx-auto flex max-w-[36rem] items-center justify-between gap-4 px-4 pt-4 text-small text-on-dark">
           <span>A new version is ready. It will not reload on its own.</span>
           <Button
@@ -89,7 +91,7 @@ export function App() {
         </div>
       ) : null}
       <ErrorBoundary screen={null} exporter={rescueExporter}>
-        <Shell updateReady={needRefresh} />
+        <Shell updateReady={needRefresh} onRunner={setRunnerOnScreen} />
       </ErrorBoundary>
     </>
   )
@@ -101,7 +103,7 @@ export function App() {
  * opened. Nothing shows until both whether the phone is set up and its zone have loaded, so first
  * run never flashes on a set-up phone and no frame counts in the wrong zone.
  */
-function Shell({ updateReady }: { updateReady: boolean }) {
+function Shell({ updateReady, onRunner }: { updateReady: boolean; onRunner: (onScreen: boolean) => void }) {
   const route = useRoute()
   const state = useOnboardingState()
   const zoneSetting = useTimeZoneSetting()
@@ -188,7 +190,12 @@ function Shell({ updateReady }: { updateReady: boolean }) {
             case 'today':
               return <Today />
             case 'session':
-              return <SessionRunner workoutId={route.workoutId} />
+              return (
+                <>
+                  <RunnerOnScreen report={onRunner} />
+                  <SessionRunner workoutId={route.workoutId} />
+                </>
+              )
             case 'morning':
               return <MorningCheck key={route.date ?? 'today'} {...(route.date ? { date: route.date } : {})} />
             case 'settings':
@@ -228,6 +235,19 @@ function Shell({ updateReady }: { updateReady: boolean }) {
       </EngineModeContext.Provider>
     </TimeZoneContext.Provider>
   )
+}
+
+/**
+ * Says, for as long as it is drawn beside the session runner, that the runner is on screen. It sits
+ * inside the screen's boundary, so a runner that throws takes it down with it and the update prompt
+ * comes back.
+ */
+function RunnerOnScreen({ report }: { report: (onScreen: boolean) => void }) {
+  useEffect(() => {
+    report(true)
+    return () => report(false)
+  }, [report])
+  return null
 }
 
 /**

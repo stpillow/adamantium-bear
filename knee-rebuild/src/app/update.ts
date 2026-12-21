@@ -32,12 +32,25 @@ export interface UpdateCheckInput {
  * Whether to ask the server for a new service worker now. Only in front and online, at most once an
  * hour, and never on the session runner: the prompt a new worker brings is a banner at the top of the
  * page, and it must not push the page down under a thumb mid-set. A check skipped there happens on
- * the first tick or return to the front after the runner is left.
+ * the first tick or return to the front after the runner is left. A check that went out just before
+ * Start can still finish on the runner; `promptShows` holds its banner until the runner is left.
  */
 export function updateCheckDue({ now, lastCheckAt, visible, online, installing, route }: UpdateCheckInput): boolean {
   if (!visible || !online || installing) return false
   if (route === 'session') return false
   return now - lastCheckAt >= UPDATE_CHECK_EVERY_MS
+}
+
+/**
+ * Whether the "A new version is ready" banner is on screen: with a version waiting, on every screen
+ * but the session runner. A version that finished installing after Start was tapped (its check went
+ * out on Today, seconds before) waits for the screen reached after the runner, where the banner
+ * arrives with a navigation and moves nothing under a thumb. `runnerOnScreen` is the runner itself
+ * drawn, not the route: a crashed or unopened app on a session address still shows the banner,
+ * because Reload now is its way on.
+ */
+export function promptShows(needRefresh: boolean, runnerOnScreen: boolean): boolean {
+  return needRefresh && !runnerOnScreen
 }
 
 /**
