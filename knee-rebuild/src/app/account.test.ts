@@ -354,7 +354,7 @@ describe('timeoutSignal: the deadline every call to the app’s own function car
     expect(signal?.aborted).toBe(false)
     vi.advanceTimersByTime(1)
     expect(signal?.aborted).toBe(true)
-    expect((signal?.reason as { name?: string }).name).toBe('TimeoutError')
+    expect(signal?.reason).toMatchObject({ name: 'TimeoutError' })
   })
 
   it('on an engine with neither, gives no signal: the call goes out as it always did', () => {
