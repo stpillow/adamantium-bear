@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TokenFailure, UPSTREAM_CALL_MS, UPSTREAM_TOTAL_MS, authorizeUrl, configured, cookie, dailyLimitReached, fresh, handle, readCookie, scopeGranted, seal, trim, unseal, type Env, type Tokens } from './strava.ts'
+import { REQUEST_TOTAL_MS, TokenFailure, UPSTREAM_CALL_MS, UPSTREAM_TOTAL_MS, authorizeUrl, configured, cookie, dailyLimitReached, fresh, handle, readCookie, scopeGranted, seal, trim, unseal, type Env, type Tokens } from './strava.ts'
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { mintAccount, revokeAccount, type Db } from './_accounts.ts'
 import { sealSession } from './_session.ts'
@@ -493,6 +493,38 @@ describe('with accounts (M-U2)', () => {
     // Each is logged as one fixed line; nothing of the error.
     expect(logged).toEqual([['kr', 'session', 'Error'], ['kr', 'session', 'Error']])
     expect(JSON.stringify(logged)).not.toMatch(/neon|postgres|hidden|pw/)
+  })
+
+  it('one time budget for the whole request, the account check included: a renewal the phone could not hear the end of is never started', async () => {
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const renewed = tokens({ access_token: 'a2', refresh_token: 'r2', expires_at: NOW + 21600 })
+    const c = await signedIn()
+    const ask = (strava: ReturnType<typeof fakeStrava>, gateMs: number) => {
+      // The account check's database statements take `gateMs` of the request's time before Strava is reached.
+      let ms = 0
+      const slowDb = () => {
+        ms += gateMs
+        return Promise.resolve<Db>(db)
+      }
+      return handle(reqH('/api/strava?action=activities&after=0', { headers: { cookie: `${c}; kr_strava=${expired}` } }), ACC, () => NOW, strava.fetcher, slowDb, () => ms)
+    }
+    // 15 of the 22 seconds gone: under one call's time is left, so the renewal, which would rotate the refresh token, is not started.
+    const late = fakeStrava({ 'https://www.strava.com/oauth/token': tokenResponse(renewed) })
+    const res = await ask(late, 15_000)
+    expect(res.status).toBe(504)
+    expect(await res.json()).toEqual({ error: 'Strava took too long to answer; try again.' })
+    expect(late.calls).toEqual([])
+    // The cookie it leaves (bound to the account on the way) still holds the refresh token Strava knows.
+    const left = res.headers.getSetCookie().find((set) => set.startsWith('kr_strava='))
+    expect(await unseal(left?.split(';')[0]?.slice('kr_strava='.length), ENV.STRAVA_COOKIE_KEY)).toEqual({ k: 'strava', sub: 't1', tokens: tokens({ expires_at: NOW - 10 }) })
+    // With time in hand the same request renews and reads as ever.
+    const inTime = fakeStrava({ 'https://www.strava.com/oauth/token': tokenResponse(renewed), 'https://www.strava.com/api/v3/athlete/activities': () => Response.json([]) })
+    const ok = await ask(inTime, 1_000)
+    expect(ok.status).toBe(200)
+    expect(inTime.calls.map((call) => new URL(call.url).pathname)).toEqual(['/oauth/token', '/api/v3/athlete/activities'])
+    // The whole request ends before the phone stops listening (25 s, src/app/strava.ts) with room for the answer to travel.
+    expect(REQUEST_TOTAL_MS).toBeLessThanOrEqual(22_000)
+    expect(REQUEST_TOTAL_MS).toBeGreaterThan(UPSTREAM_TOTAL_MS)
   })
 
   it('what Strava does wrong is an answer, not an unexpected error: an outage, a refusal, a timeout and a junk list log nothing', async () => {

@@ -36,12 +36,16 @@ const STATE_COOKIE = 'kr_strava_state'
 const AUTH_MAX_AGE = 180 * 24 * 3600
 const MAX_PAGES = 3
 /**
- * No call to Strava waits longer than this, and one request's calls together no longer than the total:
- * under the function's own limit, so the platform never cuts an answer off after a renewal rotated the
- * refresh token and before the new one reached the cookie.
+ * No call to Strava waits longer than this, and one request's calls together no longer than the total.
+ * The request as a whole, the account check's database statements included (up to four on a cold
+ * start, each with its own 8 s), ends by `REQUEST_TOTAL_MS`: under the 25 s the phone listens for
+ * (src/app/strava.ts) and the platform's 30 (vercel.json). A renewal rotates the refresh token, and an
+ * answer nobody is left to hear takes the new one with it, so what Strava gets is whatever the
+ * request has left, and a renewal is not started with less than one call's time in hand.
  */
 export const UPSTREAM_CALL_MS = 8_000
 export const UPSTREAM_TOTAL_MS = 16_000
+export const REQUEST_TOTAL_MS = 22_000
 const TOO_SLOW = 'Strava took too long to answer; try again.'
 
 /** What every call to Strava is made with: a time limit, and no redirects followed (a 307 would replay the token call's client secret to wherever it pointed). */
@@ -221,7 +225,11 @@ export async function handle(
   now: () => number = () => Math.floor(Date.now() / 1000),
   fetcher: typeof fetch = fetch,
   getDb: () => Promise<Db> = () => liveDb(env.DATABASE_URL ?? ''),
+  clock: () => number = () => Date.now(),
 ): Promise<Response> {
+  const started = clock()
+  /** What is left of this request's time, in milliseconds. */
+  const left = (): number => REQUEST_TOTAL_MS - (clock() - started)
   const url = new URL(request.url)
   const action = url.searchParams.get('action')
   // A method an action doesn't take is refused first, naming the ones it does (RFC 9110 section 15.5.6), before the gate wakes the database.
@@ -264,9 +272,9 @@ export async function handle(
       fixUp = cookie(AUTH_COOKIE, '', 0)
     }
   }
-  // One time budget for all of this request's calls to Strava, started at the first of them.
+  // One time budget for all of this request's calls to Strava, started at the first of them: the total, or what the request has left.
   let total: AbortSignal | undefined
-  const limits = (): Guard => guard((total ??= AbortSignal.timeout(UPSTREAM_TOTAL_MS)))
+  const limits = (): Guard => guard((total ??= AbortSignal.timeout(Math.max(0, Math.min(UPSTREAM_TOTAL_MS, left())))))
   const answer = async (): Promise<Response> => {
     switch (action) {
       case 'status':
@@ -319,6 +327,8 @@ export async function handle(
         const given = url.searchParams.getAll('after')
         if (given.length !== 1 || !/^\d{1,10}$/.test(given[0] ?? '')) return json({ error: 'after must be epoch seconds.' }, 400)
         const after = Number(given[0])
+        // A renewal the phone could not hear the end of is never started (the account check ran long): the old refresh token stays good.
+        if (auth.expires_at - 60 <= now() && left() < UPSTREAM_CALL_MS) return json({ error: TOO_SLOW }, 504)
         let current: { tokens: Tokens; refreshed: boolean }
         try {
           current = await fresh(env, auth, now(), fetcher, limits())
