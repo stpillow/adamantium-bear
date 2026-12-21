@@ -9,7 +9,11 @@ const TABS: { name: TabName; label: string }[] = [
   { name: 'more', label: 'More' },
 ]
 
-/** Bottom tabs, words only, 44 px, with the active tab underlined (shape, not color). */
+/**
+ * Bottom tabs, words only, 44 px, with the active tab underlined (shape, not color). Five equal cells:
+ * the tracking is tight enough that the longest word, PROGRESS, stays inside its own cell on a 320 px
+ * phone (at the label tracking of 0.22em it ran into GATES at 390).
+ */
 export function TabBar({ route }: { route: Route }) {
   const active = (name: TabName) => activeTab(route) === name
   return (
@@ -21,7 +25,7 @@ export function TabBar({ route }: { route: Route }) {
               type="button"
               aria-current={active(tab.name) ? 'page' : undefined}
               onClick={() => navigate({ name: tab.name } as Route)}
-              className={`tap w-full py-3 font-mono text-small uppercase tracking-[0.22em] ${active(tab.name) ? 'text-on-dark underline decoration-2 underline-offset-8' : 'text-on-dark-muted'}`}
+              className={`tap w-full px-0 py-3 font-mono text-small uppercase tracking-[0.06em] ${active(tab.name) ? 'text-on-dark underline decoration-2 underline-offset-8' : 'text-on-dark-muted'}`}
             >
               {tab.label}
             </button>
