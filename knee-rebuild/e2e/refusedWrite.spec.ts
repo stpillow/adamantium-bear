@@ -102,6 +102,8 @@ test('a VO2 reading the phone refuses to save or delete is said in words, and th
 test('a KOOS questionnaire the phone refuses to save or delete is said in words, and the answers stay', async ({ page }) => {
   await page.goto('/#/koos')
   await expect(page.getByRole('heading', { level: 1, name: 'KOOS' })).toBeVisible()
+  // One landmark a subscale: Pain's second block of questions is not a second region called pain.
+  await expect(page.getByRole('region', { name: /^pain$/i })).toHaveCount(1)
   const first = page.getByRole('group').first().getByRole('button').first()
   await first.click()
   await expect(first).toHaveAttribute('aria-pressed', 'true')

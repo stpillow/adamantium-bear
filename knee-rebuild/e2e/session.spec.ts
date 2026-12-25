@@ -80,6 +80,8 @@ test('Session A at week 1, the morning check, and Session A at week 2', async ({
   await expect(page.getByText('Phase 1 · Week 1')).toBeVisible()
   await page.getByRole('button', { name: 'Start Session A' }).click()
   await expect(page.getByRole('heading', { name: 'Session A', level: 1 })).toBeVisible()
+  // The runner's headings step by one: the time window sits under the title, not two levels down.
+  await expect(page.getByRole('heading', { name: 'Time you have', level: 2 })).toBeVisible()
 
   const card = nowCard(page)
   const bar = doneBar(page)
@@ -171,6 +173,8 @@ test('Session A at week 1, the morning check, and Session A at week 2', async ({
   await expect(card.getByText('First time on this exercise')).toHaveCount(0)
 
   // The leg curl rated 6 backs off: 60 lb × 0.75 is 45, already on the 5 lb step.
+  // A row's name says what the row shows, the prescription too, for someone who hears the list and doesn't see it.
+  await expect(page.getByRole('button', { name: /^Slot 2: Seated leg curl/ })).toHaveAccessibleName(/^Slot 2: Seated leg curl · 3 × \d/)
   await page.getByRole('button', { name: /^Slot 2: Seated leg curl/ }).click()
   await expect(card.getByRole('heading', { level: 2 })).toHaveText('Seated leg curl')
   await expect(card.getByText('Back off: load × 0.75, rounded down to 45 lb.')).toBeVisible()

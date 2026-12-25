@@ -6,8 +6,10 @@ import { onboardAsShawn } from './firstRun.ts'
  * is online with no working network, which a gym basement makes of it. The Account section used to
  * stay hidden until /api/auth answered, which on a stalled connection was never, and Redeem stayed on
  * "Redeeming…" until the browser gave up. Now it opens on the answer the phone last kept, says the
- * check is being asked, and each call ends at its deadline with a sentence. The deadlines are the
- * browser's own (AbortSignal.timeout), so these tests wait them out in real time.
+ * check is being asked, and each call ends at its deadline with a sentence. A Redeem that runs out is
+ * followed by one account check (the sign-in may have landed and only the answer been lost), so its
+ * sentence comes after both deadlines, 18 s. The deadlines are the browser's own
+ * (AbortSignal.timeout), so these tests wait them out in real time.
  */
 
 const TUESDAY_WEEK_1 = '2026-11-03T09:00:00-05:00'
@@ -71,9 +73,29 @@ test('signed out, with the check and then the redeem stalled: each ends in a sen
   await redeem.click()
   await expect(account.getByRole('button', { name: 'Redeeming…' })).toBeDisabled()
 
-  await expect(account.getByRole('alert')).toHaveText('The app’s server didn’t answer in time. Check the connection and try again.', { timeout: 20_000 })
+  await expect(account.getByRole('alert')).toHaveText('The app’s server didn’t answer in time. Check the connection and try again.', { timeout: 30_000 })
   await expect(redeem).toBeEnabled()
   await expect(field).toHaveValue('7K3M-Q9X2-T4HB-8RD7')
+})
+
+test('a redeem that signed the phone in but whose answer never came: the check that follows shows the sign-in, not a failure', async ({ page }) => {
+  await keep(page, { configured: true, signedIn: false })
+  let me: unknown = { configured: true, signedIn: false }
+  await page.route(isAuth('me'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(me) }))
+  // The server takes the code, and the answer is lost on the way back.
+  await page.route(isAuth('redeem'), () => {
+    me = { configured: true, signedIn: true, name: 'Shawn', role: 'admin' }
+  })
+  await page.goto('/#/settings')
+  await page.reload()
+
+  const account = page.getByRole('region', { name: 'Account' })
+  await account.getByRole('textbox', { name: /invite code/i }).fill('7K3M-Q9X2-T4HB-8RD7')
+  await account.getByRole('button', { name: 'Redeem' }).click()
+
+  await expect(account.getByText('Signed in as Shawn, the admin.')).toBeVisible({ timeout: 20_000 })
+  await expect(account.getByRole('alert')).toHaveCount(0)
+  await expect(account.getByRole('textbox', { name: /invite code/i })).toHaveCount(0)
 })
 
 test('with the check answered, the section shows the answer and no checking line is left behind', async ({ page }) => {
