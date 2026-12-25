@@ -494,10 +494,10 @@ Those are docs/domain-and-ios-plan.md section 2 step 3. Before then it would sen
 
 ## The iPhone app (Dec 25; docs/ios-app.md)
 
-241 to 269 are used by other open pull requests, so these start at 270.
+241 to 289 are taken by other open branches, so these start at 290.
 
-270. **Who the first iPhone app is for.** Shawn's phone only, installed from his Mac. That lets it come before M-N1 (a second client for the server) and M-N2 (Strava): it calls no server, so accounts and Strava are absent rather than broken. Testers still wait for both, and for the professional conversation.
+290. **Who the first iPhone app is for.** Shawn's phone only, installed from his Mac. That lets it come before M-N1 (a second client for the server) and M-N2 (Strava): it calls no server, so accounts and Strava are absent rather than broken. Testers still wait for both, and for the professional conversation.
 
-271. **Which engine mode an app with no server runs.** It keeps no account answer, so rule 1 of 224 decides, unchanged: full when the log holds sets from before Nov 10, 2026 (Shawn's import does), else tester mode. Reading taken: the app never claims "accounts off", which would hand the full engine to any fresh install. The cost: Shawn setting up fresh instead of importing gets the program as written. **confirm**
+291. **Which engine mode an app with no server runs.** It keeps no account answer, so rule 1 of 224 decides, unchanged: full when the log holds sets from before Nov 10, 2026 (Shawn's import does), else tester mode. Reading taken: the app never claims "accounts off", which would hand the full engine to any fresh install. The cost: Shawn setting up fresh instead of importing gets the program as written. **confirm**
 
-272. **What the rest alert does.** One alert, at the instant the timer reads "Go"; none for a skipped rest, a rest already over, or a late entry (it has no timer). Leaving the runner keeps it. With the app open there is no banner or sound, as today. It is an ordinary notification, so a Focus can silence it; the time-sensitive kind needs an Apple entitlement and waits for the first phone test. **confirm**: a sound with the app open too?
+292. **What the rest alert does.** One alert, at the instant the timer reads "Go"; none for a skipped rest, a rest already over, or a late entry (it has no timer). Leaving the runner keeps it. With the app open there is no banner or sound, as today. It is an ordinary notification, so a Focus can silence it; the time-sensitive kind needs an Apple entitlement and waits for the first phone test. **confirm**: a sound with the app open too?

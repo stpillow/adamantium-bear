@@ -254,9 +254,9 @@ Done when production answers at https://knee.shawnpillow.com, Shawn's log lives 
 - [ ] Shawn's log moved: Export JSON on the old home-screen app after its last session, Add to Home Screen from knee.shawnpillow.com in Safari, import on its first screen, check Today, Week and Progress show that session. The old icon is deleted only after that check and a session logged in the new one
 
 ### M-N3a · the iPhone app for Shawn's phone, with the rest alert (docs/ios-app.md; Shawn's Dec 25 go)
-Done when Shawn's phone runs the app from his Mac with his imported log, and the rest alert sounds with the phone locked. Taken ahead of M-N1 and M-N2, which only testers, accounts and Strava need (270).
+Done when Shawn's phone runs the app from his Mac with his imported log, and the rest alert sounds with the phone locked. Taken ahead of M-N1 and M-N2, which only testers, accounts and Strava need (290).
 
-- [x] `src/rules/restAlert.ts` and `src/app/restAlert.ts`: one alert at the end of the rest (272)
+- [x] `src/rules/restAlert.ts` and `src/app/restAlert.ts`: one alert at the end of the rest (292)
 - [x] The iPhone build (`--mode ios`): no service worker, no server calls, its own content security policy; the web build ships none of Capacitor
 - [x] Export through iOS's share sheet
 - [x] The Xcode project (`ios/`), portrait, with the icon and launch screen

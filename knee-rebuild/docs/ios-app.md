@@ -1,6 +1,6 @@
 # The iPhone app
 
-The same app, wrapped by Capacitor 9 and bundled into an iPhone app, with one thing the web app can't do: an alert when the rest is up with the phone locked. This build is for Shawn's phone only (PROGRAM-QUESTIONS 270). The plan behind it is [domain-and-ios-plan.md](domain-and-ios-plan.md); Apple Health is the next step, not in this build.
+The same app, wrapped by Capacitor 9 and bundled into an iPhone app, with one thing the web app can't do: an alert when the rest is up with the phone locked. This build is for Shawn's phone only (PROGRAM-QUESTIONS 290). The plan behind it is [domain-and-ios-plan.md](domain-and-ios-plan.md); Apple Health is the next step, not in this build.
 
 **Not yet built in Xcode or run on a phone.** It was written on Linux. The last section lists what only a phone can prove.
 
@@ -29,7 +29,7 @@ The same app, wrapped by Capacitor 9 and bundled into an iPhone app, with one th
 
 3. In Xcode: click **App** in the left column, then **Signing & Capabilities**. Tick *Automatically manage signing* and choose your team (your name). If Xcode says the identifier `com.shawnpillow.knee` is taken, add a word to its end.
 4. Plug in the phone, choose it at the top of the window, press **Run**. The first time, the phone asks for two things: Developer Mode (Settings, Privacy & Security) and trust in your certificate (Settings, General, VPN & Device Management).
-5. On the app's first screen, **import the file** from step 1. Don't tap "Set up this phone": a fresh install with no imported log shows the program as written, with the engine off (PROGRAM-QUESTIONS 271).
+5. On the app's first screen, **import the file** from step 1. Don't tap "Set up this phone": a fresh install with no imported log shows the program as written, with the engine off (PROGRAM-QUESTIONS 291).
 
 After any code change: `npm run ios:sync`, then Run again. Installing over the app keeps its log; **deleting the app deletes the log**.
 

@@ -86,7 +86,7 @@ function Shell({ updateReady }: { updateReady: boolean }) {
   const firstRun = state !== undefined && needsFirstRun(state)
 
   useEffect(() => {
-    // The iPhone app has no server to ask yet (M-N1): no answer is kept, so an imported log from before accounts runs in full and a fresh install doesn't (PROGRAM-QUESTIONS 224, 271).
+    // The iPhone app has no server to ask yet (M-N1): no answer is kept, so an imported log from before accounts runs in full and a fresh install doesn't (PROGRAM-QUESTIONS 224, 291).
     if (IS_IOS_APP) return
     // The account check at launch and whenever the phone comes back online (PROGRAM-QUESTIONS 225): own origin only,
     // never offline; its kept answer sets the engine mode on the next render. Nothing waits on it.

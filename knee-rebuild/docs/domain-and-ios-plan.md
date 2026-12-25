@@ -178,6 +178,8 @@ Already right, and worth keeping:
 
 ## 7. Build order
 
+**Changed Dec 25, on Shawn's go:** a shell for his phone alone (M-N3a, docs/ios-app.md) comes first, then Apple Health reads. It calls no server, so M-N1 and M-N2 wait until accounts, Strava or testers need them. The bundle id is `com.shawnpillow.knee`.
+
 Each item is its own PR to `dev`, after Shawn's go.
 
 1. **M-D1 Custom domain.** Code and docs built Nov 20; the rest is in PLAN.md's M-D1 block.
