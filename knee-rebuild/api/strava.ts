@@ -37,11 +37,16 @@ const AUTH_MAX_AGE = 180 * 24 * 3600
 const MAX_PAGES = 3
 /**
  * No call to Strava waits longer than this, and one request's calls together no longer than the total.
- * The request as a whole, the account check's database statements included (up to four on a cold
- * start, each with its own 8 s), ends by `REQUEST_TOTAL_MS`: under the 25 s the phone listens for
+ * No call the phone waits on is started or left running once `REQUEST_TOTAL_MS` of the request has
+ * gone, the account check's database statements counted in: under the 25 s the phone listens for
  * (src/app/strava.ts) and the platform's 30 (vercel.json). A renewal rotates the refresh token, and an
  * answer nobody is left to hear takes the new one with it, so what Strava gets is whatever the
  * request has left, and a renewal is not started with less than one call's time in hand.
+ *
+ * Two things the budget does not do. It does not cut the account check itself: up to four statements
+ * on a cold start, each with its own 8 s, can run past it, and then the phone's 25 s or the platform's
+ * 30 ends the wait with nothing rotated. And the callback's code exchange keeps the per-call limit
+ * alone: it is a page navigation, not the phone's timed request.
  */
 export const UPSTREAM_CALL_MS = 8_000
 export const UPSTREAM_TOTAL_MS = 16_000
@@ -314,7 +319,8 @@ export async function handle(
         const code = url.searchParams.get('code')
         if (!code) return back('denied')
         try {
-          const tokens = await tokenRequest(env, { code, grant_type: 'authorization_code' }, fetcher, limits())
+          // Its own limit, not the request's: this is the browser coming back from Strava, with no phone timer to beat, the code is good once, and no refresh token exists yet to lose.
+          const tokens = await tokenRequest(env, { code, grant_type: 'authorization_code' }, fetcher, guard())
           return redirect('/#/strava?result=connected', [cookie(STATE_COOKIE, '', 0), cookie(AUTH_COOKIE, await sealTokens(tokens, bound, env.STRAVA_COOKIE_KEY), AUTH_MAX_AGE)])
         } catch {
           return back('token')

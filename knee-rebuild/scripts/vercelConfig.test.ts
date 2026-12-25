@@ -89,13 +89,13 @@ describe('what Vercel sends', () => {
 })
 
 describe('the two functions', () => {
-  it('the platform’s limit sits above the code’s own: the Strava function ends its request first, and before the phone stops listening', () => {
+  it('the platform’s limit sits above the code’s own: the Strava function stops calling Strava first, and before the phone stops listening', () => {
     // The phone's wait for Check and Disconnect, read from the client's source: this project (Node types) can't import a file that names `window`.
     const client = readFileSync(fileURLToPath(new URL('../src/app/strava.ts', import.meta.url)), 'utf8')
     const CALL_TIMEOUT_MS = Number(/^export const CALL_TIMEOUT_MS = ([\d_]+)$/m.exec(client)?.[1]?.replaceAll('_', ''))
     expect(CALL_TIMEOUT_MS).toBeGreaterThan(0)
     const limitMs = Math.min(...Object.values(config.functions ?? {}).map((f) => (f.maxDuration ?? 0) * 1000))
-    // One request to the Strava function, account check included, then the phone's own wait, then the platform's cut.
+    // The Strava function's budget for one request (the account check's time counted in), then the phone's own wait, then the platform's cut.
     expect(REQUEST_TOTAL_MS).toBeLessThan(CALL_TIMEOUT_MS)
     expect(CALL_TIMEOUT_MS).toBeLessThan(limitMs)
     expect(UPSTREAM_TOTAL_MS).toBeLessThan(REQUEST_TOTAL_MS)

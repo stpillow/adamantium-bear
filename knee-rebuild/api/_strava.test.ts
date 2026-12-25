@@ -527,6 +527,59 @@ describe('with accounts (M-U2)', () => {
     expect(REQUEST_TOTAL_MS).toBeGreaterThan(UPSTREAM_TOTAL_MS)
   })
 
+  /** A fetcher that treats its signal as fetch does: it answers after `ms` (never, for null), or rejects with the signal's reason once that aborts. */
+  const slowStrava = (ms: number | null, respond: () => Response) => {
+    const calls: string[] = []
+    const fetcher = ((input: string | URL | Request, init?: RequestInit) => {
+      calls.push(new URL(String(input)).pathname)
+      const signal = init?.signal ?? undefined
+      return new Promise<Response>((resolve, reject) => {
+        if (signal?.aborted) return reject(signal.reason)
+        const timer = ms === null ? undefined : setTimeout(() => resolve(respond()), ms)
+        signal?.addEventListener('abort', () => {
+          clearTimeout(timer)
+          reject(signal.reason)
+        })
+      })
+    }) as typeof fetch
+    return { fetcher, calls }
+  }
+  /** A request whose account check takes `gateMs` of the clock before anything else happens. */
+  const after = (gateMs: number, r: Request, fetcher: typeof fetch) => {
+    let ms = 0
+    const slowDb = () => {
+      ms += gateMs
+      return Promise.resolve<Db>(db)
+    }
+    return handle(r, ACC, () => NOW, fetcher, slowDb, () => ms)
+  }
+
+  it('Strava gets what the request has left, not a fresh total: no call outlives the budget', async () => {
+    const good = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const read = async (gateMs: number, strava: ReturnType<typeof slowStrava>) => after(gateMs, reqH('/api/strava?action=activities&after=0', { headers: { cookie: `${await signedIn()}; kr_strava=${good}` } }), strava.fetcher)
+    // The budget is spent: a page Strava would answer in 50 ms is not waited for.
+    const spent = await read(22_500, slowStrava(50, () => Response.json([])))
+    expect(spent.status).toBe(504)
+    expect(await spent.json()).toEqual({ error: 'Strava took too long to answer; try again.' })
+    // A tenth of a second left and a page that never answers: the request ends then, not after the 8 s a call may take.
+    const began = Date.now()
+    const hung = await read(21_900, slowStrava(null, () => Response.json([])))
+    expect(hung.status).toBe(504)
+    expect(Date.now() - began).toBeLessThan(2_000)
+  })
+
+  it('the callback’s exchange keeps its own time limit: no phone is timing it, and the code is good once', async () => {
+    const res = await run(reqH('/api/strava?action=connect', { headers: { cookie: await signedIn() } }))
+    const state = new URL(res.headers.get('location') ?? '').searchParams.get('state') ?? ''
+    const sealed = (res.headers.getSetCookie().find((c) => c.startsWith('kr_strava_state=')) ?? '').split(';')[0] ?? ''
+    // The account read ran long (a cold, slow database): past the 22 s an activities request is given.
+    const strava = slowStrava(50, tokenResponse(tokens()))
+    const cb = await after(22_500, reqH(`/api/strava?action=callback&state=${state}&code=c&scope=activity:read_all`, { headers: { cookie: sealed } }), strava.fetcher)
+    expect(cb.headers.get('location')).toBe('/#/strava?result=connected')
+    expect(strava.calls).toEqual(['/oauth/token'])
+    expect(cb.headers.getSetCookie().some((c) => c.startsWith('kr_strava=') && !c.startsWith('kr_strava=;'))).toBe(true)
+  })
+
   it('what Strava does wrong is an answer, not an unexpected error: an outage, a refusal, a timeout and a junk list log nothing', async () => {
     const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
     const sealedTokens = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
