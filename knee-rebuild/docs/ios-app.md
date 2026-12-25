@@ -13,7 +13,15 @@ The same app, wrapped by Capacitor 9 and bundled into an iPhone app, with one th
 ## Put it on the phone
 
 1. In the web app: **Settings, Export JSON**, and save the file to Files. Do it after your last session.
-2. On the Mac, in `knee-rebuild/`:
+2. On the Mac, get the code. A plain clone opens another branch, so the second line matters:
+
+   ```bash
+   git clone https://github.com/stpillow/adamantium-bear.git
+   ```
+
+   ```bash
+   cd adamantium-bear && git checkout dev && cd knee-rebuild
+   ```
 
    ```bash
    npm ci
@@ -31,13 +39,13 @@ The same app, wrapped by Capacitor 9 and bundled into an iPhone app, with one th
 4. Plug in the phone, choose it at the top of the window, press **Run**. The first time, the phone asks for two things: Developer Mode (Settings, Privacy & Security) and trust in your certificate (Settings, General, VPN & Device Management).
 5. On the app's first screen, **import the file** from step 1. Don't tap "Set up this phone": a fresh install with no imported log shows the program as written, with the engine off (PROGRAM-QUESTIONS 291).
 
-After any code change: `npm run ios:sync`, then Run again. Installing over the app keeps its log; **deleting the app deletes the log**.
+To update later, in `knee-rebuild/`: `git pull`, `npm ci`, `npm run ios:sync`, then Run again. Installing over the app keeps its log; **deleting the app deletes the log**.
 
 **While this is a trial, keep logging in the web app.** The two apps hold separate logs and nothing merges them. When the trial is over, export from the web app once more, import that file here (it replaces everything), and stop using the old icon.
 
 ## What is different from the web app
 
-- **The rest alert** (`src/rules/restAlert.ts` decides when; `src/app/restAlert.ts` asks iOS). It sounds when the timer would read "Go", with the phone locked or another app in front. The first rest asks for permission. Skip, the next set, Finish and End take it away or move it. With the app open there is no banner: the timer is on screen. A Focus can silence it unless Knee is allowed in that Focus.
+- **The rest alert** (`src/rules/restAlert.ts` decides when; `src/app/restAlert.ts` asks iOS). It sounds when the timer would read "Go", with the phone locked or another app in front. The first rest asks for permission. The next set or a new rest setting moves it; Skip, Finish, End, Reset and an import take it away. There is none after the session's last set. With the app open there is no banner: the timer is on screen. A Focus can silence it unless Knee is allowed in that Focus.
 - **Export** writes the file and opens iOS's share sheet through plugins (`src/app/shareFile.ts`).
 - **No server.** It never calls `/api`. Settings has no Account section and More has no Strava import; both wait for M-N1 and M-N2.
 - **No service worker and no update prompt.** An update is a new install.

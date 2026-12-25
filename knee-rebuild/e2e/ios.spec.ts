@@ -158,6 +158,13 @@ test('a moved log runs the full engine without a server, and the rest alert foll
   await page.getByRole('button', { name: 'Skip rest' }).click()
   await expect.poll(() => pending(page)).toBeNull()
 
+  // Skipped stays skipped when the runner is left and reopened during that rest.
+  await page.evaluate(() => (window.location.hash = '#/'))
+  await page.getByRole('button', { name: /^Resume / }).click()
+  await expect(page.getByRole('region', { name: 'Now' })).toBeVisible()
+  await expect(page.getByRole('timer')).toHaveCount(0)
+  expect(await pending(page)).toBeNull()
+
   expect(asked).toEqual([])
 })
 
@@ -170,6 +177,25 @@ test('ending the session mid-rest takes the alert away', async ({ page }) => {
   await page.getByRole('region', { name: /^End/ }).getByRole('button', { name: /^End/ }).last().click()
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
   await expect.poll(() => pending(page)).toBeNull()
+})
+
+test('with the runner closed mid-rest, a new rest setting moves the alert and Reset takes it away', async ({ page }) => {
+  await movedIn(page)
+  await page.getByRole('button', { name: /^Resume / }).click()
+  await logASet(page)
+  await expect.poll(() => pending(page)).not.toBeNull()
+  const before = (await pending(page)) ?? 0
+  await page.evaluate(() => (window.location.hash = '#/settings'))
+  await page.getByRole('region', { name: 'Rest timer' }).getByRole('button', { name: / up$/ }).click()
+  await expect.poll(async () => (await pending(page)) ?? 0).toBeGreaterThan(before)
+  await page.getByRole('button', { name: 'Reset all data' }).click()
+  await page.getByRole('button', { name: 'Yes, erase everything' }).click()
+  await expect(page.getByRole('heading', { name: 'Set up Knee Rebuild', level: 1 })).toBeVisible()
+  await expect.poll(() => pending(page)).toBeNull()
+
+  // Set up fresh, with no log from the web app: Today says how to get the engine, and never to go online.
+  await onboardAsShawn(page)
+  await expect(page.getByText(/^This app doesn’t hold your log from the web app yet/)).toBeVisible()
 })
 
 test('notifications refused: the timer still counts, and the runner says why there is no alert', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { restAlertAt } from '../rules/restAlert.ts'
+import { restAlertAt, type Rest } from '../rules/restAlert.ts'
 
 /*
  * The rest alert on a locked iPhone (M-N3). One notification at a time, under one id: a new set moves
@@ -59,9 +59,25 @@ const ask = import.meta.env.MODE === 'ios'
     restAlerter(async () => ({ notifier: (await import('@capacitor/local-notifications')).LocalNotifications }))
   : null
 
-/** Takes the alert away: the session was finished, ended or discarded mid-rest. */
+/** The rest the alert was last asked for. It outlives the runner, as the alert does: Settings and a reopened runner read it. */
+let current: Rest | null = null
+
+/** Takes the alert away: the session was finished, ended or discarded mid-rest, or the log under it was erased or replaced. */
 export function clearRestAlert(): void {
+  current = null
   void ask?.(null)
+}
+
+/** The rest setting changed, perhaps with a rest running and the runner closed: the alert moves with it. */
+export function moveRestAlert(seconds: number): void {
+  if (!ask || current === null) return
+  current = { ...current, seconds }
+  void ask(restAlertAt(current, Date.now()))
+}
+
+/** The rest last skipped, for a runner reopened during it, so it isn't alerted for after all. Always null in the web app. */
+export function skippedBefore(): number | null {
+  return current?.skipped ?? null
 }
 
 /** Why the phone won't alert, in words for under the timer; null when it will, or nothing asked it to. */
@@ -75,17 +91,18 @@ export function restAlertProblem(outcome: RestAlertOutcome): string | null {
  * Keeps the alert at the end of the current rest. Leaving the runner keeps it (the rest goes on);
  * the web app does nothing here. Returns why there is no alert, if there should be one.
  */
-export function useRestAlert(startedAt: number | null, skipped: number | null, seconds: number): string | null {
+export function useRestAlert(startedAt: number | null, skipped: number | null, seconds: number, setsLeft: boolean): string | null {
   const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
     if (!ask) return
     let live = true
-    void ask(restAlertAt({ startedAt, skipped, seconds }, Date.now())).then((outcome) => {
+    current = { startedAt, skipped, seconds, setsLeft }
+    void ask(restAlertAt(current, Date.now())).then((outcome) => {
       if (live && outcome !== 'superseded') setProblem(restAlertProblem(outcome))
     })
     return () => {
       live = false
     }
-  }, [startedAt, skipped, seconds])
+  }, [startedAt, skipped, seconds, setsLeft])
   return problem
 }

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
+import { clearRestAlert, moveRestAlert } from '../app/restAlert.ts'
 import { shareFile } from '../app/shareFile.ts'
 import { IS_IOS_APP } from '../app/shell.ts'
 import { canonicalZone, deviceTimeZone, supportedTimeZones, useTimeZone } from '../app/timeZone.ts'
@@ -196,6 +197,7 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
     pending.current += 1
     try {
       await write(next)
+      if (field === 'restTimerSeconds') moveRestAlert(next.restTimerSeconds)
       flashSaved(field)
     } catch (e) {
       adopt(storedRef.current)
@@ -304,6 +306,7 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
     leaveNotice('welcome', resetWords({ kind: 'erased' }).text)
     try {
       await resetAll()
+      clearRestAlert()
       // The Program screen's unsaved drafts were for lists that are gone: no Put it back after "There is no undo".
       forgetSlotDrafts()
       // First run's answers, if any were typed before, go too: a reset phone asks the side again.
@@ -328,6 +331,7 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
     pending.current += 1
     try {
       await replaceAll(backup, PROGRAM, today)
+      clearRestAlert()
       // The Program screen's unsaved drafts were for the lists the file replaced.
       forgetSlotDrafts()
       // Read once more for the row as written (the red flag it kept, the export stamp). Should that read

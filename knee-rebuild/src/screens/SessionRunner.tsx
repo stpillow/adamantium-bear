@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useEngineMode } from '../app/mode.ts'
-import { clearRestAlert, useRestAlert } from '../app/restAlert.ts'
+import { clearRestAlert, skippedBefore, useRestAlert } from '../app/restAlert.ts'
 import { navigate } from '../app/router.ts'
 import { availableAt, PROGRAM, warmUpFor, type Gym } from '../app/session.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
@@ -216,7 +216,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
   const [cooling, setCooling] = useState(false)
   /** A write that failed, in a sentence, where it was asked for: under the gym line, or in whatever the card's place shows (the card, Finish, End). */
   const [error, setError] = useState<{ at: 'gym' | 'session'; text: string } | null>(null)
-  const [skippedRest, setSkippedRest] = useState<number | null>(null)
+  const [skippedRest, setSkippedRest] = useState<number | null>(skippedBefore)
   const [showWarmUp, setShowWarmUp] = useState(false)
   const topRef = useRef<HTMLDivElement | null>(null)
   const [scrollTick, setScrollTick] = useState(0)
@@ -284,7 +284,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
   const late = isLateEntry(workout)
   const restStart = !late && last?.loggedAt && restAfter(steps, setStepKey(last), done, stopped, notHere) ? Date.parse(last.loggedAt) : null
   // The iPhone app alerts at the end of the rest with the phone locked (M-N3); the web app has no such thing and says nothing.
-  const alertProblem = useRestAlert(restStart, skippedRest, settings.restTimerSeconds)
+  const alertProblem = useRestAlert(restStart, skippedRest, settings.restTimerSeconds, fallback !== null)
   const timer: ReactNode =
     restStart !== null && restStart !== skippedRest ? (
       <>

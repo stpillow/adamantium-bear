@@ -261,6 +261,7 @@ Done when Shawn's phone runs the app from his Mac with his imported log, and the
 - [x] Export through iOS's share sheet
 - [x] The Xcode project (`ios/`), portrait, with the icon and launch screen
 - [x] `e2e/ios.spec.ts`: the move from the web app, the alert, a refusal, Export, over Capacitor's own bridge script
+- [x] Adversarial review, Dec 25: three lenses, two verifiers; six findings confirmed and fixed (the last set, a skipped rest reopened, a changed rest setting, Reset and import, the words without a server, the clone steps). Nothing native found from reading the plugin sources
 - [ ] Shawn: build it in Xcode 27 and walk the checklist in docs/ios-app.md
 - [ ] Apple Health reads (next, its own PR)
 
