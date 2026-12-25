@@ -2,7 +2,6 @@ import type { AclRsiEntry, Gate, GateItem, GateTest, IsoDate, MorningCheck, Run,
 import { aclRsiScore, latestAclRsiEntry } from './aclRsi.ts'
 import { addDays } from './calendar.ts'
 import { checkFor, type SubjectReading } from './history.ts'
-import { isLateCheck } from './lateCheck.ts'
 import { isSwap } from './mileage.ts'
 import { morningReading } from './reading.ts'
 import { bestOfTrials, fastestOfTrials, meetsSymmetry, meetsTimedSymmetry, symmetryPercent, timedSymmetryPercent } from './unilateral.ts'
@@ -143,21 +142,17 @@ function calfRaises(item: GateItem, ctx: GateContext): GateItemResult {
 }
 
 /**
- * No swelling across the window days. A check logged late, for a past morning (Batch D), can fail the item
- * (late swelling is still swelling) but never makes it pass: until Shawn answers, only checks saved
- * the morning they describe count as the window's checks (PROGRAM-QUESTIONS 176, the conservative
- * reading).
+ * No swelling across the window days. A check logged late, for a past morning (Batch D), is one of
+ * the window's checks exactly as if it had been saved that morning: late swelling fails the item,
+ * and a clean late check counts toward a pass (Shawn, Nov 17: "if it is logged late, that's ok";
+ * PROGRAM-QUESTIONS 176).
  */
 function noSwelling(item: GateItem, ctx: GateContext, needsPlyo: boolean): GateItemResult {
   const window = item.windowDays ?? DEFAULT_WINDOW_DAYS
-  const all = ctx.morningChecks.filter((c) => inWindow(c.date, ctx.today, window))
-  const checks = all.filter((c) => !isLateCheck(c))
-  const swollen = all.filter((c) => c.visibleSwelling)
+  const checks = ctx.morningChecks.filter((c) => inWindow(c.date, ctx.today, window))
+  const swollen = checks.filter((c) => c.visibleSwelling)
   if (swollen.length > 0) return { item, pass: false, detail: `swelling flagged on ${swollen.map((c) => c.date).join(', ')}` }
-  if (checks.length === 0) {
-    const late = all.length > 0 ? `; ${all.length === 1 ? 'the one there was logged late, which doesn’t count toward a pass' : `the ${all.length} there were logged late, which don’t count toward a pass`}` : ''
-    return { item, pass: false, detail: `no morning checks in the last ${window} days${late}` }
-  }
+  if (checks.length === 0) return { item, pass: false, detail: `no morning checks in the last ${window} days` }
   if (needsPlyo) {
     const plyo = ctx.workouts.filter((w) => w.status === 'finished' && w.phase === 3 && /-(a|c)$/.test(w.templateId) && inWindow(w.date, ctx.today, window))
     if (plyo.length === 0) return { item, pass: false, detail: `no Phase 3 A or C session in the last ${window} days` }
@@ -168,20 +163,20 @@ function noSwelling(item: GateItem, ctx: GateContext, needsPlyo: boolean): GateI
 
 /**
  * A run of the item's miles with pain 3 or under and a clean morning after, read through the check
- * the run's reading uses (checkFor). A clean check logged late, for a past morning (Batch D), doesn't
- * satisfy the item until Shawn answers (PROGRAM-QUESTIONS 176, the conservative reading).
+ * the run's reading uses (checkFor). A check logged late, for a past morning (Batch D), reads here
+ * exactly as one saved that morning: clean, it satisfies the item; a complaint, it doesn't (Shawn,
+ * Nov 17; PROGRAM-QUESTIONS 176).
  */
 function runNoReaction(item: GateItem, ctx: GateContext): GateItemResult {
   const minMiles = item.minMiles ?? 4
   const qualifying = ctx.runs.filter((r) => !isSwap(r) && r.miles >= minMiles)
-  const cleanAfter = qualifying
-    .map((run) => ({ run, check: checkFor({ kind: 'run', id: run.id, date: run.date }, ctx.morningChecks) }))
-    .filter(({ run, check }) => check !== undefined && morningReading(check).result === 'clean' && run.maxPain <= 3)
-  const clean = cleanAfter.find(({ check }) => check !== undefined && !isLateCheck(check))?.run
+  const clean = qualifying.find((run) => {
+    const check = checkFor({ kind: 'run', id: run.id, date: run.date }, ctx.morningChecks)
+    return check !== undefined && morningReading(check).result === 'clean' && run.maxPain <= 3
+  })
   if (clean) return { item, pass: true, detail: `${clean.miles} miles on ${clean.date} with a clean morning after` }
   if (qualifying.length === 0) return { item, pass: false, detail: `no run of ${minMiles} miles or more yet` }
-  const late = cleanAfter.length > 0 ? `; ${cleanAfter.length === 1 ? 'one has a clean check logged late' : `${cleanAfter.length} have clean checks logged late`}, which doesn’t count toward a pass` : ''
-  return { item, pass: false, detail: `${qualifying.length} runs of ${minMiles}+ miles, none with a clean morning check after${late}` }
+  return { item, pass: false, detail: `${qualifying.length} runs of ${minMiles}+ miles, none with a clean morning check after` }
 }
 
 function manual(item: GateItem, gate: Gate, ctx: GateContext): GateItemResult {

@@ -2,7 +2,6 @@ import type { History } from '../db/repo.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
 import { evaluateGate, inWriteOrder, type GateContext, type GateItemResult, type GateResult } from '../rules/gates.ts'
 import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord } from '../rules/history.ts'
-import { onTimeChecks } from '../rules/lateCheck.ts'
 import { weekOf } from '../rules/calendar.ts'
 import { locationOrHome } from '../rules/locations.ts'
 import { withAddedSlots } from '../rules/addedSlots.ts'
@@ -73,16 +72,16 @@ export function newGateTestId(stamp: string, key: string, taken: readonly string
  * Everything evaluateGate reads, from what is logged: no field here is typed in on the Gates
  * screen except the tests. The ACL-RSI entries come in explicitly (the calfRaiseExerciseIds
  * pattern), never through History, so the gates rule stays their one rule-level reader
- * (src/rules/aclRsi.guard.test.ts).
+ * (src/rules/aclRsi.guard.test.ts). The sessions are read with every morning check, one logged late
+ * included: for the gates it counts exactly as the same check saved that morning (Shawn, Nov 17;
+ * PROGRAM-QUESTIONS 176).
  */
 export function gateContext(input: { today: IsoDate; settings: Pick<Settings, 'injuredSide'>; history: HistoryLike; aclRsiEntries: readonly AclRsiEntry[] }): GateContext {
   const { today, settings, history } = input
-  // Sessions read with on-time checks only (PROGRAM-QUESTIONS 176): a clean late check clears no gate item.
-  const onTime = onTimeChecks(history.morningChecks)
   return {
     today,
     injuredSide: settings.injuredSide,
-    readings: subjectReadings(attachChecks(history.workouts, history.setLogs, onTime), history.runs, onTime, settings.injuredSide),
+    readings: subjectReadings(attachChecks(history.workouts, history.setLogs, history.morningChecks), history.runs, history.morningChecks, settings.injuredSide),
     gateTests: orderedTests(history.gateTests),
     morningChecks: history.morningChecks,
     runs: history.runs,

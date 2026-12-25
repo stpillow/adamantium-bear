@@ -136,15 +136,16 @@ describe('a late check reads exactly as the same check saved that morning (PROGR
     expect(checkFor({ kind: 'run', id: 'run-2026-11-18', date: '2026-11-18' }, all)?.id).toBe('mc-2026-11-19')
   })
 
-  it('the gates read late evidence conservatively: late swelling fails, a clean late check passes nothing', () => {
+  it('the gates read a late check as the same check saved that morning: a clean one counts, late swelling fails (Shawn, Nov 17)', () => {
     const gate = program.gates.find((g) => g.items.some((i) => i.evaluator === 'no-swelling'))
     expect(gate).toBeDefined()
     if (!gate) return
     const ctx = (cs: MorningCheck[]) => ({ today: TODAY, injuredSide: 'right' as const, readings: [], gateTests: [], morningChecks: cs, runs, workouts, setLogs, calfRaiseExerciseIds: [], aclRsiEntries: [] })
     const item = (cs: MorningCheck[]) => evaluateGate(gate, ctx(cs)).items.find((i) => i.item.evaluator === 'no-swelling')
-    expect(item([check('2026-11-18', { loggedOn: TODAY })])?.pass).toBe(false)
-    expect(item([check('2026-11-18')])?.pass).toBe(true)
+    expect(item([check('2026-11-18', { loggedOn: TODAY })])?.pass).toBe(true)
+    expect(item([check('2026-11-18', { loggedOn: TODAY })])).toEqual(item([check('2026-11-18')]))
     expect(item([check('2026-11-19'), check('2026-11-18', { loggedOn: TODAY, visibleSwelling: true })])?.pass).toBe(false)
+    expect(item([check('2026-11-19'), check('2026-11-18', { loggedOn: TODAY, visibleSwelling: true })])).toEqual(item([check('2026-11-19'), check('2026-11-18', { visibleSwelling: true })]))
   })
 })
 

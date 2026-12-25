@@ -1368,7 +1368,7 @@ exports[`full mode, pinned before tester mode > Gates > plain 2026-12-12 gates 1
   },
   "items": [
     {
-      "detail": "5 of 12 readings in the last 14 days read hold, hold, hold, back-off, back-off. Hold on Tuesday Dec 1 (Session A). Hold on Thursday Dec 3 (Session B). Hold on Thursday Dec 3 (Run: easy). Back off on Saturday Dec 5 (Session C). Back off on Friday Dec 11 (Run: long).",
+      "detail": "5 of 12 readings in the last 14 days read back-off, hold, hold, back-off, back-off. Back off on Tuesday Dec 1 (Session A). Hold on Thursday Dec 3 (Session B). Hold on Thursday Dec 3 (Run: easy). Back off on Saturday Dec 5 (Session C). Back off on Friday Dec 11 (Run: long).",
       "item": {
         "evaluator": "clean-weeks",
         "id": "g1-clean-weeks",
@@ -1507,7 +1507,7 @@ exports[`full mode, pinned before tester mode > Gates > plain 2026-12-12 gates 1
     },
     "items": [
       {
-        "detail": "5 of 12 readings in the last 14 days read hold, hold, hold, back-off, back-off",
+        "detail": "5 of 12 readings in the last 14 days read back-off, hold, hold, back-off, back-off",
         "item": {
           "evaluator": "clean-weeks",
           "id": "g1-clean-weeks",
@@ -1519,7 +1519,7 @@ exports[`full mode, pinned before tester mode > Gates > plain 2026-12-12 gates 1
             "date": "2026-12-01",
             "id": "2026-12-01-p1-a",
             "kind": "workout",
-            "result": "hold",
+            "result": "back-off",
           },
           {
             "date": "2026-12-03",

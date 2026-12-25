@@ -4,6 +4,7 @@ import { addDays, weekOf } from '../rules/calendar.ts'
 import { evaluateGate } from '../rules/gates.ts'
 import { attachChecks } from '../rules/history.ts'
 import { advancePhase, loadTestPrefill, phaseEntryWeek } from '../rules/progress.ts'
+import { afterMorningCheck, foldTodaysChecks, progressionSuspended } from '../rules/redFlags.ts'
 import { Settings, type AclRsiEntry, type Gate, type GateTest, type IsoDate, type Location, type MorningCheck, type ProgramOverride, type Run, type SetLog, type Workout } from '../schema/index.ts'
 import {
   CALF_RAISE_EXERCISE_IDS,
@@ -103,21 +104,103 @@ const byId = (view: ReturnType<typeof gatesView>, id: string): ItemView => {
   return item
 }
 
-describe('late checks and the gates (PROGRAM-QUESTIONS 176)', () => {
-  it('a clean late check lifts no reading the gates read: the two lifts it alone would clear read hold, and clean weeks fails', () => {
-    const history = loggedPhase1()
-    const late = new Set(['2026-11-20', '2026-11-22'])
-    const lateHistory = { ...history, morningChecks: history.morningChecks.map((c) => (late.has(c.date) ? { ...c, loggedOn: TODAY } : c)) }
-    const onTime = evaluateGate(gate1, gateContext({ today: TODAY, settings: settings(), history, aclRsiEntries: [] }))
-    const withLate = evaluateGate(gate1, gateContext({ today: TODAY, settings: settings(), history: lateHistory, aclRsiEntries: [] }))
-    expect(onTime.items.find((i) => i.item.id === 'g1-clean-weeks')?.pass).toBe(true)
-    expect(withLate.items.find((i) => i.item.id === 'g1-clean-weeks')?.pass).toBe(false)
+describe('late checks and the gates (PROGRAM-QUESTIONS 176, answered Nov 17: "if it is logged late, that’s ok")', () => {
+  /** The history with the checks on these mornings marked late, saved today; nothing else about them changes. */
+  const markedLate = (history: HistoryLike, mornings: readonly IsoDate[]): HistoryLike => ({
+    ...history,
+    morningChecks: history.morningChecks.map((c) => (mornings.includes(c.date) ? { ...c, loggedOn: TODAY } : c)),
   })
-  it('a late complaint still fails clean weeks', () => {
+  const withCheck = (history: HistoryLike, morning: IsoDate, over: Partial<MorningCheck>): HistoryLike => ({
+    ...history,
+    morningChecks: history.morningChecks.map((c) => (c.date === morning ? { ...c, ...over } : c)),
+  })
+  const evaluate = (gate: Gate, history: HistoryLike) => evaluateGate(gate, gateContext({ today: TODAY, settings: settings(), history, aclRsiEntries: [] }))
+  const cleanWeeks = (history: HistoryLike) => evaluate(gate1, history).items.find((i) => i.item.id === 'g1-clean-weeks')
+  const view = (history: HistoryLike) => gatesView({ mode: 'full', today: TODAY, settings: settings(), history, program: PROGRAM, aclRsiEntries: [] })
+
+  it('a clean late check clears its session for clean weeks exactly as one saved that morning', () => {
     const history = loggedPhase1()
-    const lateHistory = { ...history, morningChecks: history.morningChecks.map((c) => (c.date === '2026-11-20' ? { ...c, visibleSwelling: true, loggedOn: TODAY } : c)) }
-    const result = evaluateGate(gate1, gateContext({ today: TODAY, settings: settings(), history: lateHistory, aclRsiEntries: [] }))
-    expect(result.items.find((i) => i.item.id === 'g1-clean-weeks')?.pass).toBe(false)
+    // Tuesday Nov 17's and Thursday Nov 19's lifts are each cleared by the next morning's check alone.
+    const mornings = ['2026-11-18', '2026-11-20']
+    const lateHistory = markedLate(history, mornings)
+    expect(cleanWeeks(history)).toMatchObject({ pass: true, detail: '12 readings in the last 14 days, all clean' })
+    expect(cleanWeeks(lateHistory)).toMatchObject({ pass: true, detail: '12 readings in the last 14 days, all clean' })
+    expect(cleanWeeks(lateHistory)).toEqual(cleanWeeks(history))
+    // Without those two checks the same lifts read hold and the item fails: the late checks are what clear them.
+    const without = { ...history, morningChecks: history.morningChecks.filter((c) => !mornings.includes(c.date)) }
+    expect(cleanWeeks(without)?.pass).toBe(false)
+    expect(cleanWeeks(without)?.misses?.map((m) => [m.date, m.result])).toEqual([['2026-11-17', 'hold'], ['2026-11-19', 'hold']])
+  })
+
+  it('the context and every gate read the same for the same checks with and without the late mark', () => {
+    const history = loggedPhase1()
+    const everyPastMorning = history.morningChecks.map((c) => c.date).filter((d) => d < TODAY)
+    for (const mornings of [['2026-11-20'], ['2026-11-21'], ['2026-11-18', '2026-11-20'], everyPastMorning]) {
+      const lateHistory = markedLate(history, mornings)
+      const context = gateContext({ today: TODAY, settings: settings(), history, aclRsiEntries: [] })
+      const lateContext = gateContext({ today: TODAY, settings: settings(), history: lateHistory, aclRsiEntries: [] })
+      // The readings carry no trace of the mark; the checks are handed over as stored, every one of them.
+      expect(lateContext.readings).toEqual(context.readings)
+      expect(lateContext.morningChecks).toBe(lateHistory.morningChecks)
+      for (const gate of program.gates) expect(evaluate(gate, lateHistory), `gate ${gate.number}, late ${mornings.join(' ')}`).toEqual(evaluate(gate, history))
+      // The screen says the same too: nothing is flagged, so there is no late note to differ by.
+      expect(view(lateHistory)).toEqual(view(history))
+    }
+  })
+
+  it('the 4-mile run with a clean morning after passes on a check logged late, in the same words', () => {
+    // Friday Nov 20's long run is the only 4-miler; Saturday Nov 21's check is the morning after it.
+    const lateHistory = markedLate(loggedPhase1(), ['2026-11-21'])
+    expect(byId(view(lateHistory), 'g1-run')).toMatchObject({ kind: 'auto', mark: '✓', word: 'Passes', detail: '4 miles on Friday Nov 20 with a clean morning after.' })
+  })
+
+  it('a late complaint still fails clean weeks, exactly as the same complaint saved that morning', () => {
+    const history = loggedPhase1()
+    for (const complaint of [{ visibleSwelling: true }, { warmth: true }, { painChangePoints: 2 }, { worseThanYesterday: true }, { stiffnessUnder30Min: false }] satisfies Partial<MorningCheck>[]) {
+      const onTime = withCheck(history, '2026-11-20', complaint)
+      const late = markedLate(onTime, ['2026-11-20'])
+      expect(cleanWeeks(late)?.pass, JSON.stringify(complaint)).toBe(false)
+      expect(evaluate(gate1, late), JSON.stringify(complaint)).toEqual(evaluate(gate1, onTime))
+    }
+    // Late swelling reads Thursday's lift back off and the detail names it, as on time.
+    const swollen = markedLate(withCheck(history, '2026-11-20', { visibleSwelling: true }), ['2026-11-20'])
+    expect(byId(view(swollen), 'g1-clean-weeks')).toMatchObject({ pass: false, detail: '1 of 12 readings in the last 14 days read back-off. Back off on Thursday Nov 19 (Session A).' })
+    // A late complaint the morning after the 4-mile run fails that item as well, in the on-time words.
+    const sore = markedLate(withCheck(history, '2026-11-21', { worseThanYesterday: true }), ['2026-11-21'])
+    expect(byId(view(sore), 'g1-run')).toMatchObject({ pass: false, detail: '1 runs of 4+ miles, none with a clean morning check after.' })
+  })
+
+  it('a late red flag still suspends nothing: its lift reads back off for the gate, as on time, and it never locks Advance', () => {
+    const history = loggedPhase1()
+    const flagged = withCheck(history, '2026-11-20', { redFlags: ['locking'] })
+    const late = markedLate(flagged, ['2026-11-20'])
+    // Rule 9's takeover is driven only by a check for today: a late check hands the state back as it was.
+    const state = settings().redFlag
+    const lateCheck = late.morningChecks.find((c) => c.date === '2026-11-20')
+    if (!lateCheck) throw new Error('no late check')
+    expect(afterMorningCheck(state, lateCheck)).toBe(state)
+    expect(foldTodaysChecks(state, late.morningChecks, TODAY)).toBe(state)
+    expect(progressionSuspended(afterMorningCheck(state, lateCheck))).toBe(false)
+    // The gate reads the flagged morning the same either way (a red flag reads back off, PROGRAM-QUESTIONS 180).
+    expect(evaluate(gate1, late)).toEqual(evaluate(gate1, flagged))
+    expect(cleanWeeks(late)).toMatchObject({ pass: false, detail: '1 of 12 readings in the last 14 days read back-off' })
+    // On the screen: a note, no stop, and Advance waits on the items, never on the red-flag state.
+    const flaggedView = view(late)
+    if (flaggedView.kind !== 'gate') throw new Error('expected a gate')
+    expect(flaggedView.stop).toBeNull()
+    expect(flaggedView.lateFlags).toHaveLength(1)
+    expect(flaggedView.advance).toEqual({ enabled: false, why: '3 items don’t pass yet' })
+    // With every item passing, a late flagged check that reads no session in the window leaves Advance live.
+    const passing: GateTest[] = [
+      { id: 'gate-test-2026-11-22T15:00:00.000Z-sl-leg-press-10rm', date: TODAY, gate: 1, item: 'sl-leg-press-10rm', valueInjured: 80, valueOther: 100, pass: true, manual: false },
+      manualTest({ gate: gate1, item: { id: 'g1-stance' }, pass: true, today: TODAY, id: 'gate-test-2026-11-22T15:01:00.000Z-g1-stance' }),
+    ]
+    const oldFlag = check('2026-11-09', { redFlags: ['locking'], loggedOn: TODAY })
+    const live = view({ ...history, morningChecks: [oldFlag, ...history.morningChecks], gateTests: passing })
+    if (live.kind !== 'gate') throw new Error('expected a gate')
+    expect(live.lateFlags).toHaveLength(1)
+    expect(live.stop).toBeNull()
+    expect(live.advance).toEqual({ enabled: true })
   })
 })
 

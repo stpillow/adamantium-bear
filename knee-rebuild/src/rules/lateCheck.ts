@@ -15,24 +15,21 @@ import { kneeMorning } from './wholeKnee.ts'
  *
  * A late check reads exactly as the same check saved that morning (morningReading, rule 3's date
  * rule, kneeMorning): nothing here makes a reading more permissive. The one difference is rule 9's
- * takeover, which only a check for today drives (redFlags.ts). The gates are stricter still until
- * Shawn answers: a clean late check satisfies no gate auto-item, while a late complaint still fails
- * one (gates.ts, PROGRAM-QUESTIONS 176).
+ * takeover, which only a check for today drives (redFlags.ts): a flag on a late check is a note and
+ * suspends nothing.
+ *
+ * The gates read it the same way (Shawn, Nov 17, answering PROGRAM-QUESTIONS 176: "Nothing should
+ * freeze progression, same as it pertains to the morning check. if it is logged late, that's ok").
+ * A clean late check clears its session for clean weeks, is one of no-swelling's checks and can be
+ * the clean morning after the 4-mile run, exactly as one saved that morning; a late complaint fails
+ * them exactly as an on-time one. Until then the gates read their sessions with on-time checks only
+ * and a clean late check passed no auto item; that reading is gone, and nothing in gates.ts or in
+ * the context the Gates screen builds asks whether a check was late (lateCheck.guard.test.ts).
  */
 
 /** Whether a check was logged late, for a past morning: only the late flow writes `loggedOn`. */
 export function isLateCheck(check: Pick<MorningCheck, 'loggedOn'>): boolean {
   return check.loggedOn !== undefined
-}
-
-/**
- * The checks the gates read their sessions with: the on-time ones. Until Shawn answers
- * PROGRAM-QUESTIONS 176, a session cleared only by a late check reads as if no check came (hold),
- * so a clean late check passes no gate item; a late complaint still reads through the gates'
- * own check items, and a session it alone covers reads hold, which fails clean weeks anyway.
- */
-export function onTimeChecks<T extends Pick<MorningCheck, 'loggedOn'>>(checks: readonly T[]): T[] {
-  return checks.filter((c) => !isLateCheck(c))
 }
 
 /** Why a late check can't be offered for a session day, for the screen to say in words. */
