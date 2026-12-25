@@ -3,7 +3,8 @@ import { stravaDisconnect } from './strava.ts'
 /*
  * The PWA's side of accounts (M-U2; PROGRAM-QUESTIONS 220, 225): three calls to its own /api/auth
  * function (never to anyone else, so the CSP's connect-src 'self' holds): the account check at launch,
- * on reconnect and when Settings opens, online only, and Redeem and Sign out on a tap. The last answer
+ * on reconnect and when Settings opens, online only, and Redeem and Sign out on a tap (a Redeem that
+ * got no answer in time asks the check once more: see `redeem`). The last answer
  * is kept in this phone's local storage. Since M-U3 it also sets the engine mode
  * (src/rules/engineMode.ts, read through src/app/mode.ts): a change notifies the listeners
  * (`subscribeAccount`), and the next render runs in the mode it decides. Nothing about using the app
@@ -29,7 +30,7 @@ export interface AccountAnswer {
 
 /** How long the account check waits for the function before the kept answer stands. */
 export const CHECK_TIMEOUT_MS = 8_000
-/** How long a tap (Redeem, Sign out and the Strava calls Sign out makes) waits. */
+/** How long a tap (Redeem, Sign out and the Strava calls Sign out makes) waits. A Redeem that runs out is followed by one account check, so its button can stay busy for this plus `CHECK_TIMEOUT_MS`. */
 export const ACTION_TIMEOUT_MS = 10_000
 
 export interface AccountIo {
