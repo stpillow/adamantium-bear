@@ -1,14 +1,34 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import type { Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
+/**
+ * The web app's policy is a Vercel header, which a bundled app never sees, so the page carries it.
+ * `capacitor://localhost` is the page's own address in the iPhone app, named beside 'self' so
+ * nothing rests on how WebKit reads 'self' for a scheme that isn't http.
+ */
+function iosContentSecurityPolicy(): Plugin {
+  const own = "'self' capacitor://localhost"
+  const content = `default-src ${own}; script-src ${own}; style-src ${own} 'unsafe-inline'; img-src ${own} data:; font-src ${own}; connect-src ${own}; base-uri 'self'; form-action 'self'`
+  return {
+    name: 'knee-ios-csp',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }],
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // `--mode ios` is the build the iPhone app bundles (docs/ios-app.md): the same app, in its own folder.
+  build: { outDir: mode === 'ios' ? 'dist-ios' : 'dist' },
   plugins: [
+    ...(mode === 'ios' ? [iosContentSecurityPolicy()] : []),
     react(),
     tailwindcss(),
     VitePWA({
+      // The iPhone app carries its files with it and updates as an app: no service worker, no update prompt.
+      disable: mode === 'ios',
       // 'prompt' rather than 'autoUpdate': a deploy landing mid-set must never reload the page.
       registerType: 'prompt',
       // globPatterns below already precaches every icon in public/ and the plugin adds the manifest;
@@ -50,4 +70,4 @@ export default defineConfig({
     // cached transform keeps the old list, so a file added since the last run would pass them.
     fsModuleCache: false,
   },
-})
+}))

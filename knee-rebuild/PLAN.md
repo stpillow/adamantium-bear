@@ -231,12 +231,48 @@ Done when a tester account (or a signed-out or unconfirmed phone) gets the progr
 - [x] Docs: PROMPT sections 3, 5 and 7, CLAUDE.md, docs/accounts.md (redeem the admin code in each context after turning accounts on; previews a release precondition), the multi-user plan, PROGRAM-QUESTIONS 223 to 235
 - [x] Adversarial review: three lenses (leaks, mode states, wording and tests), two skeptics per finding; six confirmed and fixed test-first, the serious one a red flag ticked in tester mode never reaching the full-mode stop when the same phone later ran full (now folded in for today's checks, 236); also the location editor's held band, a mode flip keeping an engine-prefilled draft, and three tester-facing notes. Claude rechecked the rejections: the guard's blind spot is closed (a planted yesterdayReadings call in Today.tsx now fails it); the turn-accounts-off lockout is documented with its recovery (237). Fixed along the way: two flaky api tests (a two-character token found by chance in sealed text; tampering that overwrote the last two characters). Full-mode snapshot unchanged, run with CI=1; the tester's session card checked at 390 px
 
+### M-D1 · the custom domain (docs/domain-and-ios-plan.md section 7 item 1)
+Done when production answers at https://knee.shawnpillow.com, Shawn's log lives there, and `knee-rebuild.vercel.app` tells any phone still on it how to carry its log across (once the switch is on). Not done here: the redirect off the old address (section 2 step 7), and everything for iOS (M-N1 to M-N4).
+
+- [x] `src/rules/host.ts`: the old address, and only it, says the app moved (238)
+- [x] The switch: the notice is built in off (`MOVE_LIVE = false`, pinned by host.test.ts), so `dev` stays releasable for other work until the new address answers (240)
+- [x] The moved notice (`src/screens/MovedNotice.tsx`, words in `MovedNotice.helpers.ts`):
+  - a set-up phone gets the five steps, Export JSON and the link;
+  - a fresh phone is sent to set up on the new address; a first run that holds rows finishes setup here first;
+  - which one comes from what the phone holds, not the route; never above the runner, the morning check or the run logger (239).
+  - `e2e/moved.spec.ts` serves the build as the old host: with the switch off, no notice; with it on (run locally Dec 25, skipped in a switched-off build), the notice. Checked at 390 px.
+- [x] Docs:
+  - docs/accounts.md (move the address before turning accounts on; every URL the new one);
+  - docs/integrations.md (Strava's callback domain: the address production answers on when the API app is made);
+  - PROMPT section 2's Deployment row, CLAUDE.md, the plan;
+  - PROGRAM-QUESTIONS 238 to 240.
+- [x] Adversarial review (docs/review-plan.md), Dec 25: five lenses with a refuting verifier each; the confirmed findings are fixed in this PR (the switch, present-tense docs, the step wording, the variant from storage, Export on Settings)
+- [ ] Shawn: Vercel, `knee-rebuild`, Settings, Domains, add `knee.shawnpillow.com` (Production). Then, in shawnpillow.com's DNS at WordPress.com, a CNAME for `knee` to the target Vercel shows. It overrides the `*` wildcard that sends every subdomain to the Squarespace site. (Not done as of Dec 25: the name still reaches Squarespace.)
+- [ ] The new address checked (section 2 step 3): `/api/auth?action=me` and `/api/strava?action=status` answer JSON, the page and manifest load over HTTPS, the HSTS header read
+- [ ] The switch on (`MOVE_LIVE = true` and its test), its own PR, only after that check (240)
+- [ ] Release `dev` → `main` with the switch on
+- [ ] Shawn's log moved: Export JSON on the old home-screen app after its last session, Add to Home Screen from knee.shawnpillow.com in Safari, import on its first screen, check Today, Week and Progress show that session. The old icon is deleted only after that check and a session logged in the new one
+
+### M-N3a · the iPhone app for Shawn's phone, with the rest alert (docs/ios-app.md; Shawn's Dec 25 go)
+Done when Shawn's phone runs the app from his Mac with his imported log, and the rest alert sounds with the phone locked. Taken ahead of M-N1 and M-N2, which only testers, accounts and Strava need (290).
+
+- [x] `src/rules/restAlert.ts` and `src/app/restAlert.ts`: one alert at the end of the rest (292)
+- [x] The iPhone build (`--mode ios`): no service worker, no server calls, its own content security policy; the web build ships none of Capacitor
+- [x] Export through iOS's share sheet
+- [x] The Xcode project (`ios/`), portrait, with the icon and launch screen
+- [x] `e2e/ios.spec.ts`: the move from the web app, the alert, a refusal, Export, over Capacitor's own bridge script
+- [x] Adversarial review, Dec 25: three lenses, two verifiers; six findings confirmed and fixed (the last set, a skipped rest reopened, a changed rest setting, Reset and import, the words without a server, the clone steps). Nothing native found from reading the plugin sources
+- [ ] Shawn: build it in Xcode 27 and walk the checklist in docs/ios-app.md
+- [ ] Apple Health reads (next, its own PR)
+
 **Definition of done for v1:** Shawn runs week 1 of the program entirely from the app, on his phone, with morning check-ins deciding the loads for week 2.
 
 ## Decisions log
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-25 | The moved notice is built in switched off (`MOVE_LIVE` in `src/rules/host.ts`) and turned on in its own PR once knee.shawnpillow.com answers; M-D1 merges into `dev` before the DNS exists (PROGRAM-QUESTIONS 240) | The review found the hold was only written down: once on `dev`, any release cut for another milestone would have shipped a notice pointing at an address that still reached Squarespace and failed HTTPS. A switch in code keeps `dev` releasable while the domain waits on Shawn |
+| 2026-11-20 | Production moves to knee.shawnpillow.com (flips section 9's answer 6, "Vercel URL for now"). The old address keeps serving with a moved notice and no redirect until every phone has carried its log across; the release carrying the notice waits for the new address to answer (PROGRAM-QUESTIONS 238 to 240) | Shawn's word, Nov 20, after docs/domain-and-ios-plan.md: production then had accounts off, Strava not set up and no tester installed, so the move was one Export and Import. The domain is also the first step toward an iOS app (section 7) |
 | 2026-11-10 | M-U3 built: tester mode removes the prescription engine for tester accounts rather than disclaiming it. The mode is derived from the phone's kept `me` answer (accounts off or admin: full; tester or signed out: tester; no answer: full only with sets logged before Nov 10, 2026, otherwise tester until one successful check; a `configured:false` never replaces a kept `configured:true`). Slots show program.md's written text, loads are typed, nothing is read, gates are read-only text, flags are the tester's own note; `me` is now asked at launch and on reconnect. No storage or server change | Shawn's Nov 8 decision (testers test the software, not the program); the medical-device line in section 5 of the multi-user plan; PROGRAM-QUESTIONS 223 to 235 |
 | 2026-11-09 | M-U2 built: invite codes (75 bits plus a check symbol, stored as HMAC), a 400-day sealed Strict session cookie, AUTH_KEY_GENERATION and revoked_at revocation, the /api gate on when DATABASE_URL and AUTH_COOKIE_KEY are set (fail closed when half set), the bootstrap env code, `npm run accounts`; off by default, so production behaves as today | Shawn's Nov 8 decisions; PROGRAM-QUESTIONS 213 to 222 |
 | 2026-11-09 | M-U1 built: the time zone is a per-user setting (IANA name, America/New_York by default) in its own one-row `timeZoneSettings` table (Dexie v12 additive, backup schema 12 with an 11→12 step), never on the settings row; a phone with no settings row gets first-run setup at `#/welcome` (injured side with no default, a Monday start defaulting to the coming one, home gym with rack, equipment and bag, time zone from the phone) or imports a backup from its first screen; Reset all data returns to it; nothing Shawn-specific is seeded; phase 6's `crossTraining` moves to Dexie v13 | Shawn's Nov 8 multi-user decisions (docs/multiuser-and-release-plan.md section 7, amendment 3). A settings row means set up, so Shawn's phone opens on Today with identical dates; a v11 rollback counts in New York (accepted, PROGRAM-QUESTIONS 203); the readings marked confirm in 204 and 207 to 210 |
@@ -319,6 +355,6 @@ Answered Oct 31, 2026. Recorded in the Decisions log.
 3. Dumbbells; leg press; rower? **Dumbbells to 80 lb; both seated and 45° leg press; rower yes (confirmed).**
 4. Pain once per exercise or per set? **Once per exercise; per set available in Settings.**
 5. Monday MBR fixed on Mondays? **Yes, always.**
-6. Custom domain or Vercel URL? **Vercel URL for now.**
+6. Custom domain or Vercel URL? **Vercel URL for now.** Flipped Nov 20: **knee.shawnpillow.com** (M-D1).
 7. spdc-design? **Yes, use it (confirmed); already wired into the scaffold.**
 8. Rest timer? **60 s for every slot.**

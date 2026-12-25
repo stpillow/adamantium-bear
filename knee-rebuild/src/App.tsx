@@ -4,6 +4,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { accountStatus } from './app/account.ts'
 import { EngineModeContext, useEngineMode, useEngineModeSource } from './app/mode.ts'
 import { replaceRoute, routeHash, useRoute } from './app/router.ts'
+import { IS_IOS_APP } from './app/shell.ts'
 import { TimeZoneContext } from './app/timeZone.ts'
 import { useToday } from './app/today.ts'
 import { Button } from './components/Button.tsx'
@@ -23,6 +24,7 @@ import { Locations } from './screens/Locations.tsx'
 import { MorningCheck } from './screens/MorningCheck.tsx'
 import { withTodaysFlags } from './screens/MorningCheck.helpers.ts'
 import { More } from './screens/More.tsx'
+import { MovedNotice } from './screens/MovedNotice.tsx'
 import { NextUpdate } from './screens/NextUpdate.tsx'
 import { Strava } from './screens/Strava.tsx'
 import { Program } from './screens/Program.tsx'
@@ -56,6 +58,8 @@ export function App() {
           </Button>
         </div>
       ) : null}
+      {/* Only on the address the app moved off (M-D1): outside the boundary, like the prompt, so a screen that throws still shows the way across. */}
+      <MovedNotice />
       <ErrorBoundary screen={null}>
         <Shell updateReady={needRefresh} />
       </ErrorBoundary>
@@ -82,6 +86,8 @@ function Shell({ updateReady }: { updateReady: boolean }) {
   const firstRun = state !== undefined && needsFirstRun(state)
 
   useEffect(() => {
+    // The iPhone app has no server to ask yet (M-N1): no answer is kept, so an imported log from before accounts runs in full and a fresh install doesn't (PROGRAM-QUESTIONS 224, 291).
+    if (IS_IOS_APP) return
     // The account check at launch and whenever the phone comes back online (PROGRAM-QUESTIONS 225): own origin only,
     // never offline; its kept answer sets the engine mode on the next render. Nothing waits on it.
     void accountStatus()
