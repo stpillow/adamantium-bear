@@ -1,8 +1,7 @@
 import { exerciseById, program, templateFor } from '../program/program.ts'
 import { availableEquipment, WARM_UP_BIKE, type Available, type SlotRoute } from '../rules/equipment.ts'
 import { attachChecks, recordsBefore, type WorkoutRecord } from '../rules/history.ts'
-import { sessionPhaseWeek } from '../rules/compliance.ts'
-import { bandWeek, pauseOn } from '../rules/downPeriod.ts'
+import { pauseOn } from '../rules/downPeriod.ts'
 import { isAddedSlotId, withAddedSlots } from '../rules/addedSlots.ts'
 import { extensionPool, isExtraSlotId } from '../rules/extensions.ts'
 import { fitToWindow, type Fit, type WindowSlot } from '../rules/fitWindow.ts'
@@ -13,7 +12,7 @@ import { slotAtGym } from '../rules/slotExercise.ts'
 import { warmUpParts, type WarmUpParts } from '../rules/warmUp.ts'
 import { rampFor, rampReps, type Ramp } from '../rules/warmUpRamp.ts'
 import { kneeMorning, wholeKneeFor } from '../rules/wholeKnee.ts'
-import type { EquipmentId, Exercise, IsoDate, Location, SessionLetter, SessionTemplate, Settings, Slot, Workout } from '../schema/index.ts'
+import type { EquipmentId, Exercise, IsoDate, Location, SessionLetter, SessionTemplate, Settings, Slot } from '../schema/index.ts'
 import type { History } from '../db/repo.ts'
 
 /** A slot's warm-up sets, or why there are none (src/rules/warmUpRamp.ts): screens take the type from here, never from the rule (warmUpRamp.guard.test.ts). */
@@ -83,8 +82,8 @@ export function planSession(input: {
   before?: IsoDate
   /**
    * The day the session is planned for, when it isn't `before` (the Morning check's "next time" plans
-   * from every record but for a later day): a down period covering it pauses progression and holds
-   * the phase-week bands (src/rules/downPeriod.ts). Defaults to `before`; with neither, no pause.
+   * from every record but for a later day): a down period covering it pauses progression
+   * (src/rules/downPeriod.ts). Defaults to `before`; with neither, no pause.
    */
   pauseDate?: IsoDate
 }): SlotPlan[] {
@@ -94,7 +93,8 @@ export function planSession(input: {
   // A down period pauses by the day planned (Batch E, PROGRAM-QUESTIONS 181 to 188): a late-logged past day pauses as that day.
   const planDay = input.pauseDate ?? input.before
   const pause = planDay ? pauseOn(planDay, history.downPeriods ?? []) : null
-  const phaseWeek = phaseWeekFor(week, settings, history, planDay)
+  // The bands are the calendar's, period or not (Shawn's Nov 17 decision, PROGRAM-QUESTIONS 188): the pause above holds loads, never slots.
+  const phaseWeek = phaseWeekFor(week, settings)
   const morning = kneeMorning(history.morningChecks, history.workouts, input.before)
   const gym = gymHere(input.gym)
   const overrides = overridesBySlot(history.programOverrides ?? [])
@@ -135,8 +135,8 @@ export function planSession(input: {
  * What can be added to this session for extra time: the phase's other sessions' exercises, then
  * upper-body work (`extensionPool`). Worked out from the same inputs each time, never stored.
  */
-export function sessionExtensions(template: SessionTemplate, history: Pick<History, 'addedSlots' | 'downPeriods'>, settings: Settings, week: number, date?: IsoDate): Slot[] {
-  const phaseWeek = phaseWeekFor(week, settings, history, date)
+export function sessionExtensions(template: SessionTemplate, history: Pick<History, 'addedSlots'>, settings: Settings, week: number): Slot[] {
+  const phaseWeek = phaseWeekFor(week, settings)
   return extensionPool({ template: withAdded(template, history), templates: program.templates, phaseWeek, catalog: CATALOG })
 }
 
@@ -217,20 +217,12 @@ export function windowFit(
 }
 
 /**
- * The week of its phase a day's slots are read in: the calendar's, held at the band a down period
- * began in while one covers `date` (`bandWeek`, PROGRAM-QUESTIONS 188); with no date, the calendar's.
+ * The week of its phase a program week's slots are read in: the calendar's, counted from the week
+ * the phase was entered, week 1 before it. A down period never holds it (Shawn's Nov 17 decision,
+ * PROGRAM-QUESTIONS 188).
  */
-export function phaseWeekFor(week: number, settings: Pick<Settings, 'phaseEnteredWeek' | 'startDate'>, history: Pick<History, 'downPeriods'>, date?: IsoDate): number {
-  const calendar = phaseWeekOf(Math.max(week, settings.phaseEnteredWeek), settings.phaseEnteredWeek)
-  if (date === undefined) return calendar
-  return bandWeek({ date, phaseWeek: calendar, startDate: settings.startDate, phaseEnteredWeek: settings.phaseEnteredWeek, periods: history.downPeriods ?? [] })
-}
-
-/** The phase week a stored session's Summary reads its slots in (`sessionPhaseWeek`), held the same way when a down period covered its day. */
-export function sessionBandWeek(workout: Pick<Workout, 'phase' | 'week' | 'date'>, settings: Settings, history: Pick<History, 'downPeriods'>): number | null {
-  const calendar = sessionPhaseWeek(workout, settings)
-  if (calendar === null) return null
-  return bandWeek({ date: workout.date, phaseWeek: calendar, startDate: settings.startDate, phaseEnteredWeek: settings.phaseEnteredWeek, periods: history.downPeriods ?? [] })
+export function phaseWeekFor(week: number, settings: Pick<Settings, 'phaseEnteredWeek'>): number {
+  return phaseWeekOf(Math.max(week, settings.phaseEnteredWeek), settings.phaseEnteredWeek)
 }
 
 /** The template for a session letter in the phase the app is currently in. */

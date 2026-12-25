@@ -806,4 +806,29 @@ describe('the down period on Today (Batch E, PROGRAM-QUESTIONS 185)', () => {
     expect(runWeekWords(v.body)).toBe('This week: 0 of 11 miles · down period: held at last week’s 11 miles')
     expect(view('2026-11-16').body).toMatchObject({ target: 12, capped: false })
   })
+
+  // Phase 3 entered in week 8: its phase week 3 starts Mon Jan 4, 2027. P5, Sat Jan 2 to Fri Jan 8, covers that Monday.
+  const P5 = { id: 'dp-2027-01-02', start: '2027-01-02', plannedEnd: '2027-01-08', declaredAt: AT }
+  const phaseThree = { currentPhase: 3, phaseEnteredWeek: 8 }
+
+  it('the tempo comes on the calendar’s week inside a period, while the week’s target still holds (Nov 17 decision, PROGRAM-QUESTIONS 188)', () => {
+    const clean = check('2027-01-08')
+    const held = view('2027-01-08', { downPeriods: [P5], morningChecks: [clean] }, phaseThree)
+    const free = view('2027-01-08', { morningChecks: [clean] }, phaseThree)
+    if (held.body.kind !== 'run' || free.body.kind !== 'run') throw new Error('a run day')
+    // The band: Friday of phase week 3 carries the tempo, period or not, and nothing says it is held.
+    expect(held.body.suggestion).toMatchObject({ tempo: true, reasons: ['carry a 2 × 5 min comfortably-hard segment with 3 min easy between'] })
+    expect(held.body.suggestion?.reasons).toEqual(free.body.suggestion?.reasons)
+    // Not the band: week 10's Monday is covered, so its target holds at week 9's 16, not the plan's 17, and the badge shows.
+    expect(held.body).toMatchObject({ target: 16, capped: true, targetReason: 'down period: held at last week’s 16 miles' })
+    expect(free.body).toMatchObject({ target: 17, capped: false })
+    expect(held.downPeriod).toMatchObject({ kind: 'active', line: 'Down period, day 7 of 7: progression paused until Friday Jan 8.' })
+  })
+
+  it('a lift day inside a period reads the calendar’s week of the phase', () => {
+    expect(view('2027-01-05', { downPeriods: [P5] }, phaseThree).body).toMatchObject({ kind: 'lift', week: 10, phaseWeek: 3 })
+    expect(view('2027-01-05', {}, phaseThree).body).toMatchObject({ kind: 'lift', week: 10, phaseWeek: 3 })
+    // After it, the same: nothing runs behind the calendar.
+    expect(view('2027-01-12', { downPeriods: [P5] }, phaseThree).body).toMatchObject({ kind: 'lift', week: 11, phaseWeek: 4 })
+  })
 })

@@ -46,13 +46,12 @@ export interface WrittenSlotPlan {
 export type PlanInput = Parameters<typeof planSession>[0]
 
 /**
- * The session as written: the phase week from the calendar (no date, so a stored down period holds
- * nothing), Shawn's added exercises and the Program edits laid on as content, every slot routed from
- * its own exercise at the gym.
+ * The session as written: the phase week from the calendar, Shawn's added exercises and the Program
+ * edits laid on as content, every slot routed from its own exercise at the gym.
  */
 export function writtenSession(input: { template: SessionTemplate; week: number; settings: Settings; history: History; gym: Gym; chosenExercise?: Record<string, string | undefined> }): WrittenSlotPlan[] {
   const { template, week, settings, history } = input
-  const phaseWeek = phaseWeekFor(week, settings, history)
+  const phaseWeek = phaseWeekFor(week, settings)
   const available = availableAt(input.gym)
   const overrides = overridesBySlot(history.programOverrides ?? [])
   return slotsForPhaseWeek(withAdded(template, history), phaseWeek).map((written) => {

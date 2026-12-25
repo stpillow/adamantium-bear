@@ -12,6 +12,7 @@ import { Screen } from '../components/Screen.tsx'
 import { useHistory, useLocation, useLocations, useSetsFor, useSettings, useWorkout } from '../db/hooks.ts'
 import { deleteSet, deleteWorkout, markOff, setActiveLocation, setDumbbellMax, setPresent, setWorkoutLocation, readWindow, SWAP_KEY_PREFIX, updateWorkout, upsertSet, writeWindow, type History } from '../db/repo.ts'
 import { exerciseById } from '../program/program.ts'
+import { sessionPhaseWeek } from '../rules/compliance.ts'
 import { effectiveSlot } from '../rules/effectiveSlot.ts'
 import { gymLocked, listedLocations, locationIdOf } from '../rules/locations.ts'
 import { loggedPain, painRewriteAllowed, type Draft } from '../rules/prefill.ts'
@@ -61,7 +62,6 @@ import {
   standingMarkFor,
   staleStoredSwaps,
   stopReasonLabel,
-  summaryPhaseWeek,
   summaryTemplateFor,
   swapChoices,
   swapPick,
@@ -161,7 +161,7 @@ export function SessionRunner({ workoutId }: { workoutId: string }) {
           template={summaryTemplate}
           sets={sets}
           injuredSide={settings.injuredSide}
-          phaseWeek={summaryPhaseWeek(mode, workout, settings, history)}
+          phaseWeek={sessionPhaseWeek(workout, settings)}
           checkLine={summaryCheckLine({ mode, workout, today, startDate: settings.startDate, history })}
           timing={{
             workout,

@@ -1,13 +1,12 @@
 import { PROGRAM, currentTemplate } from '../app/session.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
 import { weekOf } from '../rules/calendar.ts'
-import { bandWeek } from '../rules/downPeriod.ts'
 import { forNextProgramUpdate, type Available, type ChecklistGroup, type ChecklistItem, type CoverageMove, type ExerciseLookup, type RunSwapType } from '../rules/equipment.ts'
 import { phaseWeekOf } from '../rules/session.ts'
 import { RACK_MAX_LB, RACK_STEP_LB, rackValue } from '../rules/locations.ts'
 import { applyToTemplate, overridesBySlot } from '../rules/overrides.ts'
 import { ifNotHere, nameShows, nameTakenBy, newOnList, phaseCoverage, type SubstitutionRow, type TypedOutcome } from '../rules/whereYouTrain.ts'
-import { EXTRA_TEXT_MAX, Location, type DownPeriod, type Equipment, type EquipmentId, type Exercise, type IsoDate, type ProgramOverride, type Requirement, type SessionTemplate, type Settings } from '../schema/index.ts'
+import { EXTRA_TEXT_MAX, Location, type Equipment, type EquipmentId, type Exercise, type IsoDate, type ProgramOverride, type Requirement, type SessionTemplate, type Settings } from '../schema/index.ts'
 
 /*
  * The location editor (`#/location/:id`, `#/location/new`, M4b design section 5): its choices and
@@ -245,16 +244,12 @@ export const KEEP_AS_TYPED = 'Neither: keep as typed'
 // --- What this changes --------------------------------------------------------
 
 /**
- * The week of the phase "What this changes" and the Program screen read banded slots by: today's, as
- * Today and the plan read it (from week 1 before the start), so held where a down period holds the
- * bands (`bandWeek`, PROGRAM-QUESTIONS 188). Tester mode (M-U3, PROGRAM-QUESTIONS 231): the
- * calendar's, as a tester's Today, Preview, Program and runner read it; a stored period holds no
- * band, and the engine is not asked.
+ * The week of the phase "What this changes" and the Program screen read banded slots by: today's on
+ * the calendar, as Today and the plan read it (from week 1 before the start), in both modes. No
+ * stored period moves it (Nov 17 decision, PROGRAM-QUESTIONS 188).
  */
-export function coverageWeek(settings: Pick<Settings, 'startDate' | 'phaseEnteredWeek'>, today: IsoDate, downPeriods: readonly DownPeriod[], mode: EngineMode): number {
-  const calendar = phaseWeekOf(Math.max(weekOf(today, settings.startDate), settings.phaseEnteredWeek), settings.phaseEnteredWeek)
-  if (mode === 'tester') return calendar
-  return bandWeek({ date: today, phaseWeek: calendar, startDate: settings.startDate, phaseEnteredWeek: settings.phaseEnteredWeek, periods: downPeriods })
+export function coverageWeek(settings: Pick<Settings, 'startDate' | 'phaseEnteredWeek'>, today: IsoDate): number {
+  return phaseWeekOf(Math.max(weekOf(today, settings.startDate), settings.phaseEnteredWeek), settings.phaseEnteredWeek)
 }
 
 /** The current phase's sessions, A then B then C; none in Phase 4, whose sessions aren't written. */

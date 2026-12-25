@@ -102,7 +102,6 @@ import {
   runnerPlan,
   setTarget,
   summaryCheckLine,
-  summaryPhaseWeek,
   summaryTemplateFor,
 } from '../screens/SessionRunner.helpers.ts'
 import { discardWords, endWords } from '../screens/session/EndPanels.helpers.ts'
@@ -274,7 +273,7 @@ describe('(a) the engine is reachable only through mode-taking helpers', () => {
   it('finds the sources, the engine and the mode-taking modules', () => {
     expect(APP.length).toBeGreaterThan(60)
     for (const path of [...MODE_TAKING, ...Object.keys(ENGINE_MODULES)]) expect(Object.keys(sources), path).toContain(path)
-    for (const name of ['prescribe', 'planSession', 'sessionReading', 'morningReading', 'evaluateGate', 'stopMessage', 'suggestRun', 'lateCheckReach', 'rampFor', 'kneeMorning', 'weekTarget', 'tagCounts', 'bandWeek', 'healthySideTargets', 'prefill', 'cardHoldsOff', 'swapCallAt', 'extensionPool', 'sessionExtensions', 'slotRamp', 'rampsInOrder', 'windowFit', 'advancePhase', 'consecutiveCleanDays', 'subjectReadings', 'exerciseHistory', 'capReading', 'pauseOn', 'sessionBandWeek']) {
+    for (const name of ['prescribe', 'planSession', 'sessionReading', 'morningReading', 'evaluateGate', 'stopMessage', 'suggestRun', 'lateCheckReach', 'rampFor', 'kneeMorning', 'weekTarget', 'tagCounts', 'healthySideTargets', 'prefill', 'cardHoldsOff', 'swapCallAt', 'extensionPool', 'sessionExtensions', 'slotRamp', 'rampsInOrder', 'windowFit', 'advancePhase', 'consecutiveCleanDays', 'subjectReadings', 'exerciseHistory', 'capReading', 'pauseOn', 'weekHeld']) {
       expect(ENGINE.has(name), name).toBe(true)
     }
     for (const [path, names] of Object.entries(ALLOWED)) for (const name of names) expect(typeof ENGINE_MODULES[path]?.[name], `${path} ${name}`).toBe('function')
@@ -298,7 +297,7 @@ describe('(a) the engine is reachable only through mode-taking helpers', () => {
   })
 
   it('self-test: a declaration that reaches the engine through a local helper or another mode-taking module is found', () => {
-    const a = "import { bandWeek } from '../rules/downPeriod.ts'\nfunction held(d) { return bandWeek(d) }\nexport function week(d) { return held(d) }\nexport function plain(d) { return d }\nexport function withMode(mode, d) { return mode === 'tester' ? d : held(d) }"
+    const a = "import { pauseOn } from '../rules/downPeriod.ts'\nfunction held(d) { return pauseOn(d) }\nexport function week(d) { return held(d) }\nexport function plain(d) { return d }\nexport function withMode(mode, d) { return mode === 'tester' ? d : held(d) }"
     const b = "import { week } from './A.helpers.ts'\nexport function screenWeek(d) { return week(d) }"
     const reach = reachingExports({ '/src/screens/A.helpers.ts': a, '/src/screens/B.helpers.ts': b })
     expect(reach.get('/src/screens/A.helpers.ts')).toEqual(new Map([['week', false], ['withMode', true]]))
@@ -475,7 +474,7 @@ function runTesterMode(): unknown[] {
       }
       push(summaryBlocks(MODE, summaryTemplateFor(MODE, template, richHistory, settings, workout), sets, settings.injuredSide))
       push(summaryCheckLine({ mode: MODE, workout, today: RICH_TODAY, startDate: settings.startDate, history: richHistory }))
-      push(complianceLine(sessionCompliance({ slots: template.slots, workout, sets, phaseWeek: summaryPhaseWeek(MODE, workout, settings, richHistory) }), MODE))
+      push(complianceLine(sessionCompliance({ slots: template.slots, workout, sets, phaseWeek: compliance.sessionPhaseWeek(workout, settings) }), MODE))
     }
     push(redFlagRunnerLine(MODE, settings), deloadBadge(MODE), notLoggedWords({ notLogged: ['1 Leg press'], notFinished: ['2 Seated leg curl'] }, false, MODE))
 
@@ -483,13 +482,12 @@ function runTesterMode(): unknown[] {
     push(redFlagView(MODE, settings.redFlag, PROGRAM.redFlags))
     push(settingsOnImportWords(MODE, settingsOnImport(settings, { ...richSettings, redFlag: { active: true, since: '2026-12-01', items: ['numbness'] } }), PROGRAM.redFlags, PROGRAM.phases))
     push(keptDownPeriodWords(richHistory.downPeriods ?? [], [], '2026-12-01', MODE))
-    push(phaseScreen(settings, RICH_TODAY, richHistory.programOverrides ?? [], richHistory.downPeriods ?? [], MODE), programControls(MODE))
-    // The location editor's "What this changes", with a stored period across a band boundary: Phase 3 entered in week 4, Dec 5 to 8 (PROGRAM-QUESTIONS 231).
+    push(phaseScreen(settings, RICH_TODAY, richHistory.programOverrides ?? [], MODE), programControls(MODE))
+    // The location editor's "What this changes", across a band boundary: Phase 3 entered in week 4. The week is the calendar's, with no period to pass (PROGRAM-QUESTIONS 188, 231).
     const banded = { ...settings, currentPhase: 3, phaseEnteredWeek: 4 }
-    const periods = [...(richHistory.downPeriods ?? []), downPeriod.newDownPeriod({ today: '2026-12-05', days: 4, declaredAt: '2026-12-05T13:00:00.000Z' })]
     for (const today of RICH_TODAYS) {
       for (const location of richLocations) {
-        const phaseWeek = coverageWeek(banded, today, periods, MODE)
+        const phaseWeek = coverageWeek(banded, today)
         push(changesView({ templates: templatesAsRun(banded, richHistory.programOverrides ?? []), phase: 3, phaseWeek, phaseEnteredWeek: 4, byId, available: sessionModule.availableAt({ location, kit: settings.kit }), items: PROGRAM.equipment, gymName: location.name }))
       }
     }

@@ -173,7 +173,7 @@ describe('full mode, pinned before tester mode', () => {
       for (const template of PROGRAM.templates.filter((t) => t.phase === settings.currentPhase)) {
         for (const location of richLocations) {
           const gym = gymAt(location, settings)
-          const extend = sessionExtensions(template, richHistory, settings, 6, RICH_TODAY)
+          const extend = sessionExtensions(template, richHistory, settings, 6)
           const plans = planSession({ template, week: 6, settings, history: richHistory, gym, before: RICH_TODAY, extend })
           const warm = warmUpFor(template.phase, gym)
           expect({

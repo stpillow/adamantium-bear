@@ -1,7 +1,7 @@
 import { DUMBBELLS, missingHere, type Available, type SlotRoute } from '../rules/equipment.ts'
 import { HELD_LOAD_INCREMENT_LB, RANGE_LADDER_DEG, type Prescription } from '../rules/prescription.ts'
 import type { WarmUpParts } from '../rules/warmUp.ts'
-import { planSession, sessionBandWeek, sessionExtensions, slotRamp, warmUpFor, windowFit, withAdded, withExtensions, type Gym, type Ramp, type RampSet, type SlotPlan } from '../app/session.ts'
+import { planSession, sessionExtensions, slotRamp, warmUpFor, windowFit, withAdded, withExtensions, type Gym, type Ramp, type RampSet, type SlotPlan } from '../app/session.ts'
 import { writtenFit, writtenSession, type WrittenSlotPlan } from '../app/written.ts'
 import type { History } from '../db/repo.ts'
 import { exerciseById } from '../program/program.ts'
@@ -18,7 +18,6 @@ import { writtenDraft, writtenLoadMissing } from '../rules/written.ts'
 import { RACK_PRESETS } from './LocationEditor.helpers.ts'
 import type { Equipment, EquipmentId, Exercise, IsoDate, LoadUnit, MorningCheck, RepUnit, Requirement, Run, SessionTemplate, SetLog, SetSide, Settings, Side, Slot, StopReason, Workout } from '../schema/index.ts'
 import { addDays } from '../rules/calendar.ts'
-import { sessionPhaseWeek } from '../rules/compliance.ts'
 import { checkFor } from '../rules/history.ts'
 import { lateCheckFor } from '../rules/lateCheck.ts'
 import { dateWords, lateOfferLabel } from './MorningCheck.helpers.ts'
@@ -874,7 +873,7 @@ export function runnerPlan(
   }
   const planInput = { template, week: workout.week, settings, history, gym, before: workout.date }
   // The pool for extra time, worked out from the same inputs each time: which of it runs is the minutes' call (`windowFit`).
-  const extend = sessionExtensions(template, history, settings, workout.week, workout.date)
+  const extend = sessionExtensions(template, history, settings, workout.week)
   const every = planSession({ ...planInput, extend })
   // Door to door (PROGRAM-QUESTIONS 166): the warm-up at this gym comes off the top; a late entry shows, and so counts, no warm-up sets.
   const fit = windowFit(every, settings.restTimerSeconds, input.minutes, { warmUpMinutes: warm.total, ramps: !input.late, logged })
@@ -927,14 +926,9 @@ export function deloadBadge(mode: EngineMode): string {
 }
 
 /** The template a finished session's Summary names its slots from: with the extra-time slots in full mode, the session's own and added ones in tester mode. */
-export function summaryTemplateFor(mode: EngineMode, template: SessionTemplate, history: History, settings: Settings, workout: Pick<Workout, 'week' | 'date'>): SessionTemplate {
+export function summaryTemplateFor(mode: EngineMode, template: SessionTemplate, history: History, settings: Settings, workout: Pick<Workout, 'week'>): SessionTemplate {
   if (mode === 'tester') return withAdded(template, history)
-  return withExtensions(template, history, sessionExtensions(template, history, settings, workout.week, workout.date))
-}
-
-/** The phase week a stored session's Summary counts its sets in: held by a down period in full mode (`sessionBandWeek`), the calendar's in tester mode. */
-export function summaryPhaseWeek(mode: EngineMode, workout: Pick<Workout, 'phase' | 'week' | 'date'>, settings: Settings, history: Pick<History, 'downPeriods'>): number | null {
-  return mode === 'tester' ? sessionPhaseWeek(workout, settings) : sessionBandWeek(workout, settings, history)
+  return withExtensions(template, history, sessionExtensions(template, history, settings, workout.week))
 }
 
 /** What the card shows and how its set opens: the engine's prescription in full mode, program.md's written cell in tester mode. */

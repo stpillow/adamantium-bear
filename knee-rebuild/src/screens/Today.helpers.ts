@@ -18,8 +18,6 @@ import {
   DOWN_PERIOD_MAX_DAYS,
   DOWN_PERIOD_MIN_DAYS,
   activeDownPeriod,
-  bandHeldNote,
-  bandWeek,
   downPeriodWords,
   endProblem,
   lastPausedDay,
@@ -580,7 +578,7 @@ export function liftPlanView(
   }
   const plans = planSession({ template, week, settings, history, gym, before })
   const moves = liftChanges({ plans, byId: input.byId, items: input.items, rackLb: input.gym.dumbbellMaxLb })
-  const extend = sessionExtensions(template, history, settings, week, before)
+  const extend = sessionExtensions(template, history, settings, week)
   const withExtra = planSession({ template, week, settings, history, gym, before, extend })
   // Door to door (PROGRAM-QUESTIONS 166): the warm-up at this gym off the top, and the warm-up sets the runner will show counted.
   const fit = windowFit(withExtra, settings.restTimerSeconds, minutes, { warmUpMinutes: warm.total, ramps: true })
@@ -624,9 +622,8 @@ export function todayView(input: { mode: EngineMode; today: IsoDate; settings: S
   const periods = history.downPeriods ?? []
   const withPeriod = { ...base, downPeriod: downPeriodView(today, periods) }
   const session = scheduled.session
-  // A down period holds the phase-week bands (the tempo among them) where it began (PROGRAM-QUESTIONS 188).
-  const calendarPhaseWeek = phaseWeekOf(Math.max(week, settings.phaseEnteredWeek), settings.phaseEnteredWeek)
-  const phaseWeek = bandWeek({ date: today, phaseWeek: calendarPhaseWeek, startDate: settings.startDate, phaseEnteredWeek: settings.phaseEnteredWeek, periods })
+  // The calendar's week of the phase: a down period holds the loads and the run target, never the bands or the tempo (Nov 17 decision, PROGRAM-QUESTIONS 188).
+  const phaseWeek = phaseWeekOf(Math.max(week, settings.phaseEnteredWeek), settings.phaseEnteredWeek)
   if (letter) {
     const [record] = workout && workout.status === 'finished' ? attachChecks([workout], history.setLogs, history.morningChecks) : []
     const reading = record ? workoutReading(record, settings.injuredSide) : null
@@ -652,8 +649,6 @@ export function todayView(input: { mode: EngineMode; today: IsoDate; settings: S
     currentPhase: settings.currentPhase,
     phaseWeek,
     morning,
-    calendarPhaseWeek,
-    bandNote: bandHeldNote({ date: today, calendarPhaseWeek, band: phaseWeek, periods }),
   })
   return {
     ...withPeriod,

@@ -243,6 +243,6 @@ describe('Settings and Program in tester mode', () => {
   it('the Program screen is read-only, in the calendar’s phase week', () => {
     expect(programControls('tester')).toEqual({ canEdit: false })
     expect(programControls('full')).toEqual({ canEdit: true })
-    expect(phaseScreen(richSettings, '2026-12-01', [], history.downPeriods ?? [], 'tester').lead).toBe('Phase 1, Foundation: week 5 of the phase, as written. A tester account can’t edit it.')
+    expect(phaseScreen(richSettings, '2026-12-01', [], 'tester').lead).toBe('Phase 1, Foundation: week 5 of the phase, as written. A tester account can’t edit it.')
   })
 })
