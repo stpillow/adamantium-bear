@@ -136,9 +136,45 @@ describe('more time than the session takes', () => {
   })
 
   it('keeps an extra that is already logged, even where the minutes would not have added it', () => {
+    // 12 min is a and b exactly, so no extra would have been added. Logged, y stays, and b goes to make room for it (PROGRAM-QUESTIONS 253).
     const fit = fitToWindow([...own, ...extras(['x']), lift('y', { extra: true, logged: true })], 12, REST, 0)
     expect(fit.added).toEqual(['y'])
+    expect(fit.keep).toEqual(['a', 'y'])
+  })
+})
+
+describe('a logged extra’s minutes count before the cut (PROGRAM-QUESTIONS 253)', () => {
+  const own = ['a', 'b', 'c'].map((id) => lift(id)) // 6 min each: 18 min
+  const loggedExtra = lift('y', { extra: true, logged: true }) // 6 min more
+
+  it('the cut sees the logged extra: with 18 min, the session’s last exercise goes so that what is kept fits', () => {
+    const fit = fitToWindow([...own, loggedExtra], 18, REST, 0)
+    expect(fit.dropped).toEqual(['c'])
     expect(fit.keep).toEqual(['a', 'b', 'y'])
+    expect(fit.added).toEqual(['y'])
+    expect(fit.keptMinutes).toBe(18)
+    expect(fit.fits).toBe(true)
+  })
+
+  it('it drops as many as the extra’s minutes take, from the end backwards, and never the first', () => {
+    expect(fitToWindow([...own, loggedExtra], 12, REST, 0)).toMatchObject({ dropped: ['c', 'b'], keep: ['a', 'y'], keptMinutes: 12, fits: true })
+    // 6 min: the first exercise and the logged extra are both kept, and that runs past the minutes.
+    expect(fitToWindow([...own, loggedExtra], 6, REST, 0)).toMatchObject({ dropped: ['c', 'b'], keep: ['a', 'y'], keptMinutes: 12, fits: false })
+  })
+
+  it('with room for the session and the logged extra, nothing is dropped, and the pool is filled only into what is left', () => {
+    const pool = ['x', 'z'].map((id) => lift(id, { extra: true }))
+    expect(fitToWindow([...own, ...pool, loggedExtra], 24, REST, 0)).toMatchObject({ dropped: [], added: ['y'], keptMinutes: 24, fits: true })
+    expect(fitToWindow([...own, ...pool, loggedExtra], 30, REST, 0)).toMatchObject({ dropped: [], added: ['x', 'y'], keptMinutes: 30, fits: true })
+  })
+
+  it('the full session’s figure is still the session’s own exercises, and no minutes given still keeps everything', () => {
+    const fit = fitToWindow([...own, loggedExtra], null, REST, 0)
+    expect(fit).toMatchObject({ dropped: [], keep: ['a', 'b', 'c', 'y'], fullMinutes: 18, keptMinutes: 24, fits: true })
+  })
+
+  it('an extra that is not logged changes nothing about the cut', () => {
+    expect(fitToWindow([...own, lift('y', { extra: true })], 18, REST, 0)).toMatchObject({ dropped: [], keep: ['a', 'b', 'c'], added: [], keptMinutes: 18 })
   })
 })
 

@@ -12,7 +12,9 @@ import { EXTENSION_MAX } from './extensions.ts'
  * exercises, never trims a set, until the rest fits. What goes first: the exercises he added, then
  * the ones program.md marks optional, then program.md's own from the end of the session backwards,
  * so the work the program leads with (the prep, the main lifts) is what stays. An exercise already
- * logged, and the session's first, are never dropped; a superset goes or stays as one. With more
+ * logged, and the session's first, are never dropped; a superset goes or stays as one. An extra
+ * already logged stays too, and its minutes are counted before anything is cut, so what is kept
+ * fits while there is still something to drop (PROGRAM-QUESTIONS 253). With more
  * time than the session takes, it goes the other way: exercises from the pool in src/rules/extensions.ts
  * are added, in order, while the next one still fits (never more than EXTENSION_MAX, and only ones the
  * gym can run). The estimate
@@ -168,7 +170,13 @@ export function fitToWindow(slots: readonly WindowSlot[], minutes: number | null
       const extra = (u: Unit) => (u.slots.every((s) => s.added) ? 0 : u.slots.every((s) => s.added || s.optional) ? 1 : 2)
       return extra(a) - extra(b) || b.index - a.index
     })
-  let total = full
+  // An extra already logged stays, as any logged exercise does, and its minutes are spent: the cut counts them before it drops anything (PROGRAM-QUESTIONS 253).
+  const loggedExtras = pool.filter((s) => s.logged)
+  const extraSeconds = (slot: WindowSlot) => {
+    const { work, rounds } = slotWork(slot)
+    return work + rounds * restSeconds
+  }
+  let total = full + loggedExtras.reduce((sum, slot) => sum + extraSeconds(slot), 0)
   const gone = new Set<Unit>()
   for (const unit of dropOrder) {
     if (total <= limit) break
@@ -177,18 +185,13 @@ export function fitToWindow(slots: readonly WindowSlot[], minutes: number | null
   }
   const dropped = [...gone].sort((a, b) => dropOrder.indexOf(a) - dropOrder.indexOf(b)).flatMap((u) => u.slots.map((s) => s.slotId))
 
-  // An extra already logged stays, as any logged exercise does; with the session whole and time left, the pool is taken from the front.
-  const added: string[] = []
-  for (const slot of pool.filter((s) => s.logged)) {
-    added.push(slot.slotId)
-    total += slotWork(slot).work + slotWork(slot).rounds * restSeconds
-  }
+  // With the session whole and time left, the pool is taken from the front, after the extras already logged.
+  const added: string[] = loggedExtras.map((s) => s.slotId)
   if (minutes !== null && dropped.length === 0) {
     for (const slot of pool) {
       if (added.length >= EXTENSION_MAX) break
       if (slot.logged || slot.eligible === false) continue
-      const { work, rounds } = slotWork(slot)
-      const seconds = work + rounds * restSeconds
+      const seconds = extraSeconds(slot)
       if (total + seconds > limit) continue
       added.push(slot.slotId)
       total += seconds
