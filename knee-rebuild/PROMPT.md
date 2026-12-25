@@ -130,7 +130,7 @@ How to operate, from the first message on:
 
 Out of scope, so don't build toward them or leave hooks for them:
 
-- Whoop sync (Apple Health reads came forward Dec 25, for the iPhone app, not yet built), and background Strava sync (Strava import on tap came forward to v1 on Nov 6: `api/strava.ts`, PROGRAM-QUESTIONS 142; the other platforms' barriers are in docs/integrations.md)
+- Whoop sync (Apple Health reads came forward Dec 25, in the iPhone app only: docs/ios-app.md), and background Strava sync (Strava import on tap came forward to v1 on Nov 6: `api/strava.ts`, PROGRAM-QUESTIONS 142; the other platforms' barriers are in docs/integrations.md)
 - Open sign-up, passwords, vendor auth, redirect sign-in flows, and cross-device sync (invite-gated accounts came forward Nov 8, M-U2; sync is M-U4: Neon behind the same Dexie interface)
 - Push notifications; iOS PWAs make them unreliable, and a home-screen icon is the reminder (the iPhone app's rest alert is a local notification and came forward Dec 25: docs/ios-app.md)
 - Nutrition tracking, or any general wellness score (the morning check's fixed tags came forward Nov 9: six optional one-tap tags counted on the phone against the readings, in plain counts, read by no rule; PROGRAM-QUESTIONS 177, 178)

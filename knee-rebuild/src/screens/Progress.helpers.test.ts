@@ -69,6 +69,8 @@ import {
   visibleRows,
   koosView,
   vo2Entry,
+  vo2HealthOffer,
+  vo2HealthSpan,
   vo2View,
   waitingWords,
   type HistoryLike,
@@ -1276,5 +1278,24 @@ describe('down periods on Progress (Batch E, PROGRAM-QUESTIONS 187)', () => {
     const p2 = { id: 'dp-2026-12-01', start: '2026-12-01', plannedEnd: '2026-12-03', declaredAt: AT }
     expect(downPeriodLines([p1, p2])).toEqual(['Tuesday Dec 1 to Thursday Dec 3 (3 days)', 'Saturday Nov 14 to Friday Nov 20, ended early on Tuesday Nov 17 (4 of 7 days)'])
     expect(downPeriodLines([])).toEqual([])
+  })
+})
+
+describe('VO2 max from Apple Health (PROGRAM-QUESTIONS 296)', () => {
+  const at = '2026-12-21T02:00:00.000Z' // still Dec 20 in New York
+  const offer = (value: number, readings: { date: string; vo2: number }[] = []) => vo2HealthOffer({ found: { value, at }, timeZone: 'America/New_York', readings })
+  it('offers the watch’s number for the day it was made', () => {
+    expect(offer(44.3)).toEqual({ words: 'Apple Health has 44, from Dec 20.', reading: { date: '2026-12-20', vo2: 44 } })
+  })
+  it('says when that day already has a reading, and offers nothing when it is the same', () => {
+    expect(offer(44.3, [{ date: '2026-12-20', vo2: 43 }]).words).toMatch(/already has a reading \(43\)\. Keeping this replaces it\.$/)
+    expect(offer(44.3, [{ date: '2026-12-20', vo2: 44 }])).toEqual({ words: 'Apple Health has 44, from Dec 20: already here.', reading: null })
+  })
+  it('none, or one out of bounds, offers nothing and says why', () => {
+    expect(vo2HealthOffer({ found: null, timeZone: 'America/New_York', readings: [] })).toMatchObject({ reading: null })
+    expect(offer(95)).toEqual({ words: 'Apple Health has 95, outside what this app takes (20 to 90).', reading: null })
+  })
+  it('looks back 90 days', () => {
+    expect(vo2HealthSpan(new Date('2026-12-25T00:00:00Z'))).toEqual({ startDate: '2026-09-26T00:00:00.000Z', endDate: '2026-12-25T00:00:00.000Z' })
   })
 })

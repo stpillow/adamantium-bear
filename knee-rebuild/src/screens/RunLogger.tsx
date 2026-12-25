@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM, availableAt } from '../app/session.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { takeDraft } from '../app/strava.ts'
 import { useToday } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
@@ -104,7 +105,7 @@ export function RunLogger() {
 
 function Logger({ today, settings, history, active, locations }: { today: IsoDate; settings: Settings; history: History; active: Location; locations: Location[] }) {
   // The date is pinned when the logger opens: useToday() moves at midnight, and the form must not move with it.
-  // Opened from the Strava screen, the form starts from that activity (max pain still to rate); otherwise empty for today.
+  // Opened from the Strava or Apple Health screen, the form starts from that activity (max pain still to rate); otherwise empty for today.
   const [form, setForm] = useState<RunForm>(() => {
     const draft = takeDraft()
     return draft ? formFromDraft(draft) : openForm(today)
@@ -269,7 +270,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
       <Section label="Heart rate">
         <NumberField label="Average" unit="bpm" placeholder="—" value={resolved.avgHr} onChange={(avgHr) => set({ avgHr })} />
         <NumberField label="Max" unit="bpm" placeholder="—" value={resolved.maxHr} onChange={(maxHr) => set({ maxHr })} />
-        <Note>Optional, from a watch. Leave empty for no heart rate; it never blocks Save. Filled in when a Strava activity has it.</Note>
+        <Note>Optional, from a watch. Leave empty for no heart rate; it never blocks Save. Filled in when {IS_IOS_APP ? 'an Apple Health workout' : 'a Strava activity'} has it.</Note>
         {hrProblemWords(resolved.avgHr, resolved.maxHr) ? (
           <p role="alert" className="text-body text-on-dark">
             {hrProblemWords(resolved.avgHr, resolved.maxHr)}

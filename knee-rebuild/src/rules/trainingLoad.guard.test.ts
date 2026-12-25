@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest'
  * trainingLoad.ts may read the fields it reads (a session's RPE and minutes, a run's RPE), so no
  * decision can come to rest on them. Metrics phase 2 extends the same guard to heart rate: no rule
  * module but trainingLoad.ts reads a run's avgHr or maxHr or the HR settings — except
- * stravaImport.ts, which only writes a draft the run logger opens (it reads no stored run and no
- * settings), a deliberate exemption pinned below.
+ * stravaImport.ts and healthImport.ts, which only write a draft the run logger opens (they read no
+ * stored run's heart rate and no settings), deliberate exemptions pinned below.
  */
 
 // Every app source, read at test time through Vite (no node APIs needed).
@@ -45,8 +45,8 @@ function mentionsHrFields(source: string): boolean {
   return /\bavgHr\b|\bmaxHr\b|\brestingHr\b|\bgetHrSettings\b|\buseHrSettings\b/.test(source)
 }
 
-/** The rule modules that may mention heart rate: the one that computes the HR load, and the Strava import, which only writes a draft the run logger opens. */
-const HR_EXEMPT: readonly string[] = ['./trainingLoad.ts', './stravaImport.ts']
+/** The rule modules that may mention heart rate: the one that computes the HR load, and the two imports, which only write a draft the run logger opens. */
+const HR_EXEMPT: readonly string[] = ['./trainingLoad.ts', './stravaImport.ts', './healthImport.ts']
 
 describe('training load is a warning only', () => {
   it('catches an import of the module by any path, and nothing else', () => {
@@ -87,7 +87,7 @@ describe('training load is a warning only', () => {
     }
   })
 
-  it('no rule module but trainingLoad.ts and the Strava import mentions a run’s heart rate or the HR settings', () => {
+  it('no rule module but trainingLoad.ts and the two imports mentions a run’s heart rate or the HR settings', () => {
     for (const [path, source] of Object.entries(rules)) {
       if (path.endsWith('.test.ts') || HR_EXEMPT.includes(path)) continue
       expect(mentionsHrFields(source), `${path} mentions a heart-rate field`).toBe(false)
@@ -99,5 +99,13 @@ describe('training load is a warning only', () => {
     // It reads no stored run and no settings: no trainingLoad import, no repo or hook call.
     expect(importsTrainingLoad(rules['./stravaImport.ts'] ?? '')).toBe(false)
     expect(/\bgetHrSettings\b|\buseHrSettings\b/.test(rules['./stravaImport.ts'] ?? '')).toBe(false)
+  })
+
+  it('the Apple Health import’s exemption is the same: its heart rate goes through the Strava import’s, and the runs it matches carry none', () => {
+    const source = rules['./healthImport.ts'] ?? ''
+    expect(source).toContain('hrFromStrava(')
+    expect(importsTrainingLoad(source)).toBe(false)
+    expect(/\bgetHrSettings\b|\buseHrSettings\b|\brestingHr\b|\b(?:r|run)\.(?:avgHr|maxHr)\b/.test(source)).toBe(false)
+    expect(source).toContain("runs: readonly Pick<Run, 'date' | 'type' | 'miles' | 'minutes'>[]")
   })
 })
