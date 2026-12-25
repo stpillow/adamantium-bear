@@ -37,7 +37,7 @@ export default defineConfig({
   webServer: {
     // Build first, every run: a preview left over from an older build would test the wrong app. The
     // bundle only (`vite build`): the typecheck is `npm run check`'s, and `npm run build` runs both.
-    command: `npx vite build && npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
+    command: `npx vite build && npx vite build --mode ios && npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: BASE_URL,
     reuseExistingServer: false,
     timeout: 180_000,

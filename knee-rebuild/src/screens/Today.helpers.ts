@@ -424,15 +424,17 @@ export function extendWords(start: IsoDate, days: number): { end: IsoDate; butto
 
 /**
  * The line under the date, and in Settings, Account, on a phone in tester mode: why nothing here is
- * worked out from the logs. Null in full mode.
+ * worked out from the logs. Null in full mode. The iPhone app has no server to reach
+ * (PROGRAM-QUESTIONS 291), so there the way to the engine is the web app's log.
  */
-export function modeLine(state: EngineModeState): string | null {
+export function modeLine(state: EngineModeState, iosApp = false): string | null {
   switch (state.reason) {
     case 'tester':
       return 'Tester account: this app shows the program as written and works out nothing from your logs.'
     case 'signed-out':
       return 'Signed out: this app shows the program as written and works out nothing from your logs. Sign in from Settings, Account.'
     case 'unconfirmed':
+      if (iosApp) return 'This app doesn’t hold your log from the web app yet, so it shows the program as written and works out nothing from what you log. Export it there, then import the file in Settings.'
       return 'This phone hasn’t reached the app’s server yet, so it shows the program as written and works out nothing from your logs. Open the app once with a connection.'
     default:
       return null

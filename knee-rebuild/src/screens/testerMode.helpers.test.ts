@@ -30,6 +30,10 @@ const todaysCheck = history.morningChecks.find((c) => c.date === RICH_TODAY) as 
 describe('the mode line', () => {
   it('says why nothing is worked out, for each tester reason; nothing in full mode', () => {
     expect(modeLine({ mode: 'tester', reason: 'tester' })).toBe('Tester account: this app shows the program as written and works out nothing from your logs.')
+    // The iPhone app calls no server, so it never says to open it with a connection.
+    expect(modeLine({ mode: 'tester', reason: 'unconfirmed' })).toMatch(/Open the app once with a connection\.$/)
+    expect(modeLine({ mode: 'tester', reason: 'unconfirmed' }, true)).toMatch(/import the file in Settings\.$/)
+    expect(modeLine({ mode: 'tester', reason: 'unconfirmed' }, true)).not.toMatch(/server|connection/)
     expect(modeLine({ mode: 'tester', reason: 'signed-out' })).toBe('Signed out: this app shows the program as written and works out nothing from your logs. Sign in from Settings, Account.')
     expect(modeLine({ mode: 'tester', reason: 'unconfirmed' })).toMatch(/^This phone hasn’t reached the app’s server yet/)
     for (const reason of ['admin', 'accounts-off', 'pre-accounts'] as const) expect(modeLine({ mode: 'full', reason })).toBeNull()
