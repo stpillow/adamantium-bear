@@ -35,8 +35,10 @@ describe('healthReader', () => {
   })
 
   it('heart rate is Health’s average and max over the workout; none or a failure is null', async () => {
-    const some = reader({ queryAggregated: async () => ({ samples: [{ values: { average: 150.2, max: 171 } }] }) })
+    const some = reader({ queryAggregated: vi.fn(async () => ({ samples: [{ values: { average: 150.2, max: 171 } }] })) })
     expect(await some.read.heartRate(span)).toEqual({ average: 150.2, max: 171 })
+    // `aggregation`, singular: the plugin ignores a name it doesn't know and leaves the max out.
+    expect(some.health.queryAggregated).toHaveBeenCalledWith({ ...span, dataType: 'heartRate', bucket: 'week', aggregation: ['average', 'max'] })
     expect(await reader().read.heartRate(span)).toBeNull()
     const broken = reader({ queryAggregated: async () => Promise.reject(new Error('locked')) })
     expect(await broken.read.heartRate(span)).toBeNull()
@@ -46,6 +48,7 @@ describe('healthReader', () => {
     const { health, read } = reader({ readSamples: vi.fn(async () => ({ samples: [{ value: 44.3, startDate: '2026-12-20T12:00:00.000Z' }] })) })
     expect(await read.vo2(span)).toEqual({ value: 44.3, at: '2026-12-20T12:00:00.000Z' })
     expect(health.requestAuthorization).toHaveBeenCalledWith({ read: ['vo2Max'], write: [] })
+    expect(health.readSamples).toHaveBeenCalledWith({ ...span, dataType: 'vo2Max', limit: 1, ascending: false })
     expect(await reader().read.vo2(span)).toBeNull()
   })
 })

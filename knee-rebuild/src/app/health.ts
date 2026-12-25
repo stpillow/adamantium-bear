@@ -1,3 +1,4 @@
+import type { AuthorizationOptions, QueryAggregatedOptions, QueryOptions, QueryWorkoutsOptions } from '@capgo/capacitor-health'
 import type { HealthWorkout } from '../rules/healthImport.ts'
 
 /*
@@ -6,6 +7,9 @@ import type { HealthWorkout } from '../rules/healthImport.ts'
  * touches the plugin (health.guard.test.ts holds both). What a workout becomes is
  * src/rules/healthImport.ts's call.
  */
+
+/** Only names the plugin has: it ignores one it doesn't know, silently, and answers with less. */
+type Known<T, O extends { [K in keyof O]: K extends keyof T ? T[K] : never }> = O
 
 type ReadType = 'workouts' | 'distance' | 'heartRate' | 'vo2Max'
 interface Span {
@@ -16,10 +20,10 @@ interface Span {
 /** The slice of @capgo/capacitor-health this uses; a stand-in in tests. */
 export interface HealthSource {
   isAvailable(): Promise<{ available: boolean }>
-  requestAuthorization(options: { read: ReadType[]; write: [] }): Promise<unknown>
-  queryWorkouts(options: Span & { limit: number }): Promise<{ workouts: HealthWorkout[] }>
-  queryAggregated(options: Span & { dataType: 'heartRate'; bucket: 'week'; aggregations: ('average' | 'max')[] }): Promise<{ samples: { values?: { average?: number; max?: number } }[] }>
-  readSamples(options: Span & { dataType: 'vo2Max'; limit: number; ascending: boolean }): Promise<{ samples: { value: number; startDate: string }[] }>
+  requestAuthorization(options: Known<AuthorizationOptions, { read: ReadType[]; write: [] }>): Promise<unknown>
+  queryWorkouts(options: Known<QueryWorkoutsOptions, Span & { limit: number }>): Promise<{ workouts: HealthWorkout[] }>
+  queryAggregated(options: Known<QueryAggregatedOptions, Span & { dataType: 'heartRate'; bucket: 'week'; aggregation: ('average' | 'max')[] }>): Promise<{ samples: { values?: { average?: number; max?: number } }[] }>
+  readSamples(options: Known<QueryOptions, Span & { dataType: 'vo2Max'; limit: number; ascending: boolean }>): Promise<{ samples: { value: number; startDate: string }[] }>
 }
 
 /** More than two weeks of workouts for anyone; the plugin stops at 100 unless told. */
@@ -48,7 +52,7 @@ export function healthReader(load: () => Promise<{ health: HealthSource }>) {
       try {
         const { health } = await load()
         // The plugin cuts days at midnight; one "week" from the first day keeps a late run in one piece.
-        const { samples } = await health.queryAggregated({ ...span, dataType: 'heartRate', bucket: 'week', aggregations: ['average', 'max'] })
+        const { samples } = await health.queryAggregated({ ...span, dataType: 'heartRate', bucket: 'week', aggregation: ['average', 'max'] })
         return samples[0]?.values ?? null
       } catch {
         return null

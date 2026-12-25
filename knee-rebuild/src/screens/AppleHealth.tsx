@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { appleHealth } from '../app/health.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
@@ -11,8 +11,10 @@ import { useHistory, useSettings } from '../db/hooks.ts'
 import { scheduledSession } from '../rules/calendar.ts'
 import { healthOffers, healthSpan, withHeartRate, type HealthOffer, type HealthWorkout } from '../rules/healthImport.ts'
 import { runTypeFor } from '../rules/weekPlan.ts'
+import type { IsoDate } from '../schema/index.ts'
 import { listWords, offerWords, PERMISSION_HINT } from './AppleHealth.helpers.ts'
 import { dateChoices } from './RunLogger.helpers.ts'
+import { sessionLetter } from './Today.helpers.ts'
 
 const TITLE = 'Import from Apple Health'
 
@@ -30,6 +32,14 @@ export function AppleHealth() {
   const [workouts, setWorkouts] = useState<HealthWorkout[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // A read can outlast the screen: one that ends after he left hands nothing over and takes him nowhere.
+  const showing = useRef(false)
+  useEffect(() => {
+    showing.current = true
+    return () => {
+      showing.current = false
+    }
+  }, [])
 
   if (settings === undefined || history === undefined) {
     return (
@@ -49,6 +59,7 @@ export function AppleHealth() {
   }
 
   const health = appleHealth
+  const sessionOn = (date: IsoDate) => scheduledSession(date, settings.startDate, PROGRAM.weeklyTemplate, history.sessionMoves).session
   const dates = dateChoices(today, settings.startDate)
   // Worked out on every render, against the log as it is now.
   const list = workouts === null
@@ -57,8 +68,12 @@ export function AppleHealth() {
         timeZone,
         dates,
         scheduledRun: (date) => {
-          const session = scheduledSession(date, settings.startDate, PROGRAM.weeklyTemplate, history.sessionMoves).session
+          const session = sessionOn(date)
           return session ? runTypeFor(session) : null
+        },
+        scheduledLift: (date) => {
+          const session = sessionOn(date)
+          return session !== null && sessionLetter(session) !== null
         },
         runs: history.runs,
         liftDays: new Set(history.workouts.map((w) => w.date)),
@@ -79,7 +94,9 @@ export function AppleHealth() {
   }
   const open = async (offer: Extract<HealthOffer, { kind: 'run' }>) => {
     setBusy(true)
-    handDraft(withHeartRate(offer.draft, await health.heartRate({ startDate: offer.from, endDate: offer.to })))
+    const heart = await health.heartRate({ startDate: offer.from, endDate: offer.to })
+    if (!showing.current) return
+    handDraft(withHeartRate(offer.draft, heart))
     navigate({ name: 'run' })
   }
   const line = list === null ? null : listWords(list.offers.length, list.leftOut, dates.length)
@@ -103,9 +120,9 @@ export function AppleHealth() {
                     <Button variant={offer.alreadyLogged ? 'quiet' : 'secondary'} disabled={busy} onClick={() => void open(offer)}>
                       {offer.alreadyLogged ? 'Log it anyway' : 'Log it'}
                     </Button>
-                  ) : (
+                  ) : offer.planned ? (
                     <Button onClick={() => navigate({ name: 'preview', date: offer.date })}>Open that day</Button>
-                  )}
+                  ) : null}
                 </div>
               </li>
             )

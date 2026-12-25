@@ -29,6 +29,8 @@ interface Phone {
   /** What Apple Health holds; a refused read looks empty too. */
   workouts: Record<string, unknown>[]
   vo2: { value: number; startDate: string }[]
+  /** Holds the heart rate back until it is false again. */
+  heartWaits: boolean
 }
 
 let server: StaticServer
@@ -40,7 +42,7 @@ test.afterAll(() => server.close())
 /** The Swift side: records every call and answers it the way the plugins do (their Swift sources, v9). */
 async function asIphone(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const phone = { calls: [] as Call[], permission: 'prompt', answer: 'granted', shareFails: null as string | null, workouts: [] as Record<string, unknown>[], vo2: [] as { value: number; startDate: string }[] }
+    const phone = { calls: [] as Call[], permission: 'prompt', answer: 'granted', shareFails: null as string | null, workouts: [] as Record<string, unknown>[], vo2: [] as { value: number; startDate: string }[], heartWaits: false }
     const methods = {
       LocalNotifications: ['checkPermissions', 'requestPermissions', 'schedule', 'cancel', 'removeDeliveredNotificationsById'],
       Filesystem: ['writeFile'],
@@ -57,7 +59,11 @@ async function asIphone(page: Page): Promise<void> {
       if (m.methodName === 'writeFile') return { data: { uri: `file:///cache/${String(m.options?.path)}` } }
       if (m.methodName === 'isAvailable') return { data: { available: true } }
       if (m.methodName === 'queryWorkouts') return { data: { workouts: phone.workouts } }
-      if (m.methodName === 'queryAggregated') return { data: { samples: [{ values: { average: 151.4, max: 172 } }] } }
+      if (m.methodName === 'queryAggregated') {
+        // The plugin's own terms: `aggregation`, and the average alone without it.
+        const asks: unknown[] = [m.options?.aggregation ?? 'average'].flat()
+        return { data: { samples: [{ values: Object.fromEntries(Object.entries({ average: 151.4, max: 172 }).filter(([k]) => asks.includes(k))) }] } }
+      }
       if (m.methodName === 'readSamples') return { data: { samples: phone.vo2 } }
       if (m.methodName === 'share' && phone.shareFails) return { error: { message: phone.shareFails } }
       return { data: {} }
@@ -69,7 +75,11 @@ async function asIphone(page: Page): Promise<void> {
             if (!m.pluginId || m.pluginId === 'Console') return
             phone.calls.push({ plugin: m.pluginId, method: m.methodName ?? '', options: m.options ?? {} })
             const { data, error } = answer(m)
-            setTimeout(() => (w.Capacitor as { fromNative(r: unknown): void }).fromNative({ callbackId: m.callbackId, pluginId: m.pluginId, methodName: m.methodName, success: !error, data, error }), 0)
+            const reply = () => {
+              if (m.methodName === 'queryAggregated' && phone.heartWaits) return void setTimeout(reply, 50)
+              ;(w.Capacitor as { fromNative(r: unknown): void }).fromNative({ callbackId: m.callbackId, pluginId: m.pluginId, methodName: m.methodName, success: !error, data, error })
+            }
+            setTimeout(reply, 0)
           },
         },
       },
@@ -277,6 +287,22 @@ test('Apple Health: a run opens the logger filled in, saves once he rates it, an
   const heart = (await phone(page)).calls.find((c) => c.method === 'queryAggregated')?.options
   expect(heart).toMatchObject({ startDate: run.startDate, endDate: run.endDate })
   expect(asked).toEqual([])
+})
+
+test('Apple Health: leaving while a run’s heart rate is read hands nothing to the logger', async ({ page }) => {
+  await movedIn(page)
+  await setPhone(page, { heartWaits: true, workouts: [{ platformId: 'W1', workoutType: 'running', duration: 1800, totalDistance: 4989, startDate: '2026-11-03T01:00:00.000Z', endDate: '2026-11-03T01:31:00.000Z' }] })
+  await page.evaluate(() => (window.location.hash = '#/health'))
+  await page.getByRole('button', { name: /^Check the last / }).click()
+  await page.getByRole('button', { name: 'Log it' }).click()
+  await expect.poll(async () => (await phone(page)).calls.some((c) => c.method === 'queryAggregated')).toBe(true)
+  await page.getByRole('navigation').getByRole('button', { name: 'Week' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /week/i })).toBeVisible()
+  await setPhone(page, { heartWaits: false })
+  await page.clock.runFor(500)
+  await expect(page.getByRole('heading', { level: 1, name: /week/i })).toBeVisible()
+  await page.evaluate(() => (window.location.hash = '#/run'))
+  await expect(page.getByRole('textbox', { name: /^Average/ })).toHaveValue('')
 })
 
 test('Apple Health: the newest VO2 max is kept for its own day; an empty Health says where to look', async ({ page }) => {

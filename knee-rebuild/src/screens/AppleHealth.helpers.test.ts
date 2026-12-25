@@ -26,7 +26,9 @@ describe('offerWords', () => {
     expect(offerWords({ ...run, alreadyLogged: true }).detail).toMatch(/^Apple Watch\. Looks already logged/)
   })
   it('a strength workout goes to its day', () => {
-    expect(offerWords({ kind: 'lift', id: 'B', date: '2026-12-22', source: null }).detail).toBe('Apple Health. Log it from that day’s preview, with its sets.')
+    const lift = { kind: 'lift', id: 'B', date: '2026-12-22', source: null } as const
+    expect(offerWords({ ...lift, planned: false }).detail).toBe('Apple Health. No lift was planned that day, so it can’t be logged here.')
+    expect(offerWords({ ...lift, planned: true }).detail).toBe('Apple Health. Log it from that day’s preview, with its sets.')
   })
 })
 

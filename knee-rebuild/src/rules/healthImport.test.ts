@@ -6,6 +6,7 @@ const ctx = (patch: Partial<HealthContext> = {}): HealthContext => ({
   dates: ['2026-12-21', '2026-12-22', '2026-12-23'],
   scheduledRun: (date) => (date === '2026-12-23' ? 'long' : null),
   runs: [],
+  scheduledLift: () => true,
   liftDays: new Set(),
   ...patch,
 })
@@ -59,7 +60,8 @@ describe('healthOffers', () => {
 
   it('a strength workout points at its day, unless a lift is already logged there', () => {
     const lift = workout({ workoutType: 'strengthTraining' })
-    expect(only(lift)).toEqual({ kind: 'lift', id: 'A1', date: '2026-12-22', source: 'Shawn’s Apple Watch' })
+    expect(only(lift)).toEqual({ kind: 'lift', id: 'A1', date: '2026-12-22', source: 'Shawn’s Apple Watch', planned: true })
+    expect(healthOffers([lift], ctx({ scheduledLift: () => false })).offers[0]).toMatchObject({ kind: 'lift', planned: false })
     expect(healthOffers([lift], ctx({ liftDays: new Set(['2026-12-22']) }))).toEqual({ offers: [], leftOut: 0 })
   })
 

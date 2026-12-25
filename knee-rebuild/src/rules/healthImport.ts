@@ -11,7 +11,7 @@ import { hrFromStrava, type RunDraft } from './stravaImport.ts'
  * by day, kind, time and distance.
  */
 
-/** The fields of a Health workout this reads, as @capgo/capacitor-health hands them over. */
+/** The fields of a Health workout this reads, as the Health plugin hands them over. */
 export interface HealthWorkout {
   /** HealthKit's own id for the workout. */
   platformId?: string
@@ -52,7 +52,14 @@ export type HealthOffer =
       /** A run like it is already logged that day. Offered all the same: the match can be wrong. */
       alreadyLogged: boolean
     }
-  | { kind: 'lift'; id: string; date: IsoDate; source: string | null }
+  | {
+      kind: 'lift'
+      id: string
+      date: IsoDate
+      source: string | null
+      /** The schedule holds a lift that day: only then can its preview log one. */
+      planned: boolean
+    }
 
 export interface HealthContext {
   /** The user's time zone: a workout belongs to the day it started there. */
@@ -61,6 +68,8 @@ export interface HealthContext {
   dates: readonly IsoDate[]
   /** The run the schedule puts on a day, or null. */
   scheduledRun: (date: IsoDate) => RunType | null
+  /** Whether the schedule puts a lift on a day. */
+  scheduledLift: (date: IsoDate) => boolean
   runs: readonly Pick<Run, 'date' | 'type' | 'miles' | 'minutes'>[]
   /** Days with a lift already logged or started: a strength workout then is that session. */
   liftDays: ReadonlySet<IsoDate>
@@ -88,7 +97,7 @@ export function healthOffers(workouts: readonly HealthWorkout[], ctx: HealthCont
     const id = w.platformId ?? w.startDate
     const source = w.sourceName?.trim() || null
     if (LIFTS.has(w.workoutType)) {
-      if (!ctx.liftDays.has(date)) offers.push({ kind: 'lift', id, date, source })
+      if (!ctx.liftDays.has(date)) offers.push({ kind: 'lift', id, date, source, planned: ctx.scheduledLift(date) })
       continue
     }
     const swap = SWAPS[w.workoutType] ?? null
