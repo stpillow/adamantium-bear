@@ -2,10 +2,10 @@
 
 Written Nov 20, 2026, from a review of `dev` at `c4508db` (the same tree as `main`'s Nov 16 release), a check of production, and the vendors' own pages where they could be read. Decisions waiting on Shawn are in section 6. Claims this round could not confirm are marked **unverified**, as in the other plans.
 
-**Status, Nov 20:**
-- Shawn chose **knee.shawnpillow.com**.
-- M-D1's code and docs are built: the moved notice and PROGRAM-QUESTIONS 238 to 240.
-- Its Vercel and DNS steps, the check on the new address and the release are not done yet (PLAN.md's M-D1 block).
+**Status, Dec 25:**
+- Shawn chose **knee.shawnpillow.com** (Nov 20).
+- M-D1's code and docs are built: the moved notice and PROGRAM-QUESTIONS 238 to 240. The notice is switched off (`MOVE_LIVE` in `src/rules/host.ts`) until the new address answers, so `dev` can be released for other work meanwhile.
+- Not done yet (PLAN.md's M-D1 block): the Vercel domain and the DNS record (checked Dec 25: `knee` still falls to the `*` wildcard, so the name reaches Squarespace and HTTPS fails on the certificate), the check on the new address, turning the switch on, and the release.
 - Nothing for iOS is built.
 
 ## 1. The short answer
@@ -20,7 +20,7 @@ Written Nov 20, 2026, from a review of `dev` at `c4508db` (the same tree as `mai
 
 ### What doesn't change
 
-The code never names its host:
+The server never names its host, and neither did the client before M-D1:
 
 - Strava's `redirect_uri` is built from the request (`api/strava.ts:198`, `${url.origin}/api/strava?action=callback`).
 - The callback sends the phone back with a relative `/#/strava`.
@@ -28,7 +28,7 @@ The code never names its host:
 - `sameOrigin()` compares against the request's own origin (`api/_session.ts:119`).
 - The CSP is all `'self'`, and the manifest's `id`, `start_url` and `scope` are `/`.
 
-`knee-rebuild.vercel.app` appears only as a test fixture (`api/_auth.test.ts`, `_session.test.ts`, `_strava.test.ts`) and in the docs (`docs/accounts.md`, `docs/integrations.md`).
+Before M-D1, `knee-rebuild.vercel.app` appeared only as a test fixture (`api/_auth.test.ts`, `_session.test.ts`, `_strava.test.ts`) and in the docs. M-D1 names both addresses in one place, `src/rules/host.ts`, for the moved notice (and its tests and `e2e/moved.spec.ts`).
 
 ### What does change: the origin
 
@@ -59,12 +59,14 @@ A new domain is a new, empty app on the phone. It's a house move: the post offic
    - `/api/strava?action=status` should answer JSON.
    - `/manifest.webmanifest` should be served.
    - Look at the response headers for HSTS. If the domain is an apex, think before `includeSubDomains`.
+   - Then turn the notice on: `MOVE_LIVE = true` in `src/rules/host.ts`, with its test, in its own PR (PROGRAM-QUESTIONS 240). The release after that one carries it to phones.
 4. **Move Shawn's log, once per context that holds it** (the home-screen app is the primary):
    - In the old app: Settings, Export, Share the file, then Files.
    - Open the new domain in Safari, Add to Home Screen, and open the new icon.
    - First-run setup offers "import a backup" on its first screen. Pick the file.
-   - Check that Today, Week, Progress and Gates read as they did.
-   - Keep the old icon until the new one has logged one full session, then delete it.
+   - Export after the last session logged in the old app, not before it: an import replaces everything, with no merge.
+   - Check that Today, Week, Progress and Gates read as they did, down to that last session.
+   - Keep the old icon until that check passes and the new one has logged one full session, then delete it. Deleting a home-screen app deletes its storage.
    - **Never log in both.** Each phone is the single writer of its log, and two copies have no merge.
 5. **Strava, when the API app is made** (not yet done for production): set the Authorization Callback Domain to the new domain from day one. This replaces step 2 of `docs/integrations.md`'s Strava setup.
 6. **Accounts after the move.** Run `docs/accounts.md`'s switch-on against the new domain, not before it. Before it, step 7 there (sign in in Safari and in the home-screen app) happens twice.
@@ -82,7 +84,7 @@ A domain registration if one is bought for this (about $10 to $20 a year for a c
 | Route | What it is | Cost | How it reaches a phone | Verdict |
 |---|---|---|---|---|
 | A. The PWA on the custom domain | Today's app, Add to Home Screen | $0 | A link | Already works; keep it either way |
-| B. Capacitor shell, bundled build | The same React build inside the app's own WebView; native plugins where the web falls short. Capacitor 8 supports iOS 15 and later and needs Xcode 26 | Apple Developer Program, $99 a year; a Mac with Xcode for the first build | **TestFlight internal:** up to 100 people who hold an App Store Connect role, no review. **External:** up to 10,000 by email or a public link; the first build goes through Beta App Review. Builds stay installable 90 days | **Recommended** if a store app is the goal |
+| B. Capacitor shell, bundled build | The same React build inside the app's own WebView; native plugins where the web falls short. Capacitor 8 supports iOS 15 and later and needs Xcode 26. Capacitor 9 (Nov 30, 2026, after this was written) supports iOS 16 and later and needs Xcode 27; a new install pulls 9, which is what M-N3 should target | Apple Developer Program, $99 a year; a Mac with Xcode for the first build | **TestFlight internal:** up to 100 people who hold an App Store Connect role, no review. **External:** up to 10,000 by email or a public link; the first build goes through Beta App Review. Builds stay installable 90 days | **Recommended** if a store app is the goal |
 | C. Capacitor pointed at the website (`server.url`) | A thin wrapper that loads the live site | Same as B | Same as B | No. Capacitor's own docs say `server.url` is "not intended for use in production". Guideline 4.2 wants an app to "elevate it beyond a repackaged website". It keeps the cookie problem too |
 | D. Native SwiftUI | PROMPT section 2's named alternative | A rewrite | Same as B | No. It throws away `src/rules/` and its tests, or means porting them |
 | E. A public App Store listing | B, through full App Review | B plus review | The store | Not this round (section 4) |
@@ -144,7 +146,7 @@ None blocking. Five checks for the first deploy on the new host:
 | 3 | **Blocker** | `src/App.tsx:3`, `:48`, `:118`; `vite.config.ts` | **The service worker and its update prompt assume a web origin.** A bundled app updates through TestFlight, and the WebView runs service workers only for app-bound domains | A native build mode that leaves vite-plugin-pwa out and renders no "A new version is ready". Reload now stays as the escape hatch when storage can't be read. Release notes say which build needs which server |
 | 4 | Major | `src/screens/Settings.tsx:883-966` | **Export**, the only backup and the migration path, goes through `navigator.share({ files })` or a blob `<a download>`. Neither is known to work in the iOS WebView (**unverified**) | Capacitor's Filesystem and Share plugins behind the existing `shareRoute` seam. Import (`<input type="file">`) should open the document picker: test it |
 | 5 | Major | none yet | **No in-app account deletion** (section 4, 5.1.1(v)) | "Delete my account": the server row goes, Strava is revoked, and the option to reset this phone is offered. M-U4's deletion, moved ahead |
-| 6 | Major | `src/rules/engineMode.ts:50` | **A fresh install reads tester until the admin code is redeemed** (rule 3). That is correct, and it applies to the new domain as well as the shell | Not a code change, a step: redeem in the new context, then import. Shawn's file brings sets from before Nov 10, so even offline, before a check, it runs in full (rule 1) |
+| 6 | Major | `src/rules/engineMode.ts:50` | **With accounts on, a fresh install reads tester until the admin code is redeemed** (rule 3). That is correct, and it applies to the shell and to any install made on the new domain after accounts are switched on. During M-D1 accounts are off, so it doesn't arise there: the first online check answers `configured:false` (full, rule 2), and Shawn's file brings sets from before Nov 10, so the import alone runs in full even offline (rule 1) | Not a code change, a step for installs after switch-on: import on the first screen (first run has no way to Settings), then redeem the admin code in Settings, Account |
 | 7 | Minor | `src/screens/Strava.tsx:138`, `src/screens/program/Evidence.tsx:151` | `target="_blank"` links (View on Strava, DOI, PubMed) | Open them in Safari or an in-app Safari view through the Browser plugin; test |
 | 8 | Minor | `src/screens/NextUpdate.tsx:34` | `navigator.clipboard` inside the shell's scheme | Test; the Clipboard plugin if refused |
 | 9 | Minor | `public/` | The largest icon is 512 px. The store needs a 1024 px icon with no transparency, plus a launch screen (Duke navy, `#001A57`) and screenshots | Redraw the mark at 1024 from source; spdc-design applies |
@@ -211,5 +213,5 @@ Read Nov 20, 2026:
 
 - **Apple:** [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) (last updated Oct 16, 2026; 1.4.1, 2.1(a), 4.2, 5.1.1(v), 5.1.3), [TestFlight](https://developer.apple.com/testflight/), [TestFlight overview](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/).
 - **Strava:** [authentication](https://developers.strava.com/docs/authentication/).
-- **Capacitor 8:** [config](https://capacitorjs.com/docs/config), [cookies](https://capacitorjs.com/docs/apis/cookies), [HTTP](https://capacitorjs.com/docs/apis/http), [deep links](https://capacitorjs.com/docs/guides/deep-links), [iOS](https://capacitorjs.com/docs/ios).
+- **Capacitor 8** (the unversioned links serve v9 since Nov 30; the quotes used here still read the same there): [config](https://capacitorjs.com/docs/config), [cookies](https://capacitorjs.com/docs/apis/cookies), [HTTP](https://capacitorjs.com/docs/apis/http), [deep links](https://capacitorjs.com/docs/guides/deep-links), [iOS](https://capacitorjs.com/docs/ios).
 - **Forum-grade, not official:** Ionic forum threads on cookie auth in Capacitor iOS; Strava API group threads on custom-scheme redirects.

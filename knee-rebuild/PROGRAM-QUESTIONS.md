@@ -475,18 +475,19 @@ Not program questions: the readings this build took on accounts, recorded here a
 
 Reading taken: an exact list, not "any `*.vercel.app`", so a preview never tells a phone to move a test log onto Shawn's address. **confirm**
 
-239. **What the notice says, and where** (`src/screens/MovedNotice.tsx`, `MovedNotice.helpers.ts`).
-- **A set-up phone** gets the move in four steps behind "How to move", Export JSON (Settings' Export section, as Today's export line opens it), and a link to the new address.
-- **A phone still in first run** has nothing to carry, so it is told to set up on the new address instead, with no Export.
-- **No session in progress ever gets it above the runner** (the gym rule: logging stays under 10 seconds without reading).
+239. **What the notice says, and where** (`src/screens/MovedNotice.tsx`, `MovedNotice.helpers.ts`). Which variant comes from what the phone holds (`src/rules/onboarding.ts`), never from the route, and nothing shows until storage has said, so no frame shows the wrong one; nothing at all when storage can't be read.
+- **A set-up phone** gets the move in five steps behind "How to move", Export JSON (Settings' Export section, as Today's export line opens it; on Settings itself it scrolls there), and a link to the new address.
+- **A fresh phone** has nothing to carry, so it is told to set up on the new address instead, with no Export.
+- **A phone in first run that already holds rows** (`data-without-settings`; reachable only by hand or a partial restore, PROGRAM-QUESTIONS 207) is told to finish setup here first, never to set up fresh elsewhere: first run has no way to Settings' Export, and leaving would strand the rows.
+- **Never above logging:** the session runner, the morning check and the run logger don't get it (the gym rule: logging stays under 10 seconds without reading).
 - **It can't be dismissed.** It stays until the old icon is deleted, which is the point.
 - **Words, not color.**
-- The fourth step says to log only in the new app: each phone is the single writer of its log, and two copies have no merge.
+- The steps say to export after the last session logged here, and to delete the old icon only once the new app shows that session: an import replaces everything with no merge, and deleting a home-screen app deletes its storage. The last step says to log only in the new app: each phone is the single writer of its log.
 - Reading taken: the steps name Safari and Add to Home Screen because the installed app and Safari keep separate storage, so the new install has to start in Safari.
 - The link opens in a new context. Whether iOS hands it to Safari or to an in-app view from a home-screen app is **unverified**; the steps say Safari either way. **confirm**
 
-240. **When the notice ships.** The notice reaches phones only through a release (`dev` → `main`), and it points at knee.shawnpillow.com, so the release that carries it waits until that address answers:
+240. **When the notice ships.** The notice points at knee.shawnpillow.com, so it must not reach a phone until that address answers:
 - `/api/auth?action=me` and `/api/strava?action=status` answer JSON;
 - the page and the manifest load over HTTPS.
 
-Those are docs/domain-and-ios-plan.md section 2 step 3. Before then it would send a phone to a dead address. `knee-rebuild.vercel.app` keeps serving, with no redirect, until every phone has carried its log across (step 7). **confirm**
+Those are docs/domain-and-ios-plan.md section 2 step 3. Before then it would send a phone to a dead address (on Dec 25 the name still reached Squarespace and failed HTTPS). Reading taken (Dec 25, after the review): the hold is in the code, not only in these words. The notice is built in switched off (`MOVE_LIVE = false` in `src/rules/host.ts`, pinned by its test), so `dev` can be released for any other milestone without carrying it. Turning it on is its own small PR, made only after the check passes, with the test changed beside it; the release after that one carries it to phones. `knee-rebuild.vercel.app` keeps serving, with no redirect, until every phone has carried its log across (step 7). **confirm**
