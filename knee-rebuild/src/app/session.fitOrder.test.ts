@@ -7,7 +7,7 @@ import { DEFAULT_KIT, Location, Settings, type ProgramOverride, type SessionLett
 import { planSession, sessionExtensions, warmUpFor, windowFit, windowSlots, type Gym } from './session.ts'
 import { writtenFit, writtenSession, writtenWindowSlots } from './written.ts'
 
-// "It should cut upper body before knee" (Shawn, Nov 17; PROGRAM-QUESTIONS 254 to 256) through the
+// "It should cut upper body before knee" (Shawn, Nov 17; PROGRAM-QUESTIONS 274 and 275) through the
 // real program: which slots the time window counts as upper body, read from the exercise each slot
 // runs today at the gym it runs at, in both planners, and what the minutes then leave out.
 
@@ -187,15 +187,72 @@ describe('what the minutes leave out, through the real program', () => {
     '1C': ['p1c-4', 'p1c-3', 'p1c-8', 'p1c-7', 'p1c-6', 'p1c-5', 'p1c-2'],
   }
 
-  it.each(Object.entries(order))('Phase %s: at every minutes setting, what is left out is the front of one order, upper body before knee work, in both planners and at both gyms', (key, expected) => {
+  it.each(Object.entries(order))('Phase %s: at every minutes setting, what is left out is named in one order, upper body before knee work, in both planners and at both gyms', (key, expected) => {
     for (const [name, gym] of GYMS) {
       const c: Case = { phase: Number(key[0]), letter: key[1] as SessionLetter, gym }
+      // With the fewest minutes nothing is spare, so everything that can go is out: the whole order.
       expect(fullFit(c, WINDOW_MIN).dropped, name).toEqual(expected)
       expect(testerFit(c, WINDOW_MIN).dropped, name).toEqual(expected)
       for (const minutes of windows) {
-        for (const fit of [fullFit(c, minutes), testerFit(c, minutes)]) expect(fit.dropped, `${name}, ${minutes} min`).toEqual(expected.slice(0, fit.dropped.length))
+        // Never rearranged. It is not always the front of the order: an exercise goes back when the cut leaves it room (PROGRAM-QUESTIONS 276).
+        for (const fit of [fullFit(c, minutes), testerFit(c, minutes)]) expect(fit.dropped, `${name}, ${minutes} min`).toEqual(expected.filter((id) => fit.dropped.includes(id)))
       }
     }
+  })
+
+  // What each Phase 1 session leaves out at home, by the minutes given, in the full planner: the upper body goes first, and what the cut leaves spare is refilled.
+  const leftOutAt: Record<string, Record<number, string[]>> = {
+    '1A': {
+      25: ['p1a-9', 'p1a-4', 'p1a-3', 'p1a-8', 'p1a-5', 'p1a-6', 'p1a-7'],
+      // The circuit (5-6-7) is the last cut and leaves 7 minutes: the dead bug goes back into them, and the bench press after it would not fit.
+      30: ['p1a-9', 'p1a-4', 'p1a-3', 'p1a-5', 'p1a-6', 'p1a-7'],
+      35: ['p1a-9', 'p1a-4', 'p1a-3', 'p1a-8'],
+      40: ['p1a-9', 'p1a-4', 'p1a-3'],
+      45: ['p1a-9', 'p1a-4', 'p1a-3'],
+      50: ['p1a-9', 'p1a-4'],
+      55: ['p1a-9'],
+      65: [],
+    },
+    '1B': {
+      30: ['p1b-4', 'p1b-3', 'p1b-7', 'p1b-8', 'p1b-6'],
+      35: ['p1b-4', 'p1b-3', 'p1b-7', 'p1b-8'],
+      // The core pair (7-8) is cut and can't go back; the cable row can, into minutes no knee exercise left out could use.
+      40: ['p1b-4', 'p1b-7', 'p1b-8'],
+      45: ['p1b-4', 'p1b-3'],
+      50: ['p1b-4'],
+      55: [],
+    },
+    '1C': {
+      30: ['p1c-4', 'p1c-3', 'p1c-8', 'p1c-7', 'p1c-6', 'p1c-5'],
+      40: ['p1c-4', 'p1c-3', 'p1c-8', 'p1c-7'],
+      45: ['p1c-4', 'p1c-3', 'p1c-8'],
+      50: ['p1c-4', 'p1c-3', 'p1c-8'],
+      55: ['p1c-4', 'p1c-3'],
+      60: ['p1c-4'],
+      65: [],
+    },
+  }
+
+  it.each(Object.entries(leftOutAt))('Phase %s at home, by the minutes: the upper body first, and the spare minutes refilled', (key, byMinutes) => {
+    const c: Case = { phase: Number(key[0]), letter: key[1] as SessionLetter }
+    for (const [minutes, expected] of Object.entries(byMinutes)) {
+      const fit = fullFit(c, Number(minutes))
+      expect(fit.dropped, `${minutes} min`).toEqual(expected)
+      expect(fit.fits, `${minutes} min`).toBe(true)
+      expect(fit.keptMinutes, `${minutes} min`).toBeLessThanOrEqual(Number(minutes))
+    }
+  })
+
+  it('Phase 2, Session A in 50 minutes: the circuit can’t fit, so its minutes go to the dead bug and the bench press rather than to nothing', () => {
+    // Upper body first and nothing put back would stop at p2a-1 and p2a-2: 34 of the 50 minutes. Before Nov 17 this kept p2a-1 to p2a-4, 46 minutes.
+    const fit = fullFit({ phase: 2, letter: 'A' }, 50)
+    expect(fit.dropped).toEqual(['p2a-9', 'p2a-4', 'p2a-5', 'p2a-6', 'p2a-7'])
+    expect(fit.keep).toEqual(['p2a-1', 'p2a-2', 'p2a-3', 'p2a-8'])
+    expect(fit.keptMinutes).toBe(46)
+    // Ten minutes more and the circuit fits: the knee work is whole and both upper-body exercises are out.
+    const more = fullFit({ phase: 2, letter: 'A' }, 60)
+    expect(more.dropped).toEqual(['p2a-9', 'p2a-4', 'p2a-3'])
+    expect(more.keptMinutes).toBe(58)
   })
 
   it('Session A in 40 minutes at home: the elliptical, the pulldown and the bench press go; every knee exercise stays', () => {

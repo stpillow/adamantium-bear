@@ -158,16 +158,19 @@ describe('the time window, door to door, on the real program (PROGRAM-QUESTIONS 
     expect(warmUpFor(1, noBike)).toEqual({ bike: null, circuit: 5, total: 5 })
   })
 
-  it('P1-A at 45 minutes, a first time: the warm-up off the top keeps 1–4', () => {
+  it('P1-A at 45 minutes, a first time: the warm-up off the top costs the bench press and the pulldown, and the knee work stays (upper body goes first, Nov 17)', () => {
     const fit = windowFit(planOf(1, 'A'), settings.restTimerSeconds, 45, { warmUpMinutes: warm.total, ramps: true })
-    expect(fit).toMatchObject({ dropped: ['p1a-9', 'p1a-8', 'p1a-5', 'p1a-6', 'p1a-7'], keep: ['p1a-1', 'p1a-2', 'p1a-3', 'p1a-4'], fullMinutes: 63, keptMinutes: 34, warmUpMinutes: 10, ramped: [] })
+    expect(fit).toMatchObject({ dropped: ['p1a-9', 'p1a-4', 'p1a-3'], keep: ['p1a-1', 'p1a-2', 'p1a-5', 'p1a-6', 'p1a-7', 'p1a-8'], fullMinutes: 63, keptMinutes: 40, warmUpMinutes: 10, ramped: [] })
     // Without the warm-up it kept 1–8.
     expect(windowFit(planOf(1, 'A'), 60, 45, { warmUpMinutes: 0, ramps: true }).dropped).toEqual(['p1a-9'])
   })
 
   it('P1-A at 45 with loads on the leg press and the bench: their warm-up sets are counted too', () => {
     const fit = windowFit(planOf(1, 'A', loaded), 60, 45, { warmUpMinutes: warm.total, ramps: true })
-    expect(fit).toMatchObject({ dropped: ['p1a-9', 'p1a-8', 'p1a-5', 'p1a-6', 'p1a-7'], fullMinutes: 70, keptMinutes: 42, ramped: ['p1a-1', 'p1a-3'], fits: true })
+    // The bench press goes with the pulldown, so only the leg press's warm-up sets are left to count.
+    expect(fit).toMatchObject({ dropped: ['p1a-9', 'p1a-4', 'p1a-3'], fullMinutes: 70, keptMinutes: 44, ramped: ['p1a-1'], fits: true })
+    // With 55 minutes the bench press stays, and its warm-up sets are counted with the leg press's.
+    expect(windowFit(planOf(1, 'A', loaded), 60, 55, { warmUpMinutes: warm.total, ramps: true })).toMatchObject({ dropped: ['p1a-9', 'p1a-4'], keptMinutes: 53, ramped: ['p1a-1', 'p1a-3'], fits: true })
     // A late entry counts no warm-up sets.
     expect(windowFit(planOf(1, 'A', loaded), 60, 45, { warmUpMinutes: warm.total, ramps: false })).toMatchObject({ fullMinutes: 63, ramped: [] })
   })

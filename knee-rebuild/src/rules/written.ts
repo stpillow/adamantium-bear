@@ -1,6 +1,6 @@
 import { isAddedSlotId } from './addedSlots.ts'
 import { prescribedSets } from './deload.ts'
-import type { WindowSlot } from './fitWindow.ts'
+import { isUpperBody, type WindowSlot } from './fitWindow.ts'
 import { isSwap, planTarget, weekMiles } from './mileage.ts'
 import { loggedPain, type Draft } from './prefill.ts'
 import { runsInWeek, type WeekMiles } from './weekPlan.ts'
@@ -104,12 +104,15 @@ export interface WrittenFitInput {
   repUnit: RepUnit
   /** The gym runs it as it stands (its route is the slot's own exercise). */
   here: boolean
+  /** The exercise the slot runs today (a swap, else the gym's route): the cut asks it whether the slot is upper-body work. */
+  runs: Pick<Exercise, 'pattern'>
 }
 
 /**
  * The time window's slots for a written session (`fitToWindow`'s input): the written sets per side
  * at the top of the written range, the longest the session can run, with no warm-up sets and no
- * extra-time extensions (PROGRAM-QUESTIONS 226).
+ * extra-time extensions (PROGRAM-QUESTIONS 226). Upper body is cut before knee work for a tester
+ * too (`isUpperBody`, PROGRAM-QUESTIONS 274): it reads the exercise's pattern, nothing logged.
  */
 export function writtenFitSlots(plans: readonly WrittenFitInput[], logged: ReadonlySet<string> = new Set()): WindowSlot[] {
   return plans.map((p) => ({
@@ -120,6 +123,7 @@ export function writtenFitSlots(plans: readonly WrittenFitInput[], logged: Reado
     eligible: p.here,
     optional: p.slot.optional,
     logged: logged.has(p.slot.id),
+    upper: isUpperBody(p.runs),
     sides: p.sides.map((s) => ({ sets: s.sets, repsTarget: p.slot.repsMax, repUnit: p.repUnit })),
   }))
 }

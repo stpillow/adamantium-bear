@@ -233,7 +233,7 @@ Done when a tester account (or a signed-out or unconfirmed phone) gets the progr
 
 ### Batch N17 · the Nov 17 decisions
 
-- [x] Decision 4: a morning check logged late counts toward the gates exactly as one saved that morning (clean weeks, no swelling, the 4-mile run); a late complaint fails as on time, and a late red flag is still a note that suspends nothing. `onTimeChecks` removed; no storage change (176 answered, 250)
+- [x] Decision 4: a morning check logged late counts toward the gates exactly as one saved that morning (clean weeks, no swelling, the 4-mile run); a late complaint fails as on time, and a late red flag is still a note that suspends nothing. `onTimeChecks` removed; no storage change (176 answered, 270)
 
 **Definition of done for v1:** Shawn runs week 1 of the program entirely from the app, on his phone, with morning check-ins deciding the loads for week 2.
 

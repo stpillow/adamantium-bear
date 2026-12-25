@@ -79,8 +79,23 @@ describe('ownFlagNote: the tester’s own note', () => {
 
 describe('writtenFitSlots: the window over the written sets', () => {
   it('counts the top of the written range, with no warm-up sets and no extras', () => {
-    const slots = writtenFitSlots([{ slot: slotOf('p1a-1'), sides: [{ side: 'both', sets: 3 }], repUnit: 'reps', here: true }], new Set(['p1a-1']))
-    expect(slots).toEqual([{ slotId: 'p1a-1', added: false, extra: false, eligible: true, optional: false, logged: true, sides: [{ sets: 3, repsTarget: 12, repUnit: 'reps' }] }])
+    const slots = writtenFitSlots([{ slot: slotOf('p1a-1'), sides: [{ side: 'both', sets: 3 }], repUnit: 'reps', here: true, runs: { pattern: 'squat' } }], new Set(['p1a-1']))
+    expect(slots).toEqual([{ slotId: 'p1a-1', added: false, extra: false, eligible: true, optional: false, logged: true, upper: false, sides: [{ sets: 3, repsTarget: 12, repUnit: 'reps' }] }])
     expect(fitToWindow(slots, null, 90, 10).keep).toEqual(['p1a-1'])
+  })
+
+  it('flags a slot upper body from the exercise it runs today, a push or a pull, never from the slot’s own (PROGRAM-QUESTIONS 274)', () => {
+    const input = (id: string, pattern: 'push' | 'pull' | 'core' | 'squat' | 'carry') => ({ slot: slotOf(id), sides: [{ side: 'both' as const, sets: 3 }], repUnit: 'reps' as const, here: true, runs: { pattern } })
+    // p1a-3 is the bench press and p1a-8 the dead bug as written; what runs today decides.
+    const slots = writtenFitSlots([input('p1a-1', 'squat'), input('p1a-3', 'push'), input('p1a-4', 'pull'), input('p1a-8', 'core'), input('p1a-2', 'pull'), input('p1a-3', 'core'), input('p1a-7', 'carry')])
+    expect(slots.map((s) => s.upper)).toEqual([false, true, true, false, true, false, false])
+  })
+
+  it('so a tester’s short session leaves out the press and the pull before the knee work', () => {
+    const input = (id: string, pattern: 'push' | 'pull' | 'core' | 'squat' | 'hamstring') => ({ slot: slotOf(id), sides: [{ side: 'both' as const, sets: 3 }], repUnit: 'reps' as const, here: true, runs: { pattern } })
+    const slots = writtenFitSlots([input('p1a-1', 'squat'), input('p1a-2', 'hamstring'), input('p1a-3', 'push'), input('p1a-4', 'pull'), input('p1a-8', 'core')])
+    // 3 sets of 12 at 60 s rest is 384 s an exercise: two fit in 15 minutes, and they are the two knee exercises the session leads with.
+    expect(fitToWindow(slots, 15, 60, 0)).toMatchObject({ dropped: ['p1a-4', 'p1a-3', 'p1a-8'], keep: ['p1a-1', 'p1a-2'] })
+    expect(fitToWindow(slots, 20, 60, 0)).toMatchObject({ dropped: ['p1a-4', 'p1a-3'], keep: ['p1a-1', 'p1a-2', 'p1a-8'] })
   })
 })

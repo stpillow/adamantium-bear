@@ -4,7 +4,7 @@ import { isDeloadWeek } from '../rules/calendar.ts'
 import { effectiveSlot } from '../rules/effectiveSlot.ts'
 import { routeSlot, type SlotRoute } from '../rules/equipment.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
-import { fitToWindow, type Fit } from '../rules/fitWindow.ts'
+import { fitToWindow, type Fit, type WindowSlot } from '../rules/fitWindow.ts'
 import { applyOverrides, overridesBySlot } from '../rules/overrides.ts'
 import { slotsForPhaseWeek } from '../rules/session.ts'
 import { writtenFitSlots, writtenSides, type WrittenSide } from '../rules/written.ts'
@@ -85,15 +85,19 @@ export function planFor(mode: EngineMode, input: PlanInput): SessionPlan {
   return { mode: 'tester', slots: writtenSession({ template, week, settings, history, gym, ...(chosenExercise ? { chosenExercise } : {}) }) }
 }
 
+/**
+ * The time window's slots for a written session (`writtenFitSlots`), each flagged upper body or not
+ * from the exercise it runs today: a swap chosen for the session, else the gym's route
+ * (PROGRAM-QUESTIONS 274).
+ */
+export function writtenWindowSlots(plans: readonly WrittenSlotPlan[], logged?: ReadonlySet<string>): WindowSlot[] {
+  return writtenFitSlots(
+    plans.map((p) => ({ slot: p.slot, sides: p.sides, repUnit: p.repUnit, here: p.route.kind === 'own', runs: p.exercise })),
+    logged,
+  )
+}
+
 /** The time window over the written sets (`writtenFitSlots`): the warm-up's minutes off the top, no warm-up sets, no extras. */
 export function writtenFit(plans: readonly WrittenSlotPlan[], restSeconds: number, minutes: number | null, opts: { warmUpMinutes: number; logged?: ReadonlySet<string> }): Fit {
-  return fitToWindow(
-    writtenFitSlots(
-      plans.map((p) => ({ slot: p.slot, sides: p.sides, repUnit: p.repUnit, here: p.route.kind === 'own' })),
-      opts.logged,
-    ),
-    minutes,
-    restSeconds,
-    opts.warmUpMinutes,
-  )
+  return fitToWindow(writtenWindowSlots(plans, opts.logged), minutes, restSeconds, opts.warmUpMinutes)
 }

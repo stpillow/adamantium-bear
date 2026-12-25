@@ -4,7 +4,7 @@ import { attachChecks, recordsBefore, type WorkoutRecord } from '../rules/histor
 import { pauseOn } from '../rules/downPeriod.ts'
 import { isAddedSlotId, withAddedSlots } from '../rules/addedSlots.ts'
 import { extensionPool, isExtraSlotId } from '../rules/extensions.ts'
-import { fitToWindow, type Fit, type WindowSlot } from '../rules/fitWindow.ts'
+import { fitToWindow, isUpperBody, type Fit, type WindowSlot } from '../rules/fitWindow.ts'
 import { applyOverrides, overridesBySlot } from '../rules/overrides.ts'
 import { prescribe, type GymHere, type Prescription } from '../rules/prescription.ts'
 import { phaseWeekOf, slotsForPhaseWeek } from '../rules/session.ts'
@@ -184,6 +184,34 @@ export function rampsInOrder(plans: readonly SlotPlan[], late: boolean): Ramp[] 
 }
 
 /**
+ * The time window's slots for a plan (`fitToWindow`'s input): the plan's sets, reps and warm-up sets
+ * in session order, and whether each slot is upper-body work (`isUpperBody`), asked of the exercise
+ * the slot runs today: a swap chosen for the session, the gym's substitution, the easier version its
+ * history put it on, or what a rack move landed on, never the template's default (Shawn's Nov 17
+ * decision, PROGRAM-QUESTIONS 274).
+ */
+export function windowSlots(plans: readonly SlotPlan[], opts: { ramps: boolean; logged?: ReadonlySet<string> }): WindowSlot[] {
+  const logged = opts.logged ?? new Set<string>()
+  const ramps = rampsInOrder(plans, !opts.ramps)
+  return plans.map((p, i) => {
+    const reps = rampReps(ramps[i] ?? { kind: 'none', why: 'not-eligible' })
+    return {
+      slotId: p.slot.id,
+      ...(p.slot.groupId ? { groupId: p.slot.groupId } : {}),
+      added: isAddedSlotId(p.slot.id),
+      extra: isExtraSlotId(p.slot.id),
+      // An extra the gym can't run as it stands (a machine that isn't here) is never added for time.
+      eligible: p.route.kind === 'own',
+      optional: p.slot.optional,
+      logged: logged.has(p.slot.id),
+      upper: isUpperBody(CATALOG.get(runsExercise(p)) ?? p.exercise),
+      sides: p.prescriptions.map((x) => ({ sets: x.sets, repsTarget: x.repsTarget, repUnit: x.repUnit })),
+      ...(reps.length > 0 ? { rampReps: reps } : {}),
+    }
+  })
+}
+
+/**
  * Which of a session's slots fit the minutes Shawn has (`fitToWindow`): the plan's sets, reps and
  * the Settings rest, in session order, door to door: the warm-up's minutes come off the top, and the
  * warm-up sets of the slots that show them are counted (`ramps`: false for a session entered after
@@ -196,24 +224,7 @@ export function windowFit(
   minutes: number | null,
   opts: { warmUpMinutes: number; ramps: boolean; logged?: ReadonlySet<string> },
 ): Fit {
-  const logged = opts.logged ?? new Set<string>()
-  const ramps = rampsInOrder(plans, !opts.ramps)
-  const slots: WindowSlot[] = plans.map((p, i) => {
-    const reps = rampReps(ramps[i] ?? { kind: 'none', why: 'not-eligible' })
-    return {
-      slotId: p.slot.id,
-      ...(p.slot.groupId ? { groupId: p.slot.groupId } : {}),
-      added: isAddedSlotId(p.slot.id),
-      extra: isExtraSlotId(p.slot.id),
-      // An extra the gym can't run as it stands (a machine that isn't here) is never added for time.
-      eligible: p.route.kind === 'own',
-      optional: p.slot.optional,
-      logged: logged.has(p.slot.id),
-      sides: p.prescriptions.map((x) => ({ sets: x.sets, repsTarget: x.repsTarget, repUnit: x.repUnit })),
-      ...(reps.length > 0 ? { rampReps: reps } : {}),
-    }
-  })
-  return fitToWindow(slots, minutes, restSeconds, opts.warmUpMinutes)
+  return fitToWindow(windowSlots(plans, opts), minutes, restSeconds, opts.warmUpMinutes)
 }
 
 /**

@@ -9,7 +9,7 @@ import { runnerPlan } from './SessionRunner.helpers.ts'
 import { liftPlanView } from './Today.helpers.ts'
 import { windowWords } from './Window.helpers.ts'
 
-// "It should cut upper body before knee" (Shawn, Nov 17; PROGRAM-QUESTIONS 254 to 257) as the two
+// "It should cut upper body before knee" (Shawn, Nov 17; PROGRAM-QUESTIONS 274 to 276) as the two
 // screens say it: the lines under "Time you have" on Today and in the runner name what is left out
 // in the order it goes, the presses and the pulls before the knee work, and the runner then runs
 // the knee work that is kept.
@@ -68,7 +68,7 @@ describe('Today, the lines under "Time you have"', () => {
     ])
   })
 
-  it('as the minutes come down, the list grows from the same front: upper body from the last backwards, then the rest from the end backwards', () => {
+  it('as the minutes come down, the names stay in one order: upper body from the last backwards, then the rest from the end backwards', () => {
     const order = ['Elliptical, easy', 'Lat pulldown', 'Dumbbell bench press', 'Dead bug', 'Hip abductor machine', 'Standing calf raise on the leg press or Smith', 'Single-leg balance', 'Seated leg curl']
     const seen = new Set<number>()
     for (let minutes = 15; minutes <= 60; minutes += 5) {
@@ -76,17 +76,31 @@ describe('Today, the lines under "Time you have"', () => {
       if (!line) continue
       const names = order.filter((name) => line.includes(name))
       seen.add(names.length)
-      expect(line, `${minutes} min`).toBe(`Left out: ${order.slice(0, names.length).join(', ')}.`)
+      // Never rearranged, and nothing named that is not in the order.
+      expect(line, `${minutes} min`).toBe(`Left out: ${names.join(', ')}.`)
     }
-    // The three steps that matter are all on show: only the optional one, the upper body gone with it, and everything that can go.
-    expect([...seen].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 7, 8])
+    expect([...seen].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 6, 7, 8])
+  })
+
+  it('the line by the minutes: 55, 50, 40, 35, 30 and 25', () => {
+    expect(leftOut(todayLines('full', 'A', 55))).toBe('Left out: Elliptical, easy.')
+    expect(leftOut(todayLines('full', 'A', 50))).toBe('Left out: Elliptical, easy, Lat pulldown.')
+    expect(leftOut(todayLines('full', 'A', 40))).toBe('Left out: Elliptical, easy, Lat pulldown, Dumbbell bench press.')
+    expect(leftOut(todayLines('full', 'A', 35))).toBe('Left out: Elliptical, easy, Lat pulldown, Dumbbell bench press, Dead bug.')
+    // The circuit is cut last and leaves 7 minutes: the dead bug goes back into them (PROGRAM-QUESTIONS 276), so it is not named.
+    expect(todayLines('full', 'A', 30).slice(-2)).toEqual([
+      'In 30 min, 3 of 9 exercises fit (about 28 min, warm-up included).',
+      'Left out: Elliptical, easy, Lat pulldown, Dumbbell bench press, Hip abductor machine, Standing calf raise on the leg press or Smith, Single-leg balance.',
+    ])
+    expect(leftOut(todayLines('full', 'A', 25))).toBe('Left out: Elliptical, easy, Lat pulldown, Dumbbell bench press, Dead bug, Hip abductor machine, Standing calf raise on the leg press or Smith, Single-leg balance.')
   })
 
   it('Sessions B and C: the press and the pull are named first', () => {
     expect(leftOut(todayLines('full', 'B', 50))).toBe('Left out: Seated dumbbell shoulder press.')
     expect(leftOut(todayLines('full', 'B', 45))).toBe('Left out: Seated dumbbell shoulder press, Seated cable row.')
-    // Then the knee work from the end: B's last two are a superset and go as one.
-    expect(leftOut(todayLines('full', 'B', 40))).toBe('Left out: Seated dumbbell shoulder press, Seated cable row, Side plank, Pallof press, standing.')
+    // At 40 the core pair at the end goes as one and leaves 6 minutes no knee exercise left out can use: the cable row goes back into them.
+    expect(leftOut(todayLines('full', 'B', 40))).toBe('Left out: Seated dumbbell shoulder press, Side plank, Pallof press, standing.')
+    expect(leftOut(todayLines('full', 'B', 35))).toBe('Left out: Seated dumbbell shoulder press, Seated cable row, Side plank, Pallof press, standing.')
     expect(leftOut(todayLines('full', 'C', 45))).toBe('Left out: Incline dumbbell press, Assisted pull-up, Cable hip abduction, ankle strap.')
     expect(leftOut(todayLines('full', 'C', 40))).toBe("Left out: Incline dumbbell press, Assisted pull-up, Cable hip abduction, ankle strap, Farmer's carry.")
   })
@@ -142,7 +156,7 @@ describe('the runner', () => {
     expect(runs).toEqual(['Leg press, both legs', 'Seated leg curl', 'Hip abductor machine', 'Standing calf raise on the leg press or Smith', 'Single-leg balance'])
   })
 
-  it('the minutes are fitted before this session’s swaps, as they always were: a swap never moves what is left out (PROGRAM-QUESTIONS 257)', () => {
+  it('the minutes are fitted before this session’s swaps, as they always were: a swap never moves what is left out (PROGRAM-QUESTIONS 275)', () => {
     // A Program edit puts a core exercise on the bench press's list and a pull on the leg curl's; he swaps to each in the runner.
     const edits: ProgramOverride[] = [
       { slotId: 'p1a-3', substitutionIds: ['dead-bug'], editedOn: '2026-11-09' },
