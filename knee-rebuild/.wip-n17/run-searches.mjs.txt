@@ -1,0 +1,46 @@
+// Runs searches against Europe PMC / PubMed and saves results. Usage: node run-searches.mjs <searches.json> <out.json>
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+const [, , inFile, outFile] = process.argv
+const searches = JSON.parse(readFileSync(inFile, 'utf8'))
+const prior = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : {}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const EPMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search'
+const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/'
+async function getJson(url) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await sleep(350 + attempt * 1500)
+    try {
+      const r = await fetch(url, { headers: { accept: 'application/json' } })
+      if (!r.ok) throw new Error(`${r.status} from ${new URL(url).host}`)
+      return await r.json()
+    } catch (e) { if (attempt === 3) throw e }
+  }
+}
+for (const s of searches) {
+  if (prior[s.id] && prior[s.id].query === s.query) continue
+  let hitCount = 0, rows = []
+  if (s.source === 'europepmc') {
+    const u = new URL(EPMC)
+    u.searchParams.set('query', s.query); u.searchParams.set('resultType', 'lite'); u.searchParams.set('format', 'json')
+    u.searchParams.set('pageSize', String(s.pageSize ?? 100)); u.searchParams.set('cursorMark', '*'); u.searchParams.set('sort', s.sort ?? 'P_PDATE_D desc')
+    const j = await getJson(u.toString())
+    hitCount = j.hitCount
+    rows = (j.resultList?.result ?? []).map((r) => ({ pmid: r.pmid ?? null, id: r.id, src: r.source, year: r.pubYear, first: (r.authorString ?? '').split(', ')[0], title: r.title, journal: r.journalTitle, pubType: r.pubType, cited: r.citedByCount }))
+  } else {
+    const u = new URL(`${EUTILS}esearch.fcgi`)
+    u.searchParams.set('db', 'pubmed'); u.searchParams.set('retmode', 'json'); u.searchParams.set('retmax', '200'); u.searchParams.set('sort', 'pub_date'); u.searchParams.set('tool', 'knee-rebuild-evidence'); u.searchParams.set('term', s.query)
+    const j = await getJson(u.toString())
+    hitCount = Number(j.esearchresult.count)
+    const ids = j.esearchresult.idlist
+    if (ids.length > 0) {
+      const v = new URL(`${EUTILS}esummary.fcgi`)
+      v.searchParams.set('db', 'pubmed'); v.searchParams.set('retmode', 'json'); v.searchParams.set('tool', 'knee-rebuild-evidence'); v.searchParams.set('id', ids.join(','))
+      const k = await getJson(v.toString())
+      rows = ids.map((id) => { const r = k.result[id] ?? {}; return { pmid: id, year: (r.pubdate ?? '').slice(0, 4), first: r.authors?.[0]?.name ?? '', title: r.title, journal: r.fulljournalname, pubType: (r.pubtype ?? []).join('; ') } })
+    }
+  }
+  prior[s.id] = { source: s.source, query: s.query, purpose: s.purpose, hitCount, ranOn: new Date().toISOString().slice(0, 10), rows }
+  writeFileSync(outFile, JSON.stringify(prior, null, 1))
+  console.log(`\n## ${s.id} (${s.source}) hits=${hitCount}  ::  ${s.query}`)
+  for (const r of rows.slice(0, s.show ?? 30)) console.log(`  ${r.pmid ?? '(no pmid ' + r.src + ':' + r.id + ')'} | ${r.year} | ${r.first} | ${(r.title ?? '').slice(0, 150)} | ${r.journal} | ${r.pubType ?? ''}${r.cited !== undefined ? ' | cited ' + r.cited : ''}`)
+}

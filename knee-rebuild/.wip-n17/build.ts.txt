@@ -1,0 +1,239 @@
+/*
+ * Builds /tmp/claude-0/s/160147821322/scratchpad/n17-evidence.json for batch N17 (research stage).
+ * Citation fields are copied from the fetched Europe PMC core records (n17-epmc-raw.json); curated
+ * fields come from curation.mjs. Everything is validated against the repository's own schema
+ * (read-only import). Run from the repository folder: npx tsx <this file>
+ */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { EvidenceEntry, Search, Seen, isOneSentence, joinsTwoSentences, wordCount } from '/home/user/adamantium-bear/knee-rebuild/src/schema/evidence.ts'
+import { seenProblem, noticesFor, parseEpmcCore, diffEntry } from '/home/user/adamantium-bear/knee-rebuild/scripts/evidence.lib.ts'
+// @ts-expect-error plain module in the scratchpad
+import * as curation from '/tmp/claude-0/s/160147821322/scratchpad/curation.mjs'
+
+const DIR = '/tmp/claude-0/s/160147821322/scratchpad'
+const REPO = '/home/user/adamantium-bear/knee-rebuild'
+const json = (p: string) => JSON.parse(readFileSync(p, 'utf8'))
+const raw = json(`${DIR}/n17-epmc-raw.json`)
+const candidates = json(`${DIR}/candidates-raw.json`)
+const existing = json(`${REPO}/data/evidence.json`)
+const resultsExisting = json(`${DIR}/results-existing.json`)
+const resultsNew = json(`${DIR}/results-new.json`)
+const fetchedOn = process.argv[2]
+if (!/^\d{4}-\d{2}-\d{2}$/.test(fetchedOn ?? '')) throw new Error('pass date -u +%F')
+
+const problems: string[] = []
+const strip = (t: string) => t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+const words = (t: string) => strip(t).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean)
+/** The longest run of words the text shares with the source, to keep takeaways in our own words (PROGRAM-QUESTIONS 193: under seven). */
+function longestSharedRun(text: string, source: string): number {
+  const a = words(text)
+  const b = ` ${words(source).join(' ')} `
+  let best = 0
+  for (let i = 0; i < a.length; i++) for (let n = best + 1; i + n <= a.length; n++) if (b.includes(` ${a.slice(i, i + n).join(' ')} `)) best = n; else break
+  return best
+}
+const sentenceOk = (t: string, max: number) => isOneSentence(t) && !joinsTwoSentences(t) && wordCount(t) <= max
+const banned = (label: string, t: string) => {
+  if (/debunk/i.test(t)) problems.push(`${label}: says debunked`)
+  if (/—|–/.test(t)) problems.push(`${label}: has a dash character`)
+}
+
+// ---- the new searches, in the schema's Search shape
+const NEW_SEARCH_IDS: Record<string, { id: string; save: boolean; note?: string }> = {
+  'n-tl-rct': { id: 'epmc-n17-training-load-rct', save: true },
+  'n-tl-hulin': { id: 'epmc-n17-training-load-hulin', save: true },
+  'n-tl-blanch': { id: 'epmc-n17-training-load-return-to-play', save: true },
+  'n-tl-wang': { id: 'epmc-n17-training-load-lessons', save: true },
+  'n-tl-maupin': { id: 'epmc-n17-training-load-maupin', save: false, note: '0 hits: the title was typed without the space the journal prints after the colon; Maupin 2020 is found by epmc-training-load-7' },
+  'n-tl-coupling': { id: 'epmc-n17-training-load-coupling', save: true },
+  'n-tl-rolling': { id: 'epmc-n17-training-load-rolling-averages', save: true },
+  'n-tl-ioc': { id: 'epmc-n17-training-load-ioc-consensus', save: true },
+  'n-tl-causal': { id: 'epmc-n17-training-load-causal', save: true },
+  'n-tl-rehab': { id: 'epmc-n17-training-load-rehab', save: true },
+  'n-tl-ewma-title': { id: 'epmc-n17-training-load-ewma-title', save: false, note: '0 hits' },
+  'n-tl-meta': { id: 'epmc-n17-training-load-reviews', save: true },
+  'n-tl-title-all': { id: 'epmc-n17-training-load-since-2021', save: true },
+  'n-tl-impellizzeri-2021': { id: 'epmc-n17-training-load-dismiss', save: true },
+  'n-tl-lolli-title': { id: 'epmc-n17-training-load-lolli', save: true },
+  'n-tl-impellizzeri-2020': { id: 'epmc-n17-training-load-pitfalls', save: true },
+  'n-srpe-25': { id: 'epmc-n17-session-rpe-foster', save: true },
+  'n-srpe-resistance': { id: 'epmc-n17-session-rpe-resistance', save: true },
+  'n-srpe-overtraining': { id: 'epmc-n17-session-rpe-origin', save: true },
+  'n-srpe-haddad': { id: 'epmc-n17-session-rpe-haddad', save: true },
+  'n-koos-acl-change': { id: 'epmc-n17-koos-meaningful-change', save: true },
+  'n-koos-frobell-5y': { id: 'epmc-n17-koos-frobell-five-year', save: true },
+  'n-koos-collins': { id: 'epmc-n17-koos-collins', save: true },
+}
+const keptPmids = new Set([...Object.keys(curation.papers), ...Object.keys(curation.optionalPapers)])
+const searches: unknown[] = []
+const searchFinds: unknown[] = []
+for (const [scratchId, r] of Object.entries<any>(resultsNew)) {
+  const map = NEW_SEARCH_IDS[scratchId]
+  if (!map) { problems.push(`search ${scratchId} has no id`); continue }
+  const s = { id: map.id, source: r.source, query: r.query, purpose: r.purpose, savedOn: fetchedOn, hitsOnSave: r.hitCount }
+  const parsed = Search.safeParse(s)
+  if (!parsed.success) problems.push(`search ${map.id}: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
+  if (existing.searches.some((e: any) => e.id === s.id)) problems.push(`search id ${s.id} already saved`)
+  if (existing.searches.some((e: any) => `${e.source} ${e.query}` === `${s.source} ${s.query}`)) problems.push(`search ${s.id} repeats a saved query`)
+  searches.push(s)
+  searchFinds.push({ id: map.id, ranOn: r.ranOn, hits: r.hitCount, recommendSave: map.save, ...(map.note ? { note: map.note } : {}), findsKept: r.rows.filter((x: any) => keptPmids.has(x.pmid)).map((x: any) => x.pmid) })
+}
+if (Object.keys(NEW_SEARCH_IDS).length !== Object.keys(resultsNew).length) problems.push('a new search is missing from the results')
+if (new Set((searches as any[]).map((s) => s.id)).size !== searches.length) problems.push('duplicate new search id')
+
+const existingSearchesRerun = Object.entries<any>(resultsExisting).map(([id, r]) => {
+  const saved = existing.searches.find((s: any) => s.id === id)
+  if (!saved || saved.query !== r.query) problems.push(`existing search ${id} does not match the saved one`)
+  return { id, source: r.source, query: r.query, purpose: saved?.purpose, savedOn: saved?.savedOn, hitsOnSave: saved?.hitsOnSave, hitsNow: r.hitCount, ranOn: r.ranOn, findsKept: r.rows.filter((x: any) => keptPmids.has(x.pmid)).map((x: any) => x.pmid) }
+})
+const allSearchIds = new Set([...existing.searches.map((s: any) => s.id), ...(searches as any[]).map((s) => s.id)])
+const findsBySearch = new Map<string, Set<string>>([...(searchFinds as any[]), ...existingSearchesRerun].map((s: any) => [s.id, new Set<string>(s.findsKept)]))
+
+// ---- the papers
+const NOTICE = /^(?:retraction in|erratum in|expression of concern in|update in|republished in)$/i
+function compose(pmid: string, c: any) {
+  const stored = raw[pmid]
+  if (!stored?.record || stored.record.pmid !== pmid) { problems.push(`${pmid}: no fetched record`); return null }
+  const rec = stored.record
+  const parsedRecord = parseEpmcCore({ hitCount: stored.hitCount, resultList: { result: [rec] } })
+  if (parsedRecord === null) { problems.push(`${pmid}: the record does not parse`); return null }
+  // Citation fields, copied from the record by this script, never typed.
+  const record = {
+    authors: rec.authorString as string,
+    title: rec.title as string,
+    journal: rec.journalInfo.journal.title as string,
+    year: Number(rec.pubYear),
+    ...(rec.doi ? { doi: rec.doi as string } : {}),
+    ...(rec.pmcid ? { pmcid: rec.pmcid as string } : {}),
+    openAccess: rec.isOpenAccess === 'Y',
+    hasAbstract: typeof rec.abstractText === 'string' && rec.abstractText.trim().length > 0,
+  }
+  const abstract = record.hasAbstract ? strip(rec.abstractText) : null
+  const corrections = (rec.commentCorrectionList?.commentCorrection ?? []).map((x: any) => ({ type: x.type as string, reference: (x.reference ?? '') as string, ...(x.id ? { pmid: x.id as string } : {}) }))
+  const notices = [
+    ...(rec.pubTypeList?.pubType ?? []).filter((t: string) => /^(?:retracted publication|retraction of publication)$/i.test(t)).map((type: string) => ({ type, reference: `PMID ${pmid} itself`, read: false })),
+    ...corrections.filter((x: any) => NOTICE.test(x.type)).map((x: any) => ({ ...x, read: false })),
+  ]
+  if (notices.length !== noticesFor(parsedRecord).length) problems.push(`${pmid}: notices disagree with the digest's own reading`)
+  const comments = corrections.filter((x: any) => !NOTICE.test(x.type))
+
+  const label = `${pmid} ${c.id}`
+  // What was read must match what the record offers.
+  if (c.read === 'title-only' && record.hasAbstract) problems.push(`${label}: title-only but the record has an abstract`)
+  if (c.read !== 'title-only' && !record.hasAbstract) problems.push(`${label}: no abstract in the record, so it is title-only`)
+  if (c.read === 'full-text' && !(rec.inEPMC === 'Y' && rec.pmcid)) problems.push(`${label}: full-text but no open full text in Europe PMC`)
+  // The repository's schema, with the two values it does not hold yet stood in for.
+  const entry = {
+    id: c.id, ...record, hasAbstract: undefined, pmid,
+    design: c.design, assessedAs: c.assessedAs, indirect: c.indirect, imprecise: c.imprecise, grade: c.grade, gradeBasis: c.gradeBasis,
+    population: c.population, takeaway: c.takeaway, read: c.read === 'title-only' ? 'abstract-only' : c.read,
+    phases: [], patterns: [], appRules: [], foundBy: c.foundBy, verifiedOn: fetchedOn, verifiedAgainst: 'europepmc',
+  }
+  delete (entry as any).hasAbstract
+  const parsed = EvidenceEntry.safeParse(entry)
+  if (!parsed.success) problems.push(`${label}: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`)
+  else if (diffEntry(parsed.data, parsedRecord).length > 0) problems.push(`${label}: differs from its record: ${diffEntry(parsed.data, parsedRecord).join('; ')}`)
+  if (existing.entries.some((e: any) => e.id === c.id)) problems.push(`${label}: id already an entry`)
+  if (existing.entries.some((e: any) => e.pmid === pmid)) problems.push(`${label}: PMID already an entry`)
+  if (record.doi && existing.entries.some((e: any) => (e.doi ?? '').toLowerCase() === record.doi!.toLowerCase())) problems.push(`${label}: DOI already an entry`)
+  for (const s of c.foundBy) {
+    if (!allSearchIds.has(s)) problems.push(`${label}: found by ${s}, not a search`)
+    else if (!findsBySearch.get(s)?.has(pmid)) problems.push(`${label}: ${s} did not return this PMID today`)
+  }
+  if (!c.topics.every((t: string) => ['training-load', 'session-rpe', 'koos'].includes(t)) || c.topics.length === 0) problems.push(`${label}: topics`)
+  if (c.topics.includes('training-load') !== (c.role === 'critique' || c.role === 'supporting')) problems.push(`${label}: role goes with training-load`)
+  if (wordCount(c.curatorNote) > 80) problems.push(`${label}: note is ${wordCount(c.curatorNote)} words`)
+  const shared = longestSharedRun(c.takeaway, abstract ?? '')
+  if (shared >= 7) problems.push(`${label}: takeaway shares a run of ${shared} words with the abstract`)
+  for (const [k, t] of Object.entries({ takeaway: c.takeaway, gradeBasis: c.gradeBasis, population: c.population, curatorNote: c.curatorNote })) banned(`${label} ${k}`, t as string)
+  if (!new RegExp(`${record.year}`).test(c.id)) problems.push(`${label}: id year differs from the record's ${record.year}`)
+  const surname = record.authors.split(', ')[0]!.replace(/\.$/, '').split(' ').slice(0, -1).join(' ').toLowerCase().normalize('NFD').replace(/[^a-z]+/g, '-')
+  if (!c.id.startsWith(surname)) problems.push(`${label}: id does not start with ${surname}`)
+  return {
+    pmid, id: c.id, record, abstract, read: c.read, design: c.design, assessedAs: c.assessedAs, indirect: c.indirect, imprecise: c.imprecise,
+    grade: c.grade, gradeBasis: c.gradeBasis, population: c.population, takeaway: c.takeaway, takeawayWords: wordCount(c.takeaway), longestRunSharedWithAbstract: shared,
+    topics: c.topics, role: c.role, curatorNote: c.curatorNote, curatorNoteWords: wordCount(c.curatorNote), notices, comments, foundBy: c.foundBy,
+    pubTypes: rec.pubTypeList?.pubType ?? [],
+  }
+}
+const papers = Object.entries(curation.papers).map(([pmid, c]) => compose(pmid, c)).filter(Boolean)
+const optionalPapers = Object.entries(curation.optionalPapers).map(([pmid, c]) => compose(pmid, c)).filter(Boolean)
+const ids = [...papers, ...optionalPapers].map((p: any) => p.id)
+if (new Set(ids).size !== ids.length) problems.push('duplicate paper id')
+
+// ---- the sentence and the list under it
+for (const [k, t] of Object.entries({ critiqueSentence: curation.critiqueSentence, critiqueSentenceIfEarlierFourOnly: curation.critiqueSentenceIfEarlierFourOnly })) {
+  if (!sentenceOk(t as string, 40)) problems.push(`${k}: not one sentence of at most 40 words (${wordCount(t as string)})`)
+  if (!/\bcontested\b/.test(t as string)) problems.push(`${k}: does not say contested`)
+  banned(k, t as string)
+}
+const roleOf = new Map(papers.map((p: any) => [p.pmid, p.role]))
+for (const id of curation.critiqueIds) if (roleOf.get(id) !== 'critique') problems.push(`critique ${id} is not a kept critique`)
+for (const p of papers as any[]) if (p.role === 'critique' && !curation.critiqueIds.includes(p.pmid)) problems.push(`${p.pmid} is a critique not listed`)
+for (const id of curation.critiqueIdsEarlierFour) if (!curation.critiqueIds.includes(id)) problems.push(`earlier critique ${id} missing`)
+
+// ---- retags, seen
+for (const r of curation.retagExisting) {
+  const e = existing.entries.find((x: any) => x.id === r.id)
+  if (!e) problems.push(`retag ${r.id}: not an entry`)
+  banned(`retag ${r.id}`, r.why)
+}
+const seenNow = new Set<string>(existing.seen.map((s: any) => s.pmid))
+const checkSeen = (s: { pmid: string; why: string }, where: string) => {
+  const parsed = Seen.safeParse(s)
+  if (!parsed.success) problems.push(`${where} ${s.pmid}: ${parsed.error.issues.map((i) => i.message).join('; ')} (${wordCount(s.why)} words)`)
+  const rec = (candidates[s.pmid] ?? raw[s.pmid])?.record
+  if (!rec) { problems.push(`${where} ${s.pmid}: no fetched record`); return null }
+  const problem = seenProblem(s, { authorString: rec.authorString, year: Number(rec.pubYear) })
+  if (problem) problems.push(`${where} ${s.pmid}: ${problem}`)
+  banned(`${where} ${s.pmid}`, s.why)
+  return { ...s, firstAuthor: rec.authorString.split(', ')[0].replace(/\.$/, ''), year: Number(rec.pubYear), title: rec.title }
+}
+const consideredNotKept = curation.consideredNotKept.map((s: any) => {
+  if (keptPmids.has(s.pmid)) problems.push(`considered ${s.pmid} is kept`)
+  if (seenNow.has(s.pmid)) problems.push(`considered ${s.pmid} is already in seen`)
+  if (existing.entries.some((e: any) => e.pmid === s.pmid)) problems.push(`considered ${s.pmid} is an entry`)
+  return checkSeen(s, 'considered')
+})
+if (new Set(curation.consideredNotKept.map((s: any) => s.pmid)).size !== curation.consideredNotKept.length) problems.push('considered list repeats a PMID')
+const seenRewrites = curation.seenRewrites.map((s: any) => checkSeen(s, 'seen rewrite'))
+const removeFromSeen = (papers as any[]).filter((p) => seenNow.has(p.pmid)).map((p) => p.pmid)
+for (const d of curation.doubts) banned('doubt', d)
+
+const count = (topic: string) => (papers as any[]).filter((p) => p.topics.includes(topic)).length
+const out = {
+  fetchedOn,
+  source: 'Europe PMC REST search (resultType=core by PMID for records; lite for searches); raw records in n17-epmc-raw.json',
+  counts: {
+    papers: papers.length,
+    'training-load': count('training-load'), 'session-rpe': count('session-rpe'), koos: count('koos'),
+    critique: (papers as any[]).filter((p) => p.role === 'critique').length, supporting: (papers as any[]).filter((p) => p.role === 'supporting').length,
+    read: Object.fromEntries(['full-text', 'abstract-only', 'title-only'].map((r) => [r, (papers as any[]).filter((p) => p.read === r).length])),
+    grade: Object.fromEntries(['high', 'moderate', 'low', 'very low'].map((g) => [g, (papers as any[]).filter((p) => p.grade === g).length])),
+  },
+  searches,
+  searchFinds,
+  existingSearchesRerun,
+  papers,
+  optionalPapers,
+  retagExisting: curation.retagExisting,
+  critiqueSentence: curation.critiqueSentence,
+  critiqueSentenceWords: wordCount(curation.critiqueSentence),
+  critiqueIds: curation.critiqueIds,
+  critiqueClauseSupport: curation.critiqueClauseSupport,
+  critiqueSentenceIfEarlierFourOnly: curation.critiqueSentenceIfEarlierFourOnly,
+  critiqueIdsEarlierFour: curation.critiqueIdsEarlierFour,
+  removeFromSeen,
+  seenRewrites,
+  consideredNotKept,
+  doubts: curation.doubts,
+}
+if (problems.length > 0) {
+  console.error(`${problems.length} problem(s):\n- ${problems.join('\n- ')}`)
+  process.exitCode = 1
+} else {
+  writeFileSync(`${DIR}/n17-evidence.json`, `${JSON.stringify(out, null, 2)}\n`)
+  console.log(JSON.stringify(out.counts))
+  console.log(`searches ${searches.length} new, ${existingSearchesRerun.length} saved ones re-run; removeFromSeen ${removeFromSeen.length}; considered ${consideredNotKept.length}`)
+  for (const p of [...papers, ...optionalPapers] as any[]) console.log(`${p.record.authors.split(', ')[0].replace(/\.$/, '')} ${p.record.year}: ${p.pmid}: ${p.role ?? '-'}: ${p.read}: ${p.grade}: ${p.takeawayWords}w run${p.longestRunSharedWithAbstract} note${p.curatorNoteWords}w: [${p.topics}] notices ${p.notices.length}`)
+}

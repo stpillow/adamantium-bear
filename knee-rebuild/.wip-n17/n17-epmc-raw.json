@@ -1,0 +1,5404 @@
+{
+ "2246166": {
+  "fetchedAt": "2026-12-25T05:44:53.125Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A2246166+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "2246166",
+   "source": "MED",
+   "pmid": "2246166",
+   "doi": "10.1152/jappl.1990.69.3.1171",
+   "title": "Modeling human performance in running.",
+   "authorString": "Morton RH, Fitz-Clarke JR, Banister EW.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Morton RH",
+      "lastName": "Morton",
+      "firstName": "R H",
+      "initials": "RH",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Kinesiology, Simon Fraser University, Burnaby, British Columbia, Canada."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Fitz-Clarke JR",
+      "lastName": "Fitz-Clarke",
+      "firstName": "J R",
+      "initials": "JR"
+     },
+     {
+      "fullName": "Banister EW",
+      "lastName": "Banister",
+      "firstName": "E W",
+      "initials": "EW"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "3",
+    "volume": "69",
+    "journalIssueId": 789493,
+    "dateOfPublication": "1990 Sep",
+    "monthOfPublication": 9,
+    "yearOfPublication": 1990,
+    "journal": {
+     "medlineAbbreviation": "J Appl Physiol (1985)",
+     "title": "Journal of applied physiology (Bethesda, Md. : 1985)",
+     "essn": "1522-1601",
+     "issn": "8750-7587",
+     "nlmid": "8502536",
+     "isoabbreviation": "J Appl Physiol (1985)"
+    },
+    "printPublicationDate": "1990-09-01"
+   },
+   "pubYear": "1990",
+   "pageInfo": "1171-1177",
+   "abstractText": "This paper focuses on the characteristics of a model interpreting the effect of training on athletic performance. The model theory is presented both mathematically and graphically. In the model, a systematically quantified impulse of training produces dual responses: fitness and fatigue. In the absence of training, both decay exponentially with time. With repetitive training, these responses satisfy individual recurrence equations. Fitness and fatigue are combined in a simple linear difference equation to predict performance levels appropriate to the intensity of training being undertaken. Significant observed correlation of model-predicted performance with a measure of actual performance during both training and tapering provides validation of the model for athletes and nonathletes alike. This enables specific model parameters to be estimated and can be used to optimize future training regimens for any individual.",
+   "affiliation": "School of Kinesiology, Simon Fraser University, Burnaby, British Columbia, Canada.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print",
+   "pubTypeList": {
+    "pubType": [
+     "Research Support, Non-U.S. Gov't",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Fatigue",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PP",
+         "qualifierName": "physiopathology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Heart Rate",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Running"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Models, Biological"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adult"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Middle Aged"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Female"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Male"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Terminology as Topic"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Free",
+      "availabilityCode": "F",
+      "documentStyle": "abs",
+      "site": "intl-jap.physiology.org",
+      "url": "http://intl-jap.physiology.org/cgi/content/abstract/69/3/1171"
+     },
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1152/jappl.1990.69.3.1171"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 133,
+   "hasReferences": "N",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "1991-01-08",
+   "dateOfCreation": "1990-09-01",
+   "dateOfRevision": "2022-03-09",
+   "firstPublicationDate": "1990-09-01",
+   "firstIndexDate": "2008-01-29",
+   "hasEvaluations": "N"
+  }
+ },
+ "9699158": {
+  "fetchedAt": "2026-12-25T05:44:44.703Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A9699158+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "9699158",
+   "source": "MED",
+   "pmid": "9699158",
+   "doi": "10.2519/jospt.1998.28.2.88",
+   "title": "Knee Injury and Osteoarthritis Outcome Score (KOOS)--development of a self-administered outcome measure.",
+   "authorString": "Roos EM, Roos HP, Lohmander LS, Ekdahl C, Beynnon BD.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Roos EM",
+      "lastName": "Roos",
+      "firstName": "E M",
+      "initials": "EM",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Physical Therapy, University of Lund, Sweden."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Roos HP",
+      "lastName": "Roos",
+      "firstName": "H P",
+      "initials": "HP"
+     },
+     {
+      "fullName": "Lohmander LS",
+      "lastName": "Lohmander",
+      "firstName": "L S",
+      "initials": "LS",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-5424-9448"
+      }
+     },
+     {
+      "fullName": "Ekdahl C",
+      "lastName": "Ekdahl",
+      "firstName": "C",
+      "initials": "C"
+     },
+     {
+      "fullName": "Beynnon BD",
+      "lastName": "Beynnon",
+      "firstName": "B D",
+      "initials": "BD"
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-5425-2199"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-5424-9448"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "2",
+    "volume": "28",
+    "journalIssueId": 925077,
+    "dateOfPublication": "1998 Aug",
+    "monthOfPublication": 8,
+    "yearOfPublication": 1998,
+    "journal": {
+     "medlineAbbreviation": "J Orthop Sports Phys Ther",
+     "title": "The Journal of orthopaedic and sports physical therapy",
+     "essn": "1938-1344",
+     "issn": "0190-6011",
+     "nlmid": "7908150",
+     "isoabbreviation": "J Orthop Sports Phys Ther"
+    },
+    "printPublicationDate": "1998-08-01"
+   },
+   "pubYear": "1998",
+   "pageInfo": "88-96",
+   "abstractText": "There is broad consensus that good outcome measures are needed to distinguish interventions that are effective from those that are not. This task requires standardized, patient-centered measures that can be administered at a low cost. We developed a questionnaire to assess short- and long-term patient-relevant outcomes following knee injury, based on the WOMAC Osteoarthritis Index, a literature review, an expert panel, and a pilot study. The Knee injury and Osteoarthritis Outcome Score (KOOS) is self-administered and assesses five outcomes: pain, symptoms, activities of daily living, sport and recreation function, and knee-related quality of life. In this clinical study, the KOOS proved reliable, responsive to surgery and physical therapy, and valid for patients undergoing anterior cruciate ligament reconstruction. The KOOS meets basic criteria of outcome measures and can be used to evaluate the course of knee injury and treatment outcome.",
+   "affiliation": "Department of Physical Therapy, University of Lund, Sweden.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print",
+   "pubTypeList": {
+    "pubType": [
+     "Research Support, Non-U.S. Gov't",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Osteoarthritis",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "ET",
+         "qualifierName": "etiology"
+        },
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "RH",
+         "qualifierName": "rehabilitation"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Knee Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "CO",
+         "qualifierName": "complications"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Pain Measurement",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "MT",
+         "qualifierName": "methods"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Treatment Outcome"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Activities of Daily Living"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Severity of Illness Index"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Sensitivity and Specificity"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Pilot Projects"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Reproducibility of Results"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Life Style"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Quality of Life"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adult"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Aged"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Middle Aged"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Patient Participation"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Female"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Male"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Surveys and Questionnaires"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.2519/jospt.1998.28.2.88"
+     }
+    ]
+   },
+   "commentCorrectionList": {
+    "commentCorrection": [
+     {
+      "source": "MED",
+      "id": "27168175",
+      "reference": "Acta Orthop. 2016 Jul;87 Suppl 1:3-8. doi: 10.1080/17453674.2016.1181815",
+      "type": "Comment in",
+      "orderIn": 1
+     },
+     {
+      "source": "MED",
+      "id": "27228230",
+      "reference": "Acta Orthop. 2016 Jul;87 Suppl 1:9-23. doi: 10.1080/17453674.2016.1181816",
+      "type": "Comment in",
+      "orderIn": 2
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 2957,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "1998-10-21",
+   "dateOfCreation": "1998-08-12",
+   "dateOfRevision": "2022-04-10",
+   "firstPublicationDate": "1998-08-01",
+   "firstIndexDate": "2008-01-29",
+   "hasEvaluations": "N"
+  }
+ },
+ "11708692": {
+  "fetchedAt": "2026-12-25T05:44:37.429Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A11708692+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "11708692",
+   "source": "MED",
+   "pmid": "11708692",
+   "doi": "10.1519/1533-4287(2001)015<0109:anatme>2.0.co;2",
+   "title": "A new approach to monitoring exercise training.",
+   "authorString": "Foster C, Florhaug JA, Franklin J, Gottschall L, Hrovatin LA, Parker S, Doleshal P, Dodge C.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Foster C",
+      "lastName": "Foster",
+      "firstName": "C",
+      "initials": "C",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Exercise and Sport Science, University of Wisconsin-La Crosse, 54601, USA."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Florhaug JA",
+      "lastName": "Florhaug",
+      "firstName": "J A",
+      "initials": "JA"
+     },
+     {
+      "fullName": "Franklin J",
+      "lastName": "Franklin",
+      "firstName": "J",
+      "initials": "J"
+     },
+     {
+      "fullName": "Gottschall L",
+      "lastName": "Gottschall",
+      "firstName": "L",
+      "initials": "L"
+     },
+     {
+      "fullName": "Hrovatin LA",
+      "lastName": "Hrovatin",
+      "firstName": "L A",
+      "initials": "LA"
+     },
+     {
+      "fullName": "Parker S",
+      "lastName": "Parker",
+      "firstName": "S",
+      "initials": "S"
+     },
+     {
+      "fullName": "Doleshal P",
+      "lastName": "Doleshal",
+      "firstName": "P",
+      "initials": "P"
+     },
+     {
+      "fullName": "Dodge C",
+      "lastName": "Dodge",
+      "firstName": "C",
+      "initials": "C"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "1",
+    "volume": "15",
+    "journalIssueId": 1028911,
+    "dateOfPublication": "2001 Feb",
+    "monthOfPublication": 2,
+    "yearOfPublication": 2001,
+    "journal": {
+     "medlineAbbreviation": "J Strength Cond Res",
+     "title": "Journal of strength and conditioning research",
+     "essn": "1533-4287",
+     "issn": "1064-8011",
+     "isoabbreviation": "J Strength Cond Res",
+     "nlmid": "9415084"
+    },
+    "printPublicationDate": "2001-02-01"
+   },
+   "pubYear": "2001",
+   "pageInfo": "109-115",
+   "abstractText": "The ability to monitor training is critical to the process of quantitating training periodization plans. To date, no method has proven successful in monitoring training during multiple types of exercise. High-intensity exercise training is particularly difficult to quantitate. In this study we evaluate the ability of the session rating of perceived exertion (RPE) method to quantitate training during non-steady state and prolonged exercise compared with an objective standard based on heart rate (HR). In a 2-part design, subjects performed steady state and interval cycle exercise or practiced basketball. Exercise bouts were quantitated using both the session RPE method and an objective HR method. During cycle exercise, the relationship between the exercise score derived using the session RPE method and the HR method was highly consistent, although the absolute score was significantly greater with the session RPE method. During basketball, there was a consistent relationship between the 2 methods of monitoring exercise, although the absolute score was also significantly greater with the session RPE method. Despite using different subjects in the 2 parts of the study, the regression relationships between the session RPE method and the HR method were nearly overlapping, suggesting the broad applicability of this method. We conclude that the session RPE method is a valid method of quantitating exercise training during a wide variety of types of exercise. As such, this technique may hold promise as a mode and intensity-independent method of quantitating exercise training and may provide a tool to allow the quantitative evaluation of training periodization plans.",
+   "affiliation": "Department of Exercise and Sport Science, University of Wisconsin-La Crosse, 54601, USA.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print",
+   "pubTypeList": {
+    "pubType": [
+     "Comparative Study",
+     "Evaluation Study",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Lactic Acid",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "BL",
+         "qualifierName": "blood"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Exercise Test",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "MT",
+         "qualifierName": "methods"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Monitoring, Physiologic",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "MT",
+         "qualifierName": "methods"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Regression Analysis"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Perception",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Heart Rate",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Time Factors"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Physical Education and Training",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "MT",
+         "qualifierName": "methods"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Basketball",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adult"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Female"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Male"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Physical Exertion",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "chemicalList": {
+    "chemical": [
+     {
+      "name": "Lactic Acid",
+      "registryNumber": "33X04XA5AT"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "html",
+      "site": "AllenPress",
+      "url": "http://nsca.allenpress.com/nscaonline/?request=get-document&issn=1064-8011&volume=015&issue=01&page=0109"
+     },
+     {
+      "availability": "Free",
+      "availabilityCode": "F",
+      "documentStyle": "abs",
+      "site": "AllenPress",
+      "url": "http://nsca.allenpress.com/nscaonline/?request=get-abstract&issn=1064-8011&volume=015&issue=01&page=0109"
+     },
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1519/1533-4287(2001)015<0109:ANATME>2.0.CO;2"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 1714,
+   "hasReferences": "N",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2001-12-11",
+   "dateOfCreation": "2001-11-16",
+   "dateOfRevision": "2022-04-08",
+   "firstPublicationDate": "2001-02-01",
+   "firstIndexDate": "2008-12-24",
+   "hasEvaluations": "N"
+  }
+ },
+ "14613558": {
+  "fetchedAt": "2026-12-25T05:44:46.204Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A14613558+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "14613558",
+   "source": "MED",
+   "pmid": "14613558",
+   "pmcid": "PMC280702",
+   "fullTextIdList": {
+    "fullTextId": [
+     "PMC280702"
+    ]
+   },
+   "doi": "10.1186/1477-7525-1-64",
+   "title": "The Knee injury and Osteoarthritis Outcome Score (KOOS): from joint injury to osteoarthritis.",
+   "authorString": "Roos EM, Lohmander LS.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Roos EM",
+      "lastName": "Roos",
+      "firstName": "Ewa M",
+      "initials": "EM",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-5425-2199"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Orthopaedics, Lund University Hospital, SE-221 85 Lund, Sweden. Ewa.Roos@ort.lu.se"
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Lohmander LS",
+      "lastName": "Lohmander",
+      "firstName": "L Stefan",
+      "initials": "LS",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-5424-9448"
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-5425-2199"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-5424-9448"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "volume": "1",
+    "journalIssueId": 2464488,
+    "dateOfPublication": "2003 Nov",
+    "monthOfPublication": 11,
+    "yearOfPublication": 2003,
+    "journal": {
+     "medlineAbbreviation": "Health Qual Life Outcomes",
+     "title": "Health and quality of life outcomes",
+     "essn": "1477-7525",
+     "issn": "1477-7525",
+     "isoabbreviation": "Health Qual Life Outcomes",
+     "nlmid": "101153626"
+    },
+    "printPublicationDate": "2003-11-01"
+   },
+   "pubYear": "2003",
+   "pageInfo": "64",
+   "abstractText": "The Knee injury and Osteoarthritis Outcome Score (KOOS) was developed as an extension of the WOMAC Osteoarthritis Index with the purpose of evaluating short-term and long-term symptoms and function in subjects with knee injury and osteoarthritis. The KOOS holds five separately scored subscales: Pain, other Symptoms, Function in daily living (ADL), Function in Sport and Recreation (Sport/Rec), and knee-related Quality of Life (QOL). The KOOS has been validated for several orthopaedic interventions such as anterior cruciate ligament reconstruction, meniscectomy and total knee replacement. In addition the instrument has been used to evaluate physical therapy, nutritional supplementation and glucosamine supplementation. The effect size is generally largest for the subscale QOL followed by the subscale Pain. The KOOS is a valid, reliable and responsive self-administered instrument that can be used for short-term and long-term follow-up of several types of knee injury including osteoarthritis. The measure is relatively new and further use of the instrument will add knowledge and suggest areas that need to be further explored and improved.",
+   "affiliation": "Department of Orthopaedics, Lund University Hospital, SE-221 85 Lund, Sweden. Ewa.Roos@ort.lu.se",
+   "publicationStatus": "epublish",
+   "language": "eng",
+   "pubModel": "Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "review-article",
+     "Review",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Osteoarthritis, Knee",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "ET",
+         "qualifierName": "etiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Knee Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "CO",
+         "qualifierName": "complications"
+        },
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "TH",
+         "qualifierName": "therapy"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Pain Measurement"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Treatment Outcome"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Activities of Daily Living"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Reproducibility of Results"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Psychometrics"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Quality of Life"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adolescent"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adult"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Aged"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Aged, 80 and over"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Middle Aged"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Surveys and Questionnaires"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Free",
+      "availabilityCode": "F",
+      "documentStyle": "pdf",
+      "site": "Unpaywall",
+      "url": "https://hqlo.biomedcentral.com/track/pdf/10.1186/1477-7525-1-64"
+     },
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1186/1477-7525-1-64"
+     },
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "html",
+      "site": "Europe_PMC",
+      "url": "https://europepmc.org/articles/PMC280702"
+     },
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "pdf",
+      "site": "Europe_PMC",
+      "url": "https://europepmc.org/articles/PMC280702?pdf=render"
+     }
+    ]
+   },
+   "isOpenAccess": "Y",
+   "inEPMC": "Y",
+   "inPMC": "Y",
+   "citedByCount": 1964,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "Y",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2009-06-30",
+   "dateOfCreation": "2003-11-14",
+   "dateOfRevision": "2022-04-10",
+   "electronicPublicationDate": "2003-11-03",
+   "firstPublicationDate": "2003-11-03",
+   "firstIndexDate": "2009-12-24",
+   "fullTextReceivedDate": "2025-02-05",
+   "hasEvaluations": "N"
+  }
+ },
+ "15142026": {
+  "fetchedAt": "2026-12-25T05:44:40.390Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A15142026+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "15142026",
+   "source": "MED",
+   "pmid": "15142026",
+   "doi": "10.1519/r-13113.1",
+   "title": "Monitoring exercise intensity during resistance training using the session RPE scale.",
+   "authorString": "Day ML, McGuigan MR, Brice G, Foster C.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Day ML",
+      "lastName": "Day",
+      "firstName": "Meghan L",
+      "initials": "ML",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Exercise and Sport Science, University of Wisconsin-La Crosse, La Crosse, Wisconsin, USA."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "McGuigan MR",
+      "lastName": "McGuigan",
+      "firstName": "Michael R",
+      "initials": "MR",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-1251-7838"
+      }
+     },
+     {
+      "fullName": "Brice G",
+      "lastName": "Brice",
+      "firstName": "Glenn",
+      "initials": "G"
+     },
+     {
+      "fullName": "Foster C",
+      "lastName": "Foster",
+      "firstName": "Carl",
+      "initials": "C"
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0002-1251-7838"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "2",
+    "volume": "18",
+    "journalIssueId": 1149277,
+    "dateOfPublication": "2004 May",
+    "monthOfPublication": 5,
+    "yearOfPublication": 2004,
+    "journal": {
+     "medlineAbbreviation": "J Strength Cond Res",
+     "title": "Journal of strength and conditioning research",
+     "essn": "1533-4287",
+     "issn": "1064-8011",
+     "nlmid": "9415084",
+     "isoabbreviation": "J Strength Cond Res"
+    },
+    "printPublicationDate": "2004-05-01"
+   },
+   "pubYear": "2004",
+   "pageInfo": "353-358",
+   "abstractText": "This study investigated the reliability of the session rating of perceived exertion (RPE) scale to quantify exercise intensity during high-intensity (H), moderate-intensity (M), and low-intensity (L) resistance training. Nine men (24.7 +/- 3.8 years) and 10 women (22.1 +/- 2.6 years) performed each intensity twice. Each protocol consisted of 5 exercises: back squat, bench press, overhead press, biceps curl, and triceps pushdown. The H consisted of 1 set of 4-5 repetitions at 90% of the subject's 1 repetition maximum (1RM). The M consisted of 1 set of 10 repetitions at 70% 1RM, and the L consisted of 1 set of 15 repetitions at 50% 1RM. RPE was measured following the completion of each set and 30 minutes postexercise (session RPE). Session RPE was higher for the H than M and L exercise bouts (p < or = 0.05). Performing fewer repetitions at a higher intensity was perceived to be more difficult than performing more repetitions at a lower intensity. The intraclass correlation coefficient for the session RPE was 0.88. The session RPE is a reliable method to quantify various intensities of resistance training.",
+   "affiliation": "Department of Exercise and Sport Science, University of Wisconsin-La Crosse, La Crosse, Wisconsin, USA.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print",
+   "pubTypeList": {
+    "pubType": [
+     "Clinical Trial",
+     "Randomized Controlled Trial",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Exercise",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PX",
+         "qualifierName": "psychology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Analysis of Variance"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Cross-Over Studies"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Reproducibility of Results"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Psychometrics",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "MT",
+         "qualifierName": "methods"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Physical Education and Training",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "MT",
+         "qualifierName": "methods"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Weight Lifting",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PX",
+         "qualifierName": "psychology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adult"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Female"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Male"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Physical Exertion"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1519/R-13113.1"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 312,
+   "hasReferences": "N",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2004-08-31",
+   "dateOfCreation": "2004-05-15",
+   "dateOfRevision": "2022-04-10",
+   "firstPublicationDate": "2004-05-01",
+   "firstIndexDate": "2008-12-23",
+   "hasEvaluations": "N"
+  }
+ },
+ "20660401": {
+  "fetchedAt": "2026-12-25T05:44:49.320Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A20660401+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "20660401",
+   "source": "MED",
+   "pmid": "20660401",
+   "doi": "10.1056/nejmoa0907797",
+   "title": "A randomized trial of treatment for acute anterior cruciate ligament tears.",
+   "authorString": "Frobell RB, Roos EM, Roos HP, Ranstam J, Lohmander LS.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Frobell RB",
+      "lastName": "Frobell",
+      "firstName": "Richard B",
+      "initials": "RB",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Orthopedics, Clinical Sciences Lund, Lund University, Lund, Sweden. richard.frobell@med.lu.se"
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Roos EM",
+      "lastName": "Roos",
+      "firstName": "Ewa M",
+      "initials": "EM"
+     },
+     {
+      "fullName": "Roos HP",
+      "lastName": "Roos",
+      "firstName": "Harald P",
+      "initials": "HP"
+     },
+     {
+      "fullName": "Ranstam J",
+      "lastName": "Ranstam",
+      "firstName": "Jonas",
+      "initials": "J",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-8287-7273"
+      }
+     },
+     {
+      "fullName": "Lohmander LS",
+      "lastName": "Lohmander",
+      "firstName": "L Stefan",
+      "initials": "LS",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-5424-9448"
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-5425-2199"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-5424-9448"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-8287-7273"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics",
+     "recommended_reviews",
+     "wikipedia"
+    ]
+   },
+   "journalInfo": {
+    "issue": "4",
+    "volume": "363",
+    "journalIssueId": 1749142,
+    "dateOfPublication": "2010 Jul",
+    "monthOfPublication": 7,
+    "yearOfPublication": 2010,
+    "journal": {
+     "medlineAbbreviation": "N Engl J Med",
+     "title": "The New England journal of medicine",
+     "essn": "1533-4406",
+     "issn": "0028-4793",
+     "nlmid": "0255562",
+     "isoabbreviation": "N Engl J Med"
+    },
+    "printPublicationDate": "2010-07-01"
+   },
+   "pubYear": "2010",
+   "pageInfo": "331-342",
+   "abstractText": "<h4>Background</h4>The optimal management of a torn anterior cruciate ligament (ACL) of the knee is unknown.<h4>Methods</h4>We conducted a randomized, controlled trial involving 121 young, active adults with acute ACL injury in which we compared two strategies: structured rehabilitation plus early ACL reconstruction and structured rehabilitation with the option of later ACL reconstruction if needed. The primary outcome was the change from baseline to 2 years in the average score on four subscales of the Knee Injury and Osteoarthritis Outcome Score (KOOS)--pain, symptoms, function in sports and recreation, and knee-related quality of life (KOOS(4); range of scores, 0 [worst] to 100 [best]). Secondary outcomes included results on all five KOOS subscales, the Medical Outcomes Study 36-Item Short-Form Health Survey, and the score on the Tegner Activity Scale.<h4>Results</h4>Of 62 subjects assigned to rehabilitation plus early ACL reconstruction, 1 did not undergo surgery. Of 59 assigned to rehabilitation plus optional delayed ACL reconstruction, 23 underwent delayed ACL reconstruction; the other 36 underwent rehabilitation alone. The absolute change in the mean KOOS(4) score from baseline to 2 years was 39.2 points for those assigned to rehabilitation plus early ACL reconstruction and 39.4 for those assigned to rehabilitation plus optional delayed reconstruction (absolute between-group difference, 0.2 points; 95% confidence interval, -6.5 to 6.8; P=0.96 after adjustment for the baseline score). There were no significant differences between the two treatment groups with respect to secondary outcomes. Adverse events were common in both groups. The results were similar when the data were analyzed according to the treatment actually received.<h4>Conclusions</h4>In young, active adults with acute ACL tears, a strategy of rehabilitation plus early ACL reconstruction was not superior to a strategy of rehabilitation plus optional delayed ACL reconstruction. The latter strategy substantially reduced the frequency of surgical reconstructions. (Funded by the Swedish Research Council and the Medical Faculty of Lund University and others; Current Controlled Trials number, ISRCTN84752559.)",
+   "affiliation": "Department of Orthopedics, Clinical Sciences Lund, Lund University, Lund, Sweden. richard.frobell@med.lu.se",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print",
+   "pubTypeList": {
+    "pubType": [
+     "Research Support, Non-U.S. Gov't",
+     "Randomized Controlled Trial",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Anterior Cruciate Ligament",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "SU",
+         "qualifierName": "surgery"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Joint Instability"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Knee Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "RH",
+         "qualifierName": "rehabilitation"
+        },
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "SU",
+         "qualifierName": "surgery"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Rupture",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "RH",
+         "qualifierName": "rehabilitation"
+        },
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "SU",
+         "qualifierName": "surgery"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Treatment Outcome"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Combined Modality Therapy"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Analysis of Variance"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Time Factors"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adolescent"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adult"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Female"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Male"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Young Adult"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Anterior Cruciate Ligament Injuries"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Plastic Surgery Procedures"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "html",
+      "site": "content.nejm.org",
+      "url": "http://content.nejm.org/cgi/content/full/363/4/331"
+     },
+     {
+      "availability": "Free",
+      "availabilityCode": "F",
+      "documentStyle": "abs",
+      "site": "content.nejm.org",
+      "url": "http://content.nejm.org/cgi/content/abstract/363/4/331"
+     },
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1056/NEJMoa0907797"
+     }
+    ]
+   },
+   "commentCorrectionList": {
+    "commentCorrection": [
+     {
+      "source": "MED",
+      "reference": "N Engl J Med. 2010 Aug 26;363(9):893",
+      "type": "Erratum in",
+      "orderIn": 1
+     },
+     {
+      "source": "MED",
+      "id": "20660407",
+      "reference": "N Engl J Med. 2010 Jul 22;363(4):386-8. doi: 10.1056/NEJMe1004397",
+      "type": "Comment in",
+      "orderIn": 2
+     },
+     {
+      "source": "MED",
+      "id": "21047244",
+      "reference": "N Engl J Med. 2010 Nov 4;363(19):1871-2; author reply 1872-3. doi: 10.1056/NEJMc1010531",
+      "type": "Comment in",
+      "orderIn": 3
+     },
+     {
+      "source": "MED",
+      "id": "21047245",
+      "reference": "N Engl J Med. 2010 Nov 4;363(19):1871; author reply 1872-3. doi: 10.1056/NEJMc1010531",
+      "type": "Comment in",
+      "orderIn": 4
+     },
+     {
+      "source": "MED",
+      "id": "21200177",
+      "reference": "Clin J Sport Med. 2011 Jan;21(1):73-4. doi: 10.1097/01.jsm.0000393478.88594.0b",
+      "type": "Comment in",
+      "orderIn": 5
+     },
+     {
+      "source": "MED",
+      "id": "21325592",
+      "reference": "J Bone Joint Surg Am. 2011 Feb 16;93(4):395. doi: 10.2106/JBJS.9304.ebo579",
+      "type": "Comment in",
+      "orderIn": 6
+     },
+     {
+      "source": "MED",
+      "id": "21668053",
+      "reference": "Natl Med J India. 2011 Mar-Apr;24(2):90-1.",
+      "type": "Comment in",
+      "orderIn": 7
+     },
+     {
+      "source": "MED",
+      "id": "21938713",
+      "reference": "Praxis (Bern 1994). 2011 Sep 21;100(19):1187. doi: 10.1024/1661-8157/a000671",
+      "type": "Comment in",
+      "orderIn": 8
+     },
+     {
+      "source": "MED",
+      "id": "21938716",
+      "reference": "Praxis (Bern 1994). 2011 Sep 21;100(19):1197-8. doi: 10.1024/1661-8157/a000674",
+      "type": "Comment in",
+      "orderIn": 9
+     },
+     {
+      "source": "MED",
+      "id": "22808975",
+      "reference": "N Engl J Med. 2012 Jul 19;367(3):279. doi: 10.1056/NEJMc1205885",
+      "type": "Comment in",
+      "orderIn": 10
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 619,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2010-08-05",
+   "dateOfCreation": "2010-07-28",
+   "dateOfRevision": "2022-12-07",
+   "firstPublicationDate": "2010-07-01",
+   "firstIndexDate": "2010-11-06",
+   "hasEvaluations": "N"
+  }
+ },
+ "23962877": {
+  "fetchedAt": "2026-12-25T05:44:06.867Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A23962877+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "23962877",
+   "source": "MED",
+   "pmid": "23962877",
+   "doi": "10.1136/bjsports-2013-092524",
+   "title": "Spikes in acute workload are associated with increased injury risk in elite cricket fast bowlers.",
+   "authorString": "Hulin BT, Gabbett TJ, Blanch P, Chapman P, Bailey D, Orchard JW.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Hulin BT",
+      "lastName": "Hulin",
+      "firstName": "Billy T",
+      "initials": "BT",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Exercise Science, Australian Catholic University, , Brisbane, Queensland, Australia."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Gabbett TJ",
+      "lastName": "Gabbett",
+      "firstName": "Tim J",
+      "initials": "TJ"
+     },
+     {
+      "fullName": "Blanch P",
+      "lastName": "Blanch",
+      "firstName": "Peter",
+      "initials": "P"
+     },
+     {
+      "fullName": "Chapman P",
+      "lastName": "Chapman",
+      "firstName": "Paul",
+      "initials": "P"
+     },
+     {
+      "fullName": "Bailey D",
+      "lastName": "Bailey",
+      "firstName": "David",
+      "initials": "D"
+     },
+     {
+      "fullName": "Orchard JW",
+      "lastName": "Orchard",
+      "firstName": "John W",
+      "initials": "JW",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-3530-1711"
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0003-3530-1711"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "8",
+    "volume": "48",
+    "journalIssueId": 2141767,
+    "dateOfPublication": "2014 Apr",
+    "monthOfPublication": 4,
+    "yearOfPublication": 2014,
+    "journal": {
+     "medlineAbbreviation": "Br J Sports Med",
+     "title": "British journal of sports medicine",
+     "essn": "1473-0480",
+     "issn": "0306-3674",
+     "isoabbreviation": "Br J Sports Med",
+     "nlmid": "0432520"
+    },
+    "printPublicationDate": "2014-04-01"
+   },
+   "pubYear": "2014",
+   "pageInfo": "708-712",
+   "abstractText": "<h4>Objective</h4>To determine if the comparison of acute and chronic workload is associated with increased injury risk in elite cricket fast bowlers.<h4>Methods</h4>Data were collected from 28 fast bowlers who completed a total of 43 individual seasons over a 6-year period. Workloads were estimated by summarising the total number of balls bowled per week (external workload), and by multiplying the session rating of perceived exertion by the session duration (internal workload). One-week data (acute workload), together with 4-week rolling average data (chronic workload), were calculated for external and internal workloads. The size of the acute workload in relation to the chronic workload provided either a negative or positive training-stress balance.<h4>Results</h4>A negative training-stress balance was associated with an increased risk of injury in the week after exposure, for internal workload (relative risk (RR)=2.2 (CI 1.91 to 2.53), p=0.009), and external workload (RR=2.1 (CI 1.81 to 2.44), p=0.01). Fast bowlers with an internal workload training-stress balance of greater than 200% had a RR of injury of 4.5 (CI 3.43 to 5.90, p=0.009) compared with those with a training-stress balance between 50% and 99%. Fast bowlers with an external workload training-stress balance of more than 200% had a RR of injury of 3.3 (CI 1.50 to 7.25, p=0.033) in comparison to fast bowlers with an external workload training-stress balance between 50% and 99%.<h4>Conclusions</h4>These findings demonstrate that large increases in acute workload are associated with increased injury risk in elite cricket fast bowlers.",
+   "affiliation": "School of Exercise Science, Australian Catholic University, , Brisbane, Queensland, Australia.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "Research Support, Non-U.S. Gov't",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Athletic Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "ET",
+         "qualifierName": "etiology"
+        },
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "EP",
+         "qualifierName": "epidemiology"
+        },
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PP",
+         "qualifierName": "physiopathology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Exercise",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Risk Factors"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Track and Field",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "IN",
+         "qualifierName": "injuries"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adult"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Workload",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "SN",
+         "qualifierName": "statistics & numerical data"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "New South Wales",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "EP",
+         "qualifierName": "epidemiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Victoria",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "EP",
+         "qualifierName": "epidemiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Male"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Stress, Physiological",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Cricket",
+     "Injury Prevention"
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1136/bjsports-2013-092524"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 262,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2014-12-11",
+   "dateOfCreation": "2013-08-22",
+   "dateOfRevision": "2022-04-08",
+   "electronicPublicationDate": "2013-08-20",
+   "firstPublicationDate": "2013-08-20",
+   "firstIndexDate": "2013-08-22",
+   "hasEvaluations": "N"
+  }
+ },
+ "26758673": {
+  "fetchedAt": "2026-12-25T05:44:11.181Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A26758673+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "26758673",
+   "source": "MED",
+   "pmid": "26758673",
+   "pmcid": "PMC4789704",
+   "fullTextIdList": {
+    "fullTextId": [
+     "PMC4789704"
+    ]
+   },
+   "doi": "10.1136/bjsports-2015-095788",
+   "title": "The training-injury prevention paradox: should athletes be training smarter and harder?",
+   "authorString": "Gabbett TJ.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Gabbett TJ",
+      "lastName": "Gabbett",
+      "firstName": "Tim J",
+      "initials": "TJ",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Exercise Science, Australian Catholic University, Brisbane, Queensland, Australia School of Human Movement Studies, University of Queensland, Brisbane, Queensland, Australia."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics",
+     "supporting_data"
+    ]
+   },
+   "journalInfo": {
+    "issue": "5",
+    "volume": "50",
+    "journalIssueId": 2376086,
+    "dateOfPublication": "2016 Mar",
+    "monthOfPublication": 3,
+    "yearOfPublication": 2016,
+    "journal": {
+     "medlineAbbreviation": "Br J Sports Med",
+     "title": "British journal of sports medicine",
+     "essn": "1473-0480",
+     "issn": "0306-3674",
+     "nlmid": "0432520",
+     "isoabbreviation": "Br J Sports Med"
+    },
+    "printPublicationDate": "2016-03-01"
+   },
+   "pubYear": "2016",
+   "pageInfo": "273-280",
+   "abstractText": "<h4>Background</h4>There is dogma that higher training load causes higher injury rates. However, there is also evidence that training has a protective effect against injury. For example, team sport athletes who performed more than 18 weeks of training before sustaining their initial injuries were at reduced risk of sustaining a subsequent injury, while high chronic workloads have been shown to decrease the risk of injury. Second, across a wide range of sports, well-developed physical qualities are associated with a reduced risk of injury. Clearly, for athletes to develop the physical capacities required to provide a protective effect against injury, they must be prepared to train hard. Finally, there is also evidence that under-training may increase injury risk. Collectively, these results emphasise that reductions in workloads may not always be the best approach to protect against injury.<h4>Main thesis</h4>This paper describes the 'Training-Injury Prevention Paradox' model; a phenomenon whereby athletes accustomed to high training loads have fewer injuries than athletes training at lower workloads. The Model is based on evidence that non-contact injuries are not caused by training per se, but more likely by an inappropriate training programme. Excessive and rapid increases in training loads are likely responsible for a large proportion of non-contact, soft-tissue injuries. If training load is an important determinant of injury, it must be accurately measured up to twice daily and over periods of weeks and months (a season). This paper outlines ways of monitoring training load ('internal' and 'external' loads) and suggests capturing both recent ('acute') training loads and more medium-term ('chronic') training loads to best capture the player's training burden. I describe the critical variable-acute:chronic workload ratio-as a best practice predictor of training-related injuries. This provides the foundation for interventions to reduce players risk, and thus, time-loss injuries.<h4>Summary</h4>The appropriately graded prescription of high training loads should improve players' fitness, which in turn may protect against injury, ultimately leading to (1) greater physical outputs and resilience in competition, and (2) a greater proportion of the squad available for selection each week.",
+   "affiliation": "School of Exercise Science, Australian Catholic University, Brisbane, Queensland, Australia School of Human Movement Studies, University of Queensland, Brisbane, Queensland, Australia.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "review-article",
+     "Review",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Athletic Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PC",
+         "qualifierName": "prevention & control"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Soft Tissue Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PC",
+         "qualifierName": "prevention & control"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Models, Theoretical"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Physical Fitness"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Athletic Performance"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Athletes"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Physical Conditioning, Human",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "ST",
+         "qualifierName": "standards"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1136/bjsports-2015-095788"
+     },
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "html",
+      "site": "Europe_PMC",
+      "url": "https://europepmc.org/articles/PMC4789704"
+     },
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "pdf",
+      "site": "Europe_PMC",
+      "url": "https://europepmc.org/articles/PMC4789704?pdf=render"
+     }
+    ]
+   },
+   "isOpenAccess": "Y",
+   "inEPMC": "Y",
+   "inPMC": "Y",
+   "citedByCount": 962,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "Y",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "Y",
+   "license": "cc by-nc",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "Y",
+   "tmAccessionTypeList": {
+    "accessionType": [
+     "doi"
+    ]
+   },
+   "dateOfCompletion": "2016-10-27",
+   "dateOfCreation": "2016-01-14",
+   "dateOfRevision": "2024-06-07",
+   "electronicPublicationDate": "2016-01-12",
+   "firstPublicationDate": "2016-01-12",
+   "firstIndexDate": "2016-01-14",
+   "fullTextReceivedDate": "2020-07-11",
+   "hasEvaluations": "N"
+  }
+ },
+ "27012756": {
+  "fetchedAt": "2026-12-25T05:44:48.618Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A27012756+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "27012756",
+   "source": "MED",
+   "pmid": "27012756",
+   "doi": "10.1016/j.joca.2016.03.010",
+   "title": "Knee Injury and Osteoarthritis Outcome Score (KOOS): systematic review and meta-analysis of measurement properties.",
+   "authorString": "Collins NJ, Prinsen CA, Christensen R, Bartels EM, Terwee CB, Roos EM.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Collins NJ",
+      "lastName": "Collins",
+      "firstName": "N J",
+      "initials": "NJ",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-9950-0192"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Health and Rehabilitation Sciences, The University of Queensland, St Lucia, Queensland, Australia; Department of Mechanical Engineering, Melbourne School of Engineering, The University of Melbourne, Parkville, Victoria, Australia. Electronic address: n.collins1@uq.edu.au."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Prinsen CA",
+      "lastName": "Prinsen",
+      "firstName": "C A C",
+      "initials": "CA",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "VU University Medical Center, Department of Epidemiology and Biostatistics, EMGO Institute for Health and Care Research, The Netherlands. Electronic address: c.prinsen@vumc.nl."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Christensen R",
+      "lastName": "Christensen",
+      "firstName": "R",
+      "initials": "R",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-6600-0631"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Musculoskeletal Statistics Unit, The Parker Institute, Bispebjerg and Frederiksberg Hospital, Copenhagen, Denmark. Electronic address: robin.christensen@regionh.dk."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Bartels EM",
+      "lastName": "Bartels",
+      "firstName": "E M",
+      "initials": "EM",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "The Biochemistry and Physiology Laboratory, The Parker Institute, Bispebjerg and Frederiksberg Hospital, Copenhagen, Denmark. Electronic address: Else.Marie.Bartels@regionh.dk."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Terwee CB",
+      "lastName": "Terwee",
+      "firstName": "C B",
+      "initials": "CB",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-4570-2826"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "VU University Medical Center, Department of Epidemiology and Biostatistics, EMGO Institute for Health and Care Research, The Netherlands. Electronic address: cb.terwee@vumc.nl."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Roos EM",
+      "lastName": "Roos",
+      "firstName": "E M",
+      "initials": "EM",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-5425-2199"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Research Unit for Musculoskeletal Function and Physiotherapy, Institute of Sports Science and Clinical Biomechanics, University of Southern Denmark, Campusvej 55, DK-5230 Odense M, Denmark. Electronic address: eroos@health.sdu.dk."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-5425-2199"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0001-9950-0192"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-6600-0631"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-4570-2826"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "8",
+    "volume": "24",
+    "journalIssueId": 2431579,
+    "dateOfPublication": "2016 Aug",
+    "monthOfPublication": 8,
+    "yearOfPublication": 2016,
+    "journal": {
+     "medlineAbbreviation": "Osteoarthritis Cartilage",
+     "title": "Osteoarthritis and cartilage",
+     "essn": "1522-9653",
+     "issn": "1063-4584",
+     "isoabbreviation": "Osteoarthritis Cartilage",
+     "nlmid": "9305697"
+    },
+    "printPublicationDate": "2016-08-01"
+   },
+   "pubYear": "2016",
+   "pageInfo": "1317-1329",
+   "abstractText": "<h4>Objective</h4>To conduct a systematic review and meta-analysis to synthesize evidence regarding measurement properties of the Knee injury and Osteoarthritis Outcome Score (KOOS).<h4>Design</h4>A comprehensive literature search identified 37 eligible papers evaluating KOOS measurement properties in participants with knee injuries and/or osteoarthritis (OA). Methodological quality was evaluated using the COSMIN checklist. Where possible, meta-analysis of extracted data was conducted for all studies and stratified by age and knee condition; otherwise narrative synthesis was performed.<h4>Results</h4>KOOS has adequate internal consistency, test-retest reliability and construct validity in young and old adults with knee injuries and/or OA. The ADL subscale has better content validity for older patients and Sport/Rec for younger patients with knee injuries, while the Pain subscale is more relevant for painful knee conditions. The five-factor structure of the original KOOS is unclear. There is some evidence that the KOOS subscales demonstrate sufficient unidimensionality, but this requires confirmation. Although measurement error requires further evaluation, the minimal detectable change for KOOS subscales ranges from 14.3 to 19.6 for younger individuals, and ≥20 for older individuals. Evidence of responsiveness comes from larger effect sizes following surgical (especially total knee replacement) than non-surgical interventions.<h4>Conclusions</h4>KOOS demonstrates adequate content validity, internal consistency, test-retest reliability, construct validity and responsiveness for age- and condition-relevant subscales. Structural validity, cross-cultural validity and measurement error require further evaluation, as well as construct validity of KOOS Physical function Short form. Suggested order of subscales for different knee conditions can be applied in hierarchical testing of endpoints in clinical trials.<h4>Systematic review registration</h4>PROSPERO (CRD42011001603).",
+   "affiliation": "School of Health and Rehabilitation Sciences, The University of Queensland, St Lucia, Queensland, Australia; Department of Mechanical Engineering, Melbourne School of Engineering, The University of Melbourne, Parkville, Victoria, Australia. Electronic address: n.collins1@uq.edu.au.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "Meta-Analysis",
+     "Systematic Review",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Knee Joint"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Osteoarthritis, Knee"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Knee Injuries"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Reproducibility of Results"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Psychometrics"
+     }
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Meta-analysis",
+     "Knee Osteoarthritis",
+     "Knee Injury",
+     "Koos",
+     "Patient-reported Outcome Measures",
+     "Measurement Properties"
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1016/j.joca.2016.03.010"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 602,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2018-04-12",
+   "dateOfCreation": "2016-03-26",
+   "dateOfRevision": "2025-06-26",
+   "electronicPublicationDate": "2016-03-21",
+   "firstPublicationDate": "2016-03-21",
+   "firstIndexDate": "2016-03-26",
+   "hasEvaluations": "N"
+  }
+ },
+ "27650255": {
+  "fetchedAt": "2026-12-25T05:44:11.984Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A27650255+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "27650255",
+   "source": "MED",
+   "pmid": "27650255",
+   "doi": "10.1136/bjsports-2016-096589",
+   "title": "Better way to determine the acute:chronic workload ratio?",
+   "authorString": "Williams S, West S, Cross MJ, Stokes KA.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Williams S",
+      "lastName": "Williams",
+      "firstName": "Sean",
+      "initials": "S",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-1460-0085"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department for Health, University of Bath, Bath, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "West S",
+      "lastName": "West",
+      "firstName": "Stephen",
+      "initials": "S",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-5800-7000"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department for Health, University of Bath, Bath, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Cross MJ",
+      "lastName": "Cross",
+      "firstName": "Matthew J",
+      "initials": "MJ",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Rugby Football Union, Twickenham, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Stokes KA",
+      "lastName": "Stokes",
+      "firstName": "Keith A",
+      "initials": "KA",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-5049-2838"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department for Health, University of Bath, Bath, UK."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-5800-7000"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-5049-2838"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-1460-0085"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "3",
+    "volume": "51",
+    "journalIssueId": 2653361,
+    "dateOfPublication": "2017 Feb",
+    "monthOfPublication": 2,
+    "yearOfPublication": 2017,
+    "journal": {
+     "medlineAbbreviation": "Br J Sports Med",
+     "title": "British journal of sports medicine",
+     "essn": "1473-0480",
+     "issn": "0306-3674",
+     "nlmid": "0432520",
+     "isoabbreviation": "Br J Sports Med"
+    },
+    "printPublicationDate": "2017-02-01"
+   },
+   "pubYear": "2017",
+   "pageInfo": "209-210",
+   "affiliation": "Department for Health, University of Bath, Bath, UK.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "Letter",
+     "Comment"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Athletic Injuries"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Football"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Soccer"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Workload"
+     }
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Injury",
+     "Training Load"
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Free",
+      "availabilityCode": "F",
+      "documentStyle": "pdf",
+      "site": "Unpaywall",
+      "url": "https://researchportal.bath.ac.uk/files/147466466/BJSM_correspondence_alternative_to_rolling_averages_r1.pdf"
+     },
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1136/bjsports-2016-096589"
+     }
+    ]
+   },
+   "commentCorrectionList": {
+    "commentCorrection": [
+     {
+      "source": "MED",
+      "id": "26843537",
+      "reference": "Br J Sports Med. 2016 Nov;50(22):1423-1424. doi: 10.1136/bjsports-2015-095543",
+      "type": "Comment on",
+      "orderIn": 1
+     },
+     {
+      "source": "MED",
+      "id": "27852584",
+      "reference": "Br J Sports Med. 2017 Apr;51(7):621-622. doi: 10.1136/bjsports-2016-097085",
+      "type": "Comment in",
+      "orderIn": 2
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 113,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "N",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2018-11-12",
+   "dateOfCreation": "2016-09-22",
+   "dateOfRevision": "2022-03-18",
+   "electronicPublicationDate": "2016-09-20",
+   "firstPublicationDate": "2016-09-20",
+   "firstIndexDate": "2016-09-23",
+   "hasEvaluations": "N"
+  }
+ },
+ "28003238": {
+  "fetchedAt": "2026-12-25T05:44:14.290Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A28003238+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "28003238",
+   "source": "MED",
+   "pmid": "28003238",
+   "doi": "10.1136/bjsports-2016-097152",
+   "title": "Calculating acute:chronic workload ratios using exponentially weighted moving averages provides a more sensitive indicator of injury likelihood than rolling averages.",
+   "authorString": "Murray NB, Gabbett TJ, Townshend AD, Blanch P.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Murray NB",
+      "lastName": "Murray",
+      "firstName": "Nicholas B",
+      "initials": "NB",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Exercise Science, Australian Catholic University, Brisbane, Queensland, Australia."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Gabbett TJ",
+      "lastName": "Gabbett",
+      "firstName": "Tim J",
+      "initials": "TJ",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Gabbett Performance Solutions, Brisbane, Queensland, Australia."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Townshend AD",
+      "lastName": "Townshend",
+      "firstName": "Andrew D",
+      "initials": "AD",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-6714-8304"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Exercise Science, Australian Catholic University, Brisbane, Queensland, Australia."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Blanch P",
+      "lastName": "Blanch",
+      "firstName": "Peter",
+      "initials": "P",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Brisbane Lions Australian Football Club, Brisbane, Queensland, Australia."
+        },
+        {
+         "affiliation": "School of Allied Health Sciences, Griffith University, Gold Coast, Queensland, Australia."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0002-6714-8304"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "9",
+    "volume": "51",
+    "journalIssueId": 2549507,
+    "dateOfPublication": "2017 May",
+    "monthOfPublication": 5,
+    "yearOfPublication": 2017,
+    "journal": {
+     "medlineAbbreviation": "Br J Sports Med",
+     "title": "British journal of sports medicine",
+     "essn": "1473-0480",
+     "issn": "0306-3674",
+     "isoabbreviation": "Br J Sports Med",
+     "nlmid": "0432520"
+    },
+    "printPublicationDate": "2017-05-01"
+   },
+   "pubYear": "2017",
+   "pageInfo": "749-754",
+   "abstractText": "<h4>Objective</h4>To determine if any differences exist between the rolling averages and exponentially weighted moving averages (EWMA) models of acute:chronic workload ratio (ACWR) calculation and subsequent injury risk.<h4>Methods</h4>A cohort of 59 elite Australian football players from 1 club participated in this 2-year study. Global positioning system (GPS) technology was used to quantify external workloads of players, and non-contact 'time-loss' injuries were recorded. The ACWR were calculated for a range of variables using 2 models: (1) rolling averages, and (2) EWMA. Logistic regression models were used to assess both the likelihood of sustaining an injury and the difference in injury likelihood between models.<h4>Results</h4>There were significant differences in the ACWR values between models for moderate (ACWR 1.0-1.49; p=0.021), high (ACWR 1.50-1.99; p=0.012) and very high (ACWR >2.0; p=0.001) ACWR ranges. Although both models demonstrated significant (p<0.05) associations between a very high ACWR (ie, >2.0) and an increase in injury risk for total distance ((relative risk, RR)=6.52-21.28) and high-speed distance (RR=5.87-13.43), the EWMA model was more sensitive for detecting this increased risk. The variance (R<sup>2</sup>) in injury explained by each ACWR model was significantly (p<0.05) greater using the EWMA model.<h4>Conclusions</h4>These findings demonstrate that large spikes in workload are associated with an increased injury risk using both models, although the EWMA model is more sensitive to detect increases in injury risk with higher ACWR.",
+   "affiliation": "School of Exercise Science, Australian Catholic University, Brisbane, Queensland, Australia.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Athletic Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "EP",
+         "qualifierName": "epidemiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Models, Theoretical"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Football",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "IN",
+         "qualifierName": "injuries"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Geographic Information Systems"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adult"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Workload"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Australia"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Male"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Young Adult"
+     }
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Global positioning system",
+     "Training Load"
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1136/bjsports-2016-097152"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 118,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2017-09-21",
+   "dateOfCreation": "2016-12-23",
+   "dateOfRevision": "2026-01-27",
+   "electronicPublicationDate": "2016-12-21",
+   "firstPublicationDate": "2016-12-21",
+   "firstIndexDate": "2016-12-23",
+   "hasEvaluations": "N"
+  }
+ },
+ "29101104": {
+  "fetchedAt": "2026-12-25T05:44:25.813Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A29101104+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "29101104",
+   "source": "MED",
+   "pmid": "29101104",
+   "doi": "10.1136/bjsports-2017-098110",
+   "title": "Mathematical coupling causes spurious correlation within the conventional acute-to-chronic workload ratio calculations.",
+   "authorString": "Lolli L, Batterham AM, Hawkins R, Kelly DM, Strudwick AJ, Thorpe R, Gregson W, Atkinson G.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Lolli L",
+      "lastName": "Lolli",
+      "firstName": "Lorenzo",
+      "initials": "L",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-8670-3361"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Health and Social Care Institute, Teesside University, Middlesbrough, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Batterham AM",
+      "lastName": "Batterham",
+      "firstName": "Alan M",
+      "initials": "AM",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-7865-7227"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Health and Social Care Institute, Teesside University, Middlesbrough, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Hawkins R",
+      "lastName": "Hawkins",
+      "firstName": "Richard",
+      "initials": "R",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-5339-0394"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Medicine and Science Department, Manchester United Football Club, Manchester, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Kelly DM",
+      "lastName": "Kelly",
+      "firstName": "David M",
+      "initials": "DM",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Medicine and Science Department, Manchester United Football Club, Manchester, UK."
+        },
+        {
+         "affiliation": "Football Exchange, Research Institute for Sport and Exercise Sciences, Liverpool John Moores University, Liverpool, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Strudwick AJ",
+      "lastName": "Strudwick",
+      "firstName": "Anthony J",
+      "initials": "AJ",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Medicine and Science Department, Manchester United Football Club, Manchester, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Thorpe R",
+      "lastName": "Thorpe",
+      "firstName": "Robin",
+      "initials": "R",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Medicine and Science Department, Manchester United Football Club, Manchester, UK."
+        },
+        {
+         "affiliation": "Football Exchange, Research Institute for Sport and Exercise Sciences, Liverpool John Moores University, Liverpool, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Gregson W",
+      "lastName": "Gregson",
+      "firstName": "Warren",
+      "initials": "W",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-9820-5925"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Football Exchange, Research Institute for Sport and Exercise Sciences, Liverpool John Moores University, Liverpool, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Atkinson G",
+      "lastName": "Atkinson",
+      "firstName": "Greg",
+      "initials": "G",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-5459-9042"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Health and Social Care Institute, Teesside University, Middlesbrough, UK."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-8670-3361"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0001-9820-5925"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-5339-0394"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-5459-9042"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-7865-7227"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "15",
+    "volume": "53",
+    "journalIssueId": 2839633,
+    "dateOfPublication": "2019 Aug",
+    "monthOfPublication": 8,
+    "yearOfPublication": 2019,
+    "journal": {
+     "medlineAbbreviation": "Br J Sports Med",
+     "title": "British journal of sports medicine",
+     "essn": "1473-0480",
+     "issn": "0306-3674",
+     "nlmid": "0432520",
+     "isoabbreviation": "Br J Sports Med"
+    },
+    "printPublicationDate": "2019-08-01"
+   },
+   "pubYear": "2019",
+   "pageInfo": "921-922",
+   "affiliation": "Health and Social Care Institute, Teesside University, Middlesbrough, UK.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "Editorial"
+    ]
+   },
+   "grantsList": {
+    "grant": [
+     {
+      "agency": "Medical Research Council",
+      "acronym": "MRC_",
+      "grantId": "MR/K02325X/1",
+      "orderIn": 0
+     }
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Data Interpretation, Statistical"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Workload",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "SN",
+         "qualifierName": "statistics & numerical data"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Physical Conditioning, Human",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "SN",
+         "qualifierName": "statistics & numerical data"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Injury Prevention",
+     "Training Load"
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1136/bjsports-2017-098110"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 51,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "N",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2019-11-29",
+   "dateOfCreation": "2017-11-05",
+   "dateOfRevision": "2025-05-30",
+   "electronicPublicationDate": "2017-11-03",
+   "firstPublicationDate": "2017-11-03",
+   "firstIndexDate": "2017-11-05",
+   "hasEvaluations": "N"
+  }
+ },
+ "29163016": {
+  "fetchedAt": "2026-12-25T05:44:43.000Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A29163016+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "29163016",
+   "source": "MED",
+   "pmid": "29163016",
+   "pmcid": "PMC5673663",
+   "fullTextIdList": {
+    "fullTextId": [
+     "PMC5673663"
+    ]
+   },
+   "doi": "10.3389/fnins.2017.00612",
+   "title": "Session-RPE Method for Training Load Monitoring: Validity, Ecological Usefulness, and Influencing Factors.",
+   "authorString": "Haddad M, Stylianides G, Djaoui L, Dellal A, Chamari K.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Haddad M",
+      "lastName": "Haddad",
+      "firstName": "Monoem",
+      "initials": "M",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-5989-1627"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Sport Science Program, College of Arts and Sciences, Qatar University, Doha, Qatar."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Stylianides G",
+      "lastName": "Stylianides",
+      "firstName": "Georgios",
+      "initials": "G",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-8118-7783"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Exercise Science Program, Health Professions, Lebanon Valley College, Annville, PA, United States."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Djaoui L",
+      "lastName": "Djaoui",
+      "firstName": "Leo",
+      "initials": "L",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-7789-6317"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Inter-University Laboratory of Human Movement Biology, University of Lyon, University Claude Bernard Lyon1, Lyon, France."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Dellal A",
+      "lastName": "Dellal",
+      "firstName": "Alexandre",
+      "initials": "A",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-1831-7626"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "FIFA Medical Centre of Excellence, Centre Orthopédique Santy, Lyon, France."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Chamari K",
+      "lastName": "Chamari",
+      "firstName": "Karim",
+      "initials": "K",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-9178-7678"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Athlete Health and Performance Research Centre, ASPETAR, Qatar Orthopaedic and Sports Medicine Hospital, Doha, Qatar."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-5989-1627"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0001-7789-6317"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0001-8118-7783"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0001-9178-7678"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-1831-7626"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics",
+     "supporting_data"
+    ]
+   },
+   "journalInfo": {
+    "volume": "11",
+    "journalIssueId": 2520978,
+    "dateOfPublication": "2017 ",
+    "monthOfPublication": 0,
+    "yearOfPublication": 2017,
+    "journal": {
+     "medlineAbbreviation": "Front Neurosci",
+     "title": "Frontiers in neuroscience",
+     "essn": "1662-453X",
+     "issn": "1662-4548",
+     "nlmid": "101478481",
+     "isoabbreviation": "Front Neurosci"
+    },
+    "printPublicationDate": "2017-01-01"
+   },
+   "pubYear": "2017",
+   "pageInfo": "612",
+   "abstractText": "<b>Purpose:</b> The aim of this review is to (1) retrieve all data validating the Session-rating of perceived exertion (RPE)-method using various criteria, (2) highlight the rationale of this method and its ecological usefulness, and (3) describe factors that can alter RPE and users of this method should take into consideration. <b>Method:</b> Search engines such as SPORTDiscus, PubMed, and Google Scholar databases in the English language between 2001 and 2016 were consulted for the validity and usefulness of the session-RPE method. Studies were considered for further analysis when they used the session-RPE method proposed by Foster et al. in 2001. Participants were athletes of any gender, age, or level of competition. Studies using languages other than English were excluded in the analysis of the validity and reliability of the session-RPE method. Other studies were examined to explain the rationale of the session-RPE method and the origin of RPE. <b>Results:</b> A total of 950 studies cited the Foster et al. study that proposed the session RPE-method. 36 studies have examined the validity and reliability of this proposed method using the modified CR-10. <b>Conclusion:</b> These studies confirmed the validity and good reliability and internal consistency of session-RPE method in several sports and physical activities with men and women of different age categories (children, adolescents, and adults) among various expertise levels. This method could be used as \"standing alone\" method for training load (TL) monitoring purposes though some recommend to combine it with other physiological parameters as heart rate.",
+   "affiliation": "Sport Science Program, College of Arts and Sciences, Qatar University, Doha, Qatar.",
+   "publicationStatus": "epublish",
+   "language": "eng",
+   "pubModel": "Electronic-eCollection",
+   "pubTypeList": {
+    "pubType": [
+     "review-article",
+     "Review",
+     "Journal Article"
+    ]
+   },
+   "grantsList": {
+    "grant": [
+     {
+      "agency": "Qatar University",
+      "grantId": "QUST-2-CAS-2017-1",
+      "orderIn": 0
+     }
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Team Sports",
+     "Perceived Exertion",
+     "Individual Sports",
+     "Training Sessions",
+     "Competitions"
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "pdf",
+      "site": "Unpaywall",
+      "url": "https://www.frontiersin.org/articles/10.3389/fnins.2017.00612/pdf"
+     },
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.3389/fnins.2017.00612"
+     },
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "html",
+      "site": "Europe_PMC",
+      "url": "https://europepmc.org/articles/PMC5673663"
+     },
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "pdf",
+      "site": "Europe_PMC",
+      "url": "https://europepmc.org/articles/PMC5673663?pdf=render"
+     }
+    ]
+   },
+   "isOpenAccess": "Y",
+   "inEPMC": "Y",
+   "inPMC": "Y",
+   "citedByCount": 359,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "Y",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "Y",
+   "license": "cc by",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "Y",
+   "tmAccessionTypeList": {
+    "accessionType": [
+     "doi"
+    ]
+   },
+   "dateOfCreation": "2017-11-23",
+   "dateOfRevision": "2020-09-29",
+   "electronicPublicationDate": "2017-11-02",
+   "firstPublicationDate": "2017-11-02",
+   "firstIndexDate": "2017-11-22",
+   "fullTextReceivedDate": "2025-02-03",
+   "hasEvaluations": "N"
+  }
+ },
+ "29288436": {
+  "fetchedAt": "2026-12-25T05:44:43.472Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A29288436+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "29288436",
+   "source": "MED",
+   "pmid": "29288436",
+   "doi": "10.1007/s40279-017-0830-z",
+   "title": "The Relationships Between Internal and External Measures of Training Load and Intensity in Team Sports: A Meta-Analysis.",
+   "authorString": "McLaren SJ, Macpherson TW, Coutts AJ, Hurst C, Spears IR, Weston M.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "McLaren SJ",
+      "lastName": "McLaren",
+      "firstName": "Shaun J",
+      "initials": "SJ",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-0480-3209"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Psychology, Sport and Exercise, School of Social Sciences, Humanities and Law, Teesside University, Middlesbrough, UK. s.mclaren@tees.ac.uk."
+        },
+        {
+         "affiliation": "Sport Science and Medical Department, Hartlepool United Football Club, Hartlepool, UK. s.mclaren@tees.ac.uk."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Macpherson TW",
+      "lastName": "Macpherson",
+      "firstName": "Tom W",
+      "initials": "TW",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-6943-7302"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Psychology, Sport and Exercise, School of Social Sciences, Humanities and Law, Teesside University, Middlesbrough, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Coutts AJ",
+      "lastName": "Coutts",
+      "firstName": "Aaron J",
+      "initials": "AJ",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-1782-7691"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Sport and Exercise Discipline Group, Faculty of Health, University of Technology Sydney (UTS), Sydney, Australia."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Hurst C",
+      "lastName": "Hurst",
+      "firstName": "Christopher",
+      "initials": "C",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-7239-6599"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Psychology, Sport and Exercise, School of Social Sciences, Humanities and Law, Teesside University, Middlesbrough, UK."
+        },
+        {
+         "affiliation": "School of Applied Social Sciences, Durham University, Durham, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Spears IR",
+      "lastName": "Spears",
+      "firstName": "Iain R",
+      "initials": "IR",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-4982-2841"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Pro-Football Support, Huddersfield, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Weston M",
+      "lastName": "Weston",
+      "firstName": "Matthew",
+      "initials": "M",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-9531-3004"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Psychology, Sport and Exercise, School of Social Sciences, Humanities and Law, Teesside University, Middlesbrough, UK."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0002-1782-7691"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-6943-7302"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-7239-6599"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-9531-3004"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-0480-3209"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-4982-2841"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "3",
+    "volume": "48",
+    "journalIssueId": 2650915,
+    "dateOfPublication": "2018 Mar",
+    "monthOfPublication": 3,
+    "yearOfPublication": 2018,
+    "journal": {
+     "medlineAbbreviation": "Sports Med",
+     "title": "Sports medicine (Auckland, N.Z.)",
+     "essn": "1179-2035",
+     "issn": "0112-1642",
+     "isoabbreviation": "Sports Med",
+     "nlmid": "8412297"
+    },
+    "printPublicationDate": "2018-03-01"
+   },
+   "pubYear": "2018",
+   "pageInfo": "641-658",
+   "abstractText": "<h4>Background</h4>The associations between internal and external measures of training load and intensity are important in understanding the training process and the validity of specific internal measures.<h4>Objectives</h4>We aimed to provide meta-analytic estimates of the relationships, as determined by a correlation coefficient, between internal and external measures of load and intensity during team-sport training and competition. A further aim was to examine the moderating effects of training mode on these relationships.<h4>Methods</h4>We searched six electronic databases (Scopus, Web of Science, PubMed, MEDLINE, SPORTDiscus, CINAHL) for original research articles published up to September 2017. A Boolean search phrase was created to include search terms relevant to team-sport athletes (population; 37 keywords), internal load (dependent variable; 35 keywords), and external load (independent variable; 81 keywords). Articles were considered for meta-analysis when a correlation coefficient describing the association between at least one internal and one external measure of session load or intensity, measured in the time or frequency domain, was obtained from team-sport athletes during normal training or match-play (i.e., unstructured observational study). The final data sample included 122 estimates from 13 independent studies describing 15 unique relationships between three internal and nine external measures of load and intensity. This sample included 295 athletes and 10,418 individual session observations. Internal measures were session ratings of perceived exertion (sRPE), sRPE training load (sRPE-TL), and heart-rate-derived training impulse (TRIMP). External measures were total distance (TD), the distance covered at high and very high speeds (HSRD ≥ 13.1-15.0 km h<sup>-1</sup> and VHSRD ≥ 16.9-19.8 km h<sup>-1</sup>, respectively), accelerometer load (AL), and the number of sustained impacts (Impacts > 2-5 G). Distinct training modes were identified as either mixed (reference condition), skills, metabolic, or neuromuscular. Separate random effects meta-analyses were conducted for each dataset (n = 15) to determine the pooled relationships between internal and external measures of load and intensity. The moderating effects of training mode were examined using random-effects meta-regression for datasets with at least ten estimates (n = 4). Magnitude-based inferences were used to interpret analyses outcomes.<h4>Results</h4>During all training modes combined, the external load relationships for sRPE-TL were possibly very large with TD [r = 0.79; 90% confidence interval (CI) 0.74 to 0.83], possibly large with AL (r = 0.63; 90% CI 0.54 to 0.70) and Impacts (r = 0.57; 90% CI 0.47 to 0.64), and likely moderate with HSRD (r = 0.47; 90% CI 0.32 to 0.59). The relationship between TRIMP and AL was possibly large (r = 0.54; 90% CI 0.40 to 0.66). All other relationships were unclear or not possible to infer (r range 0.17-0.74, n = 10 datasets). Between-estimate heterogeneity [standard deviations (SDs) representing unexplained variation; τ] in the pooled internal-external relationships were trivial to extremely large for sRPE (τ range = 0.00-0.47), small to large for sRPE-TL (τ range = 0.07-0.31), and trivial to moderate for TRIMP (τ range= 0.00-0.17). The internal-external load relationships during mixed training were possibly very large for sRPE-TL with TD (r = 0.82; 90% CI 0.75 to 0.87) and AL (r = 0.81; 90% CI 0.74 to 0.86), and TRIMP with AL (r = 0.72; 90% CI 0.55 to 0.84), and possibly large for sRPE-TL with HSRD (r = 0.65; 90% CI 0.44 to 0.80). A reduction in these correlation magnitudes was evident for all other training modes (range of the change in r when compared with mixed training - 0.08 to - 0.58), with these differences being unclear to possibly large. Training mode explained 24-100% of the between-estimate variance in the internal-external load relationships.<h4>Conclusion</h4>Measures of internal load derived from perceived exertion and heart rate show consistently positive associations with running- and accelerometer-derived external loads and intensity during team-sport training and competition, but the magnitude and uncertainty of these relationships are measure and training mode dependent.",
+   "affiliation": "Department of Psychology, Sport and Exercise, School of Social Sciences, Humanities and Law, Teesside University, Middlesbrough, UK. s.mclaren@tees.ac.uk.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print",
+   "pubTypeList": {
+    "pubType": [
+     "Meta-Analysis",
+     "Review",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Heart Rate",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Running"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Soccer",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Physical Exertion",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Athletes"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Physical Conditioning, Human",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1007/s40279-017-0830-z"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 208,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2018-11-20",
+   "dateOfCreation": "2017-12-31",
+   "dateOfRevision": "2018-11-20",
+   "firstPublicationDate": "2018-03-01",
+   "firstIndexDate": "2017-12-31",
+   "hasEvaluations": "N"
+  }
+ },
+ "31691167": {
+  "fetchedAt": "2026-12-25T05:44:17.607Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A31691167+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "31691167",
+   "source": "MED",
+   "pmid": "31691167",
+   "doi": "10.1007/s40279-019-01218-2",
+   "title": "The Association Between the Acute:Chronic Workload Ratio and Injury and its Application in Team Sports: A Systematic Review.",
+   "authorString": "Griffin A, Kenny IC, Comyns TM, Lyons M.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Griffin A",
+      "lastName": "Griffin",
+      "firstName": "Alan",
+      "initials": "A",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-4449-4180"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Physical Education and Sport Sciences, University of Limerick, Limerick, Ireland. alan.griffin@ul.ie."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Kenny IC",
+      "lastName": "Kenny",
+      "firstName": "Ian C",
+      "initials": "IC",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Physical Education and Sport Sciences, University of Limerick, Limerick, Ireland."
+        },
+        {
+         "affiliation": "Health Research Institute, University of Limerick, Limerick, Ireland."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Comyns TM",
+      "lastName": "Comyns",
+      "firstName": "Thomas M",
+      "initials": "TM",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Physical Education and Sport Sciences, University of Limerick, Limerick, Ireland."
+        },
+        {
+         "affiliation": "Health Research Institute, University of Limerick, Limerick, Ireland."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Lyons M",
+      "lastName": "Lyons",
+      "firstName": "Mark",
+      "initials": "M",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Physical Education and Sport Sciences, University of Limerick, Limerick, Ireland."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0003-4449-4180"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "3",
+    "volume": "50",
+    "journalIssueId": 2913136,
+    "dateOfPublication": "2020 Mar",
+    "monthOfPublication": 3,
+    "yearOfPublication": 2020,
+    "journal": {
+     "medlineAbbreviation": "Sports Med",
+     "title": "Sports medicine (Auckland, N.Z.)",
+     "essn": "1179-2035",
+     "issn": "0112-1642",
+     "isoabbreviation": "Sports Med",
+     "nlmid": "8412297"
+    },
+    "printPublicationDate": "2020-03-01"
+   },
+   "pubYear": "2020",
+   "pageInfo": "561-580",
+   "abstractText": "<h4>Background</h4>There has been a recent increase in research examining training load as a method of mitigating injury risk due to its known detrimental effects on player welfare and team performance. The acute:chronic workload ratio (ACWR) takes into account the current training load (acute) and the training load that an athlete has been prepared for (chronic). The ACWR can be calculated using; (1) the rolling average model (RA) and (2) the exponentially weighted moving average model (EWMA).<h4>Objective</h4>The primary aim of this systematic review was to investigate the literature examining the association between the occurrence of injury and the ACWR and to investigate if sufficient evidence exists to determine the best method of application of the ACWR in team sports.<h4>Methods</h4>Studies were identified through a comprehensive search of the following databases: EMBASE, Medline, SPORTDiscus, SCOPUS, AMED and CINAHL. Extensive data extraction was performed. The methodological quality of the included studies was assessed according to the Newcastle-Ottawa Scale (NOS) for Cohort Studies.<h4>Results</h4>A total of 22 articles met the inclusion criteria. The assessment of article quality had an overall median NOS score of 8 (range 5-9). The findings of this review support the association between the ACWR and non-contact injuries and its use as a valuable tool for monitoring training load as part of a larger scale multifaceted monitoring system that includes other proven methods. There is support for both models, but the EWMA is the more suitable measure, in part due to its greater sensitivity. The most appropriate acute and chronic time periods, and training load variables, may be dependent on the specific sport and its structure.<h4>Conclusions</h4>For practitioners, it is the important to understand the intricacies of the ACWR before deciding the best method of calculation. Future research needs to focus on the more sensitive EWMA model, for both sexes, across a larger range of sports and time frames and also combinations with other injury risk factors.",
+   "affiliation": "Department of Physical Education and Sport Sciences, University of Limerick, Limerick, Ireland. alan.griffin@ul.ie.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print",
+   "pubTypeList": {
+    "pubType": [
+     "Systematic Review",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Athletic Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "ET",
+         "qualifierName": "etiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Workload"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Athletes"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Team Sports"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1007/s40279-019-01218-2"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 105,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "N",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2021-04-01",
+   "dateOfCreation": "2019-11-07",
+   "dateOfRevision": "2025-05-22",
+   "firstPublicationDate": "2020-03-01",
+   "firstIndexDate": "2019-11-07",
+   "hasEvaluations": "N"
+  }
+ },
+ "32125672": {
+  "fetchedAt": "2026-12-25T05:44:34.571Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A32125672+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "32125672",
+   "source": "MED",
+   "pmid": "32125672",
+   "doi": "10.1007/s40279-020-01280-1",
+   "title": "Analyzing Activity and Injury: Lessons Learned from the Acute:Chronic Workload Ratio.",
+   "authorString": "Wang C, Vargas JT, Stokes T, Steele R, Shrier I.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Wang C",
+      "lastName": "Wang",
+      "firstName": "Chinchin",
+      "initials": "C",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-8472-9936"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Centre for Clinical Epidemiology, Lady Davis Institute, Jewish General Hospital, McGill University, 3755 Côte Ste-Catherine Road, Montreal, QC, H3T 1E2, Canada."
+        },
+        {
+         "affiliation": "Department of Epidemiology, Biostatistics and Occupational Health, McGill University, 1020 Pine Avenue West, Montreal, QC, H3A 1A2, Canada."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Vargas JT",
+      "lastName": "Vargas",
+      "firstName": "Jorge Trejo",
+      "initials": "JT",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Mathematics and Statistics, McGill University, 805 Sherbrooke Street West, Montreal, QC, H3A 0B9, Canada."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Stokes T",
+      "lastName": "Stokes",
+      "firstName": "Tyrel",
+      "initials": "T",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-9305-1859"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Mathematics and Statistics, McGill University, 805 Sherbrooke Street West, Montreal, QC, H3A 0B9, Canada."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Steele R",
+      "lastName": "Steele",
+      "firstName": "Russell",
+      "initials": "R",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-1071-0914"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Mathematics and Statistics, McGill University, 805 Sherbrooke Street West, Montreal, QC, H3A 0B9, Canada."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Shrier I",
+      "lastName": "Shrier",
+      "firstName": "Ian",
+      "initials": "I",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-9914-3498"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Centre for Clinical Epidemiology, Lady Davis Institute, Jewish General Hospital, McGill University, 3755 Côte Ste-Catherine Road, Montreal, QC, H3T 1E2, Canada. ian.shrier@mcgill.ca."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-9305-1859"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0001-9914-3498"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-8472-9936"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-1071-0914"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "7",
+    "volume": "50",
+    "journalIssueId": 2969676,
+    "dateOfPublication": "2020 Jul",
+    "monthOfPublication": 7,
+    "yearOfPublication": 2020,
+    "journal": {
+     "medlineAbbreviation": "Sports Med",
+     "title": "Sports medicine (Auckland, N.Z.)",
+     "essn": "1179-2035",
+     "issn": "0112-1642",
+     "isoabbreviation": "Sports Med",
+     "nlmid": "8412297"
+    },
+    "printPublicationDate": "2020-07-01"
+   },
+   "pubYear": "2020",
+   "pageInfo": "1243-1254",
+   "abstractText": "Injuries occur when an athlete performs a greater amount of activity than what their body can withstand. To maximize the positive effects of training while avoiding injuries, athletes and coaches need to determine safe activity levels. The International Olympic Committee has recommended using the acute:chronic workload ratio (ACWR) to monitor injury risk and has provided thresholds to minimize risk when designing training programs. However, there are several limitations to the ACWR and how it has been analyzed which impact the validity of current recommendations and should discourage its use. This review aims to discuss previously published and novel challenges with the ACWR, and strategies to improve current analytical methods. In the first part of this review, we discuss challenges inherent to the ACWR. We explain why using a ratio to represent changes in activity may not always be appropriate. We also show that using exponentially weighted moving averages to calculate the ACWR results in an initial load problem, and discuss their inapplicability to sports where athletes taper their activity. In the second part, we discuss challenges with how the ACWR has been implemented. We cover problems with discretization, sparse data, bias in injured athletes, unmeasured and time-varying confounding, and application to subsequent injuries. In the third part, conditional on well-conceived study design, we discuss alternative causal-inference based analytical strategies that may avoid major flaws in studies on changes in activity and injury occurrence.",
+   "affiliation": "Centre for Clinical Epidemiology, Lady Davis Institute, Jewish General Hospital, McGill University, 3755 Côte Ste-Catherine Road, Montreal, QC, H3T 1E2, Canada.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print",
+   "pubTypeList": {
+    "pubType": [
+     "Review",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Athletic Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "EP",
+         "qualifierName": "epidemiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Exercise",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "PH",
+         "qualifierName": "physiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Risk Factors"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Models, Theoretical"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Workload"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1007/s40279-020-01280-1"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 65,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "N",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2021-02-24",
+   "dateOfCreation": "2020-03-04",
+   "dateOfRevision": "2026-10-10",
+   "firstPublicationDate": "2020-07-01",
+   "firstIndexDate": "2020-03-04",
+   "hasEvaluations": "N"
+  }
+ },
+ "32502973": {
+  "fetchedAt": "2026-12-25T05:44:21.721Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A32502973+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "32502973",
+   "source": "MED",
+   "pmid": "32502973",
+   "doi": "10.1123/ijspp.2019-0864",
+   "title": "Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls.",
+   "authorString": "Impellizzeri FM, Tenan MS, Kempton T, Novak A, Coutts AJ.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Impellizzeri FM",
+      "lastName": "Impellizzeri",
+      "firstName": "Franco M",
+      "initials": "FM",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-1703-2573"
+      }
+     },
+     {
+      "fullName": "Tenan MS",
+      "lastName": "Tenan",
+      "firstName": "Matthew S",
+      "initials": "MS"
+     },
+     {
+      "fullName": "Kempton T",
+      "lastName": "Kempton",
+      "firstName": "Tom",
+      "initials": "T"
+     },
+     {
+      "fullName": "Novak A",
+      "lastName": "Novak",
+      "firstName": "Andrew",
+      "initials": "A",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-2949-4150"
+      }
+     },
+     {
+      "fullName": "Coutts AJ",
+      "lastName": "Coutts",
+      "firstName": "Aaron J",
+      "initials": "AJ",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-1782-7691"
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0002-1703-2573"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-1782-7691"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-2949-4150"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "6",
+    "volume": "15",
+    "journalIssueId": 2997163,
+    "dateOfPublication": "2020 Jul",
+    "monthOfPublication": 7,
+    "yearOfPublication": 2020,
+    "journal": {
+     "medlineAbbreviation": "Int J Sports Physiol Perform",
+     "title": "International journal of sports physiology and performance",
+     "essn": "1555-0273",
+     "issn": "1555-0265",
+     "nlmid": "101276430",
+     "isoabbreviation": "Int J Sports Physiol Perform"
+    },
+    "printPublicationDate": "2020-07-01"
+   },
+   "pubYear": "2020",
+   "pageInfo": "907-913",
+   "abstractText": "The number of studies examining associations between training load and injury has increased exponentially. As a result, many new measures of exposure and training-load-based prognostic factors have been created. The acute:chronic workload ratio (ACWR) is the most popular. However, when recommending the manipulation of a prognostic factor in order to alter the likelihood of an event, one assumes a causal effect. This introduces a series of additional conceptual and methodological considerations that are problematic and should be considered. Because no studies have even tried to estimate causal effects properly, manipulating ACWR in practical settings in order to change injury rates remains a conjecture and an overinterpretation of the available data. Furthermore, there are known issues with the use of ratio data and unrecognized assumptions that negatively affect the ACWR metric for use as a causal prognostic factor. ACWR use in practical settings can lead to inappropriate recommendations, because its causal relation to injury has not been established, it is an inaccurate metric (failing to normalize the numerator by the denominator even when uncoupled), it has a lack of background rationale to support its causal role, it is an ambiguous metric, and it is not consistently and unidirectionally related to injury risk. Conclusion: There is no evidence supporting the use of ACWR in training-load-management systems or for training recommendations aimed at reducing injury risk. The statistical properties of the ratio make the ACWR an inaccurate metric and complicate its interpretation for practical applications. In addition, it adds noise and creates statistical artifacts.",
+   "publicationStatus": "epublish",
+   "language": "eng",
+   "pubModel": "Electronic-Print",
+   "pubTypeList": {
+    "pubType": [
+     "Journal Article"
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Injuries",
+     "Training Load",
+     "Critical Analysis",
+     "Training Principles"
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1123/ijspp.2019-0864"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 73,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "N",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCreation": "2020-06-06",
+   "dateOfRevision": "2023-10-26",
+   "electronicPublicationDate": "2020-06-05",
+   "firstPublicationDate": "2020-06-05",
+   "firstIndexDate": "2020-06-06",
+   "hasEvaluations": "N"
+  }
+ },
+ "33036995": {
+  "fetchedAt": "2026-12-25T05:44:36.481Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A33036995+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "33036995",
+   "source": "MED",
+   "pmid": "33036995",
+   "doi": "10.1136/bjsports-2020-103003",
+   "title": "Does load management using the acute:chronic workload ratio prevent health problems? A cluster randomised trial of 482 elite youth footballers of both sexes.",
+   "authorString": "Dalen-Lorentsen T, Bjørneboe J, Clarsen B, Vagle M, Fagerland MW, Andersen TE.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Dalen-Lorentsen T",
+      "lastName": "Dalen-Lorentsen",
+      "firstName": "Torstein",
+      "initials": "T",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-4062-7601"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Oslo Sports Trauma Research Center, Department of Sports Medicine, Norwegian School of Sports Sciences, Oslo, Norway torstein.dalen@nih.no."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Bjørneboe J",
+      "lastName": "Bjørneboe",
+      "firstName": "John",
+      "initials": "J",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Oslo Sports Trauma Research Center, Department of Sports Medicine, Norwegian School of Sports Sciences, Oslo, Norway."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Clarsen B",
+      "lastName": "Clarsen",
+      "firstName": "Benjamin",
+      "initials": "B",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-3713-8938"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Oslo Sports Trauma Research Center, Department of Sports Medicine, Norwegian School of Sports Sciences, Oslo, Norway."
+        },
+        {
+         "affiliation": "Department for Disease Burden, Norwegian Institute of Public Health, Bergen, Norway."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Vagle M",
+      "lastName": "Vagle",
+      "firstName": "Markus",
+      "initials": "M",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-6321-1898"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Oslo Sports Trauma Research Center, Department of Sports Medicine, Norwegian School of Sports Sciences, Oslo, Norway."
+        },
+        {
+         "affiliation": "Department of Sports, Physical Education and Outdoor Studies, University of South-Eastern Norway, Horten, Norway."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Fagerland MW",
+      "lastName": "Fagerland",
+      "firstName": "Morten Wang",
+      "initials": "MW",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Oslo Sports Trauma Research Center, Department of Sports Medicine, Norwegian School of Sports Sciences, Oslo, Norway."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Andersen TE",
+      "lastName": "Andersen",
+      "firstName": "Thor Einar",
+      "initials": "TE",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-4172-4518"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Oslo Sports Trauma Research Center, Department of Sports Medicine, Norwegian School of Sports Sciences, Oslo, Norway."
+        },
+        {
+         "affiliation": "Department of Sports Medicine, Aspetar Orthopaedic and Sports Medicine Hospital, Doha, Qatar."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0002-6321-1898"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-3713-8938"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-4062-7601"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-4172-4518"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "2",
+    "volume": "55",
+    "journalIssueId": 3080807,
+    "dateOfPublication": "2021 Jan",
+    "monthOfPublication": 1,
+    "yearOfPublication": 2021,
+    "journal": {
+     "medlineAbbreviation": "Br J Sports Med",
+     "title": "British journal of sports medicine",
+     "essn": "1473-0480",
+     "issn": "0306-3674",
+     "isoabbreviation": "Br J Sports Med",
+     "nlmid": "0432520"
+    },
+    "printPublicationDate": "2021-01-01"
+   },
+   "pubYear": "2021",
+   "pageInfo": "108-114",
+   "abstractText": "<h4>Background</h4>The acute:chronic workload ratio (ACWR) is commonly used to manage training load in sports, particularly to reduce injury risk. However, despite its extensive application as a prevention intervention, the effectiveness of load management using ACWR has never been evaluated in an experimental study.<h4>Aim</h4>To evaluate the effectiveness of a load management intervention designed to reduce the prevalence of health problems among elite youth football players of both sexes.<h4>Methods</h4>We cluster-randomised 34 elite youth football teams (16 females, 18 males) to an intervention group (18 teams) and a control group (16 teams). Intervention group coaches planned all training based on published ACWR load management principles using a commercially available athlete management system for a complete 10-month season. Control group coaches continued to plan training as normal. The prevalence of health problems was measured monthly in both groups using the Oslo Sports Trauma Research Centre Questionnaire on Health Problems.<h4>Results</h4>The between-group difference in health problem prevalence (primary outcome) was 1.8%-points (-4.1 to 7.7 %-points; p=0.55) with no reduction in the likelihood of reporting a health problem in the intervention group (relative risk 1.01 (95% CI 0.91 to 1.12); p=0.84) compared with the control group.<h4>Conclusions</h4>We observed no between-group difference, suggesting that this specific load management intervention was not successful in preventing health problems in elite youth footballers.<h4>Trial registration number</h4>ISRCTN18177140.",
+   "affiliation": "Oslo Sports Trauma Research Center, Department of Sports Medicine, Norwegian School of Sports Sciences, Oslo, Norway torstein.dalen@nih.no.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "Randomized Controlled Trial",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Prevalence"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Risk Factors"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Epidemiology",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "SN",
+         "qualifierName": "statistics & numerical data"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Soccer",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "Y",
+         "abbreviation": "SN",
+         "qualifierName": "statistics & numerical data"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Adolescent"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Workload"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Norway",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "EP",
+         "qualifierName": "epidemiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Female"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Male"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Team Sports"
+     }
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Injury Prevention",
+     "Soccer",
+     "Football",
+     "Training Load"
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1136/bjsports-2020-103003"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 37,
+   "hasReferences": "N",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2021-04-13",
+   "dateOfCreation": "2020-10-10",
+   "dateOfRevision": "2021-04-13",
+   "electronicPublicationDate": "2020-10-09",
+   "firstPublicationDate": "2020-10-09",
+   "firstIndexDate": "2020-10-16",
+   "hasEvaluations": "N"
+  }
+ },
+ "33332011": {
+  "fetchedAt": "2026-12-25T05:44:25.338Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A33332011+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "33332011",
+   "source": "MED",
+   "pmid": "33332011",
+   "doi": "10.1007/s40279-020-01378-6",
+   "title": "What Role Do Chronic Workloads Play in the Acute to Chronic Workload Ratio? Time to Dismiss ACWR and Its Underlying Theory.",
+   "authorString": "Impellizzeri FM, Woodcock S, Coutts AJ, Fanchini M, McCall A, Vigotsky AD.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Impellizzeri FM",
+      "lastName": "Impellizzeri",
+      "firstName": "Franco M",
+      "initials": "FM",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-1703-2573"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Human Performance Research Centre, Faculty of Health, University of Technology Sydney (UTS), Driver Avenue, Moore Park, Sydney, NSW, 2021, Australia. franco.impellizzeri@uts.edu.au."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Woodcock S",
+      "lastName": "Woodcock",
+      "firstName": "S",
+      "initials": "S",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-4903-3164"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Mathematical and Physical Sciences, University of Technology Sydney (UTS), Sydney, NSW, Australia."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Coutts AJ",
+      "lastName": "Coutts",
+      "firstName": "A J",
+      "initials": "AJ",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0002-1782-7691"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Human Performance Research Centre, Faculty of Health, University of Technology Sydney (UTS), Driver Avenue, Moore Park, Sydney, NSW, 2021, Australia."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Fanchini M",
+      "lastName": "Fanchini",
+      "firstName": "M",
+      "initials": "M",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-7398-5443"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "AS Roma Performance Department, AS Roma Football Club, Roma, Italy."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "McCall A",
+      "lastName": "McCall",
+      "firstName": "A",
+      "initials": "A",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Arsenal Performance and Research Team, Arsenal Football Club, London, UK."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Vigotsky AD",
+      "lastName": "Vigotsky",
+      "firstName": "A D",
+      "initials": "AD",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-3166-0688"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Biomedical Engineering, Northwestern University, Evanston, IL, USA."
+        },
+        {
+         "affiliation": "Department of Statistics, Northwestern University, Evanston, IL, USA."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-7398-5443"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-1703-2573"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0002-1782-7691"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-3166-0688"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-4903-3164"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "3",
+    "volume": "51",
+    "journalIssueId": 3116852,
+    "dateOfPublication": "2021 Mar",
+    "monthOfPublication": 3,
+    "yearOfPublication": 2021,
+    "journal": {
+     "medlineAbbreviation": "Sports Med",
+     "title": "Sports medicine (Auckland, N.Z.)",
+     "essn": "1179-2035",
+     "issn": "0112-1642",
+     "isoabbreviation": "Sports Med",
+     "nlmid": "8412297"
+    },
+    "printPublicationDate": "2021-03-01"
+   },
+   "pubYear": "2021",
+   "pageInfo": "581-592",
+   "abstractText": "<h4>Aim</h4>The aim of this study was to examine the associations between the injury risk and the acute (AL) to chronic (CL) workload ratio (ACWR) by substituting the original CL with contrived values to assess the role of CL (i.e., the presence and implications of statistical artefacts).<h4>Methods</h4>Using previously published data, we generated a contrived ACWR by dividing the AL by fixed and randomly generated CLs, and we compared these results to real data. We also reproduced previously reported subgroup analyses, including dichotomising players' data above and below the median CL. Our analyses follow the same, previously published modelling approach.<h4>Results</h4>The analyses with original data showed effects compatible with higher injury risk for ACWR only (odd ratios, OR: 2.45, 95% CI 1.28-4.71). However, we observed similar effects by dividing AL by the \"contrived\" fixed and randomly generated CLs: OR 1.95 (1.18-3.52) dividing by 1510 (average CL); and OR ranging from 1.16 to 2.07, using random CL 1.53 (mean). Random ACWRs reduced the variance relative to the original AL and further inflated the ORs (mean OR 1.89, from 1.42 to 2.70). ACWR causes artificial reclassification of players compared to AL alone. Finally, neither ACWR nor AL alone confer a meaningful predictive advantage to an intercept-only model, even within the training sample (c-statistic 0.574/0.544 vs. 0.5 in both ACWR/AL and intercept-only models, respectively).<h4>Discussion</h4>ACWR is a rescaling of the explanatory variable (AL, numerator), in turn magnifying its effect estimates and decreasing its variance despite conferring no predictive advantage. Other ratio-related transformations (e.g., reducing the variance of the explanatory variable and unjustified reclassifications) further inflate the OR of AL alone with injury risk. These results also disprove the etiological theory behind this ratio and its components. We suggest ACWR be dismissed as a framework and model, and in line with this, injury frameworks, recommendations, and consensus be updated to reflect the lack of predictive value of and statistical artefacts inherent in ACWR models.",
+   "affiliation": "Human Performance Research Centre, Faculty of Health, University of Technology Sydney (UTS), Driver Avenue, Moore Park, Sydney, NSW, 2021, Australia. franco.impellizzeri@uts.edu.au.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Athletic Injuries"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Risk Factors"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Workload"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1007/s40279-020-01378-6"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 54,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2021-05-24",
+   "dateOfCreation": "2020-12-17",
+   "dateOfRevision": "2026-10-10",
+   "electronicPublicationDate": "2020-12-17",
+   "firstPublicationDate": "2020-12-17",
+   "firstIndexDate": "2020-12-24",
+   "hasEvaluations": "N"
+  }
+ },
+ "34052983": {
+  "fetchedAt": "2026-12-25T05:44:36.957Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A34052983+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "34052983",
+   "source": "MED",
+   "pmid": "34052983",
+   "doi": "10.1007/s40279-021-01483-0",
+   "title": "The Association Between the Acute:Chronic Workload Ratio and Running-Related Injuries in Dutch Runners: A Prospective Cohort Study.",
+   "authorString": "Nakaoka G, Barboza SD, Verhagen E, van Mechelen W, Hespanhol L.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Nakaoka G",
+      "lastName": "Nakaoka",
+      "firstName": "Gustavo",
+      "initials": "G",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-8673-7246"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Masters and Doctoral Programs in Physical Therapy , Universidade Cidade de São Paulo (UNICID), Rua Cesário Galeno 448, Tatuapé, São Paulo, SP, 03071-100, Brazil. gustavo.nakaoka@gmail.com."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Barboza SD",
+      "lastName": "Barboza",
+      "firstName": "Saulo Delfino",
+      "initials": "SD",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-3285-7079"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Master Program in Health and Education , University of Ribeirão Preto, São Paulo, Brazil."
+        },
+        {
+         "affiliation": "Department of Public and Occupational Health (DPOH), Amsterdam Public Health Research Institute (APH), Amsterdam Universities Medical Centers, Location VU University Medical Center Amsterdam (VUmc), Amsterdam, The Netherlands."
+        },
+        {
+         "affiliation": "Amsterdam Collaboration on Health and Safety in Sports (ACHSS), Amsterdam Movement Sciences, Amsterdam Universities Medical Centers, Location VU University Medical Center Amsterdam (VUmc), Amsterdam, The Netherlands."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Verhagen E",
+      "lastName": "Verhagen",
+      "firstName": "Evert",
+      "initials": "E",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-9227-8234"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Public and Occupational Health (DPOH), Amsterdam Public Health Research Institute (APH), Amsterdam Universities Medical Centers, Location VU University Medical Center Amsterdam (VUmc), Amsterdam, The Netherlands."
+        },
+        {
+         "affiliation": "Amsterdam Collaboration on Health and Safety in Sports (ACHSS), Amsterdam Movement Sciences, Amsterdam Universities Medical Centers, Location VU University Medical Center Amsterdam (VUmc), Amsterdam, The Netherlands."
+        },
+        {
+         "affiliation": "Division of Exercise Science and Sports Medicine (ESSM), Department of Human Biology, Faculty of Health Sciences, University of Cape Town, Cape Town, South Africa."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "van Mechelen W",
+      "lastName": "van Mechelen",
+      "firstName": "Willem",
+      "initials": "W",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0001-7136-6382"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Public and Occupational Health (DPOH), Amsterdam Public Health Research Institute (APH), Amsterdam Universities Medical Centers, Location VU University Medical Center Amsterdam (VUmc), Amsterdam, The Netherlands."
+        },
+        {
+         "affiliation": "Amsterdam Collaboration on Health and Safety in Sports (ACHSS), Amsterdam Movement Sciences, Amsterdam Universities Medical Centers, Location VU University Medical Center Amsterdam (VUmc), Amsterdam, The Netherlands."
+        },
+        {
+         "affiliation": "Division of Exercise Science and Sports Medicine (ESSM), Department of Human Biology, Faculty of Health Sciences, University of Cape Town, Cape Town, South Africa."
+        },
+        {
+         "affiliation": "Faculty of Health and Behavioural Sciences, School of Human Movement and Nutrition Sciences, University of Queensland, Brisbane, Australia."
+        },
+        {
+         "affiliation": "School of Public Health, Physiotherapy and Population Sciences, University College Dublin, Dublin, Ireland."
+        },
+        {
+         "affiliation": "Center of Human Movement Sciences, University Medical Center Groningen, Groningen, the Netherlands."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Hespanhol L",
+      "lastName": "Hespanhol",
+      "firstName": "Luiz",
+      "initials": "L",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0000-0003-1774-4746"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Masters and Doctoral Programs in Physical Therapy , Universidade Cidade de São Paulo (UNICID), Rua Cesário Galeno 448, Tatuapé, São Paulo, SP, 03071-100, Brazil."
+        },
+        {
+         "affiliation": "Department of Public and Occupational Health (DPOH), Amsterdam Public Health Research Institute (APH), Amsterdam Universities Medical Centers, Location VU University Medical Center Amsterdam (VUmc), Amsterdam, The Netherlands."
+        },
+        {
+         "affiliation": "Amsterdam Collaboration on Health and Safety in Sports (ACHSS), Amsterdam Movement Sciences, Amsterdam Universities Medical Centers, Location VU University Medical Center Amsterdam (VUmc), Amsterdam, The Netherlands."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0000-0001-7136-6382"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0001-8673-7246"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0001-9227-8234"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-1774-4746"
+     },
+     {
+      "type": "ORCID",
+      "value": "0000-0003-3285-7079"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics"
+    ]
+   },
+   "journalInfo": {
+    "issue": "11",
+    "volume": "51",
+    "journalIssueId": 3248245,
+    "dateOfPublication": "2021 Nov",
+    "monthOfPublication": 11,
+    "yearOfPublication": 2021,
+    "journal": {
+     "medlineAbbreviation": "Sports Med",
+     "title": "Sports medicine (Auckland, N.Z.)",
+     "essn": "1179-2035",
+     "issn": "0112-1642",
+     "isoabbreviation": "Sports Med",
+     "nlmid": "8412297"
+    },
+    "printPublicationDate": "2021-11-01"
+   },
+   "pubYear": "2021",
+   "pageInfo": "2437-2447",
+   "abstractText": "<h4>Objective</h4>To investigate the association between the acute:chronic workload ratio (ACWR) and running-related injuries (RRI).<h4>Methods</h4>This is a secondary analysis using a database composed of data from three studies conducted with the same RRI surveillance system. Longitudinal data comprising running exposure (workload) and RRI were collected biweekly during the respective cohorts' follow-up (18-65 weeks). ACWR was calculated as the most recent (i.e., acute) external workload (last 2 weeks) divided by the average external (i.e., chronic) workload of the last 4, 6, 8, 10 and 12 weeks. Three methods were used to calculate the ACWR: uncoupled, coupled and exponentially weighted moving averages (EWMA). Bayesian logistic mixed models were used to analyse the data.<h4>Results</h4>The sample was composed of 435 runners. Runners whose ACWR was under 0.70 had about 10% predicted probability of sustaining RRI (9.6%; 95% credible interval [CrI] 7.5-12.4), while those whose ACWR was higher than 1.38 had about 1% predicted probability of sustaining RRI (1.3%; 95% CrI 0.7-1.7). The association between the ACWR and RRI was significant, varying from a small to a moderate association (1-10%). The higher the ACWR, the lower the RRI risk.<h4>Conclusions</h4>The ACWR showed an inversely proportional association with RRI risk that can be represented by a smooth L-shaped, second-order, polynomial decay curve. The ACWR using hours or kilometres yielded similar results. The coupled and uncoupled methods revealed similar associations with RRIs. The uncoupled method presented the best discrimination for ACWR strata. The EWMA method yielded sparse and non-significant results.",
+   "affiliation": "Masters and Doctoral Programs in Physical Therapy , Universidade Cidade de São Paulo (UNICID), Rua Cesário Galeno 448, Tatuapé, São Paulo, SP, 03071-100, Brazil. gustavo.nakaoka@gmail.com.",
+   "publicationStatus": "ppublish",
+   "language": "eng",
+   "pubModel": "Print-Electronic",
+   "pubTypeList": {
+    "pubType": [
+     "Journal Article"
+    ]
+   },
+   "grantsList": {
+    "grant": [
+     {
+      "agency": "Coordenação de Aperfeiçoamento de Pessoal de Nível Superior",
+      "orderIn": 0
+     },
+     {
+      "agency": "Fundação de Amparo à Pesquisa do Estado de São Paulo",
+      "grantId": "2016/09220-1",
+      "orderIn": 0
+     }
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Athletic Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "EP",
+         "qualifierName": "epidemiology"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Bayes Theorem"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Prospective Studies"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Running"
+     },
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Workload"
+     }
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "pdf",
+      "site": "Unpaywall",
+      "url": "https://pure.rug.nl/ws/files/172569475/The_Association_Between_the_Acute_Chronic_Workload_Ratio_and_Running_Related_Injuries_in_Dutch_Runners_A_Prospective_Cohort_Study.pdf"
+     },
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.1007/s40279-021-01483-0"
+     }
+    ]
+   },
+   "isOpenAccess": "N",
+   "inEPMC": "N",
+   "inPMC": "N",
+   "citedByCount": 15,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "N",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "N",
+   "hasBook": "N",
+   "hasSuppl": "N",
+   "hasLabsLinks": "Y",
+   "hasData": "N",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "N",
+   "dateOfCompletion": "2021-10-25",
+   "dateOfCreation": "2021-05-30",
+   "dateOfRevision": "2026-10-10",
+   "electronicPublicationDate": "2021-05-30",
+   "firstPublicationDate": "2021-05-30",
+   "firstIndexDate": "2021-05-31",
+   "hasEvaluations": "N"
+  }
+ },
+ "42662491": {
+  "fetchedAt": "2026-12-25T05:44:31.566Z",
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A42662491+AND+SRC%3AMED&resultType=core&format=json",
+  "hitCount": 1,
+  "record": {
+   "id": "42662491",
+   "source": "MED",
+   "pmid": "42662491",
+   "pmcid": "PMC13520966",
+   "fullTextIdList": {
+    "fullTextId": [
+     "PMC13520966"
+    ]
+   },
+   "doi": "10.3389/fpubh.2026.1896651",
+   "title": "Acute:chronic workload ratio and load management for team sports: a multilevel meta-analysis.",
+   "authorString": "Ding L, Weldon A, Xu J, Malone S, Sampaio J, Zhang Z, Zhou Z, Liu X, Han S, Xu K, Wang Y, Yuan P.",
+   "authorList": {
+    "author": [
+     {
+      "fullName": "Ding L",
+      "lastName": "Ding",
+      "firstName": "Liangbi",
+      "initials": "L",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Weldon A",
+      "lastName": "Weldon",
+      "firstName": "Anthony",
+      "initials": "A",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Centre for Life and Sport Sciences, Birmingham City University, Birmingham, United Kingdom."
+        },
+        {
+         "affiliation": "Aston Villa Foundation, Aston Villa Football Club, Birmingham, United Kingdom."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Xu J",
+      "lastName": "Xu",
+      "firstName": "Jiaqing",
+      "initials": "J",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Department of Respiratory Science, University of Leicester, Leicester, United Kingdom."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Malone S",
+      "lastName": "Malone",
+      "firstName": "Shane",
+      "initials": "S",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Gaelic Sports Research Centre, School of Biological Health and Sport Science, Technological University Dublin-Tallaght Campus, Dublin, Ireland."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Sampaio J",
+      "lastName": "Sampaio",
+      "firstName": "Jaime",
+      "initials": "J",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "Research Center in Sports Science, Health Sciences and Human Development, CIDESD, Elite Research Community, Vila Real, Portugal."
+        },
+        {
+         "affiliation": "Department of Sports Science, Exercise and Health, School of Life Sciences and Environment, University of Trás-os-Montes and Alto Douro, Vila Real, Portugal."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Zhang Z",
+      "lastName": "Zhang",
+      "firstName": "Zhiyong",
+      "initials": "Z",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Zhou Z",
+      "lastName": "Zhou",
+      "firstName": "Zhihui",
+      "initials": "Z",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Liu X",
+      "lastName": "Liu",
+      "firstName": "Xiaoyi",
+      "initials": "X",
+      "authorId": {
+       "type": "ORCID",
+       "value": "0009-0000-1548-1300"
+      },
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Han S",
+      "lastName": "Han",
+      "firstName": "Shilong",
+      "initials": "S",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Xu K",
+      "lastName": "Xu",
+      "firstName": "Kai",
+      "initials": "K",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Wang Y",
+      "lastName": "Wang",
+      "firstName": "Yuanxing",
+      "initials": "Y",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China."
+        },
+        {
+         "affiliation": "Police Sports and Tactic Training Department, Zhengzhou Police University, Zhengzhou, China."
+        }
+       ]
+      }
+     },
+     {
+      "fullName": "Yuan P",
+      "lastName": "Yuan",
+      "firstName": "Peng",
+      "initials": "P",
+      "authorAffiliationDetailsList": {
+       "authorAffiliation": [
+        {
+         "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "authorIdList": {
+    "authorId": [
+     {
+      "type": "ORCID",
+      "value": "0009-0000-1548-1300"
+     }
+    ]
+   },
+   "dataLinksTagsList": {
+    "dataLinkstag": [
+     "altmetrics",
+     "supporting_data"
+    ]
+   },
+   "journalInfo": {
+    "volume": "14",
+    "journalIssueId": 4110762,
+    "dateOfPublication": "2026 ",
+    "monthOfPublication": 0,
+    "yearOfPublication": 2026,
+    "journal": {
+     "medlineAbbreviation": "Front Public Health",
+     "title": "Frontiers in public health",
+     "essn": "2296-2565",
+     "issn": "2296-2565",
+     "isoabbreviation": "Front Public Health",
+     "nlmid": "101616579"
+    },
+    "printPublicationDate": "2026-01-01"
+   },
+   "pubYear": "2026",
+   "pageInfo": "1896651",
+   "abstractText": "<h4>Objective</h4>The acute:chronic workload ratio (ACWR) has been widely used to monitor training load and injury risk in team-sport athletes. However, its practical utility remains debated because of methodological heterogeneity across load metrics, calculation methods, time-window definitions, sport types, and injury definitions. This systematic review and multilevel meta-analysis aimed to quantify the association between ACWR and injury risk in team-sport athletes and to examine potential moderators.<h4>Methods</h4>Four electronic databases were searched from inception through October 2024. Prospective cohort studies or trials were eligible if they included team-sport athletes, reported associations between ACWR and injury outcomes, and provided sufficient data for effect size extraction or conversion. Study characteristics, participant information, injury definition, load metric, ACWR calculation method, time window, sport type, and effect estimates were extracted. Effect sizes were converted to Hedges' g and pooled using a three-level random-effects model.<h4>Results</h4>41 studies met the inclusion criteria, and 16 studies involving 797 athletes were included in the meta-analysis. Elevated ACWR showed a small-to-moderate association with higher injury risk (g = 0.35; 95% CI, 0.16-0.54), with substantial heterogeneity (I<sup>2</sup> = 95.8%). Stronger associations were observed for contact and non-contact injuries, whereas effects were not significant for time-loss injuries or other moderators.<h4>Conclusion</h4>Elevated ACWR may be associated with increased injury risk in specific contexts, but current evidence does not support its use as a stand-alone causal or predictive model. ACWR should be interpreted as a contextual monitoring indicator within individualized, multi-marker load-management systems.<h4>Systematic review registration</h4>The systematic review was registered in PROSPERO under the unique identifier CRD420245127618.",
+   "affiliation": "School of Athletic Performance, Shanghai University of Sport, Shanghai, China.",
+   "publicationStatus": "epublish",
+   "language": "eng",
+   "pubModel": "Electronic-eCollection",
+   "pubTypeList": {
+    "pubType": [
+     "Meta-Analysis",
+     "Systematic Review",
+     "systematic-review",
+     "Journal Article"
+    ]
+   },
+   "meshHeadingList": {
+    "meshHeading": [
+     {
+      "majorTopic_YN": "N",
+      "descriptorName": "Humans"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Athletic Injuries",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "EP",
+         "qualifierName": "epidemiology"
+        },
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "PC",
+         "qualifierName": "prevention & control"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Sports"
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Workload",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "SN",
+         "qualifierName": "statistics & numerical data"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Athletes",
+      "meshQualifierList": {
+       "meshQualifier": [
+        {
+         "majorTopic_YN": "N",
+         "abbreviation": "SN",
+         "qualifierName": "statistics & numerical data"
+        }
+       ]
+      }
+     },
+     {
+      "majorTopic_YN": "Y",
+      "descriptorName": "Team Sports"
+     }
+    ]
+   },
+   "keywordList": {
+    "keyword": [
+     "Injury Risk",
+     "Team Sports",
+     "Injury Prevention",
+     "Load Monitoring",
+     "Acute:chronic Workload Ratio"
+    ]
+   },
+   "subsetList": {
+    "subset": [
+     {
+      "code": "IM",
+      "name": "Index Medicus"
+     }
+    ]
+   },
+   "fullTextUrlList": {
+    "fullTextUrl": [
+     {
+      "availability": "Subscription required",
+      "availabilityCode": "S",
+      "documentStyle": "doi",
+      "site": "DOI",
+      "url": "https://doi.org/10.3389/fpubh.2026.1896651"
+     },
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "html",
+      "site": "Europe_PMC",
+      "url": "https://europepmc.org/articles/PMC13520966"
+     },
+     {
+      "availability": "Open access",
+      "availabilityCode": "OA",
+      "documentStyle": "pdf",
+      "site": "Europe_PMC",
+      "url": "https://europepmc.org/articles/PMC13520966?pdf=render"
+     }
+    ]
+   },
+   "isOpenAccess": "Y",
+   "inEPMC": "Y",
+   "inPMC": "Y",
+   "citedByCount": 0,
+   "hasReferences": "Y",
+   "hasTextMinedTerms": "Y",
+   "hasDbCrossReferences": "N",
+   "hasPDF": "Y",
+   "hasBook": "N",
+   "hasSuppl": "Y",
+   "hasLabsLinks": "Y",
+   "hasData": "Y",
+   "license": "cc by",
+   "authMan": "N",
+   "epmcAuthMan": "N",
+   "nihAuthMan": "N",
+   "hasTMAccessionNumbers": "Y",
+   "tmAccessionTypeList": {
+    "accessionType": [
+     "doi"
+    ]
+   },
+   "dateOfCompletion": "2026-08-28",
+   "dateOfCreation": "2026-08-28",
+   "dateOfRevision": "2026-09-02",
+   "electronicPublicationDate": "2026-08-13",
+   "firstPublicationDate": "2026-08-13",
+   "firstIndexDate": "2026-08-30",
+   "fullTextReceivedDate": "2026-09-10",
+   "hasEvaluations": "N"
+  }
+ }
+}

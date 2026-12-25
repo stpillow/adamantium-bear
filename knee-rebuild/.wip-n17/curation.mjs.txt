@@ -1,0 +1,505 @@
+// Curated fields for batch N17, keyed by PMID. Everything here is the curator's own words, written
+// after reading the abstract (or the title, or the open full text) in the fetched Europe PMC record.
+// Citation fields are NOT here: build.ts copies them from n17-epmc-raw.json.
+
+export const papers = {
+  // ---------------------------------------------------------------- training-load, supporting
+  '23962877': {
+    id: 'hulin-2014-acute-workload-spikes',
+    topics: ['training-load', 'session-rpe'],
+    role: 'supporting',
+    read: 'abstract-only',
+    design: 'cohort',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: true,
+    grade: 'very low',
+    gradeBasis:
+      'Observational cohort, so it starts at low. Down one level for indirectness: uninjured elite cricket fast bowlers and an injury-incidence outcome, not knee rehab. A single small study (28 bowlers) would also qualify for imprecision, but very low is the floor.',
+    population: '28 elite cricket fast bowlers followed over 43 player-seasons in 6 years',
+    takeaway:
+      'In 28 elite cricket fast bowlers followed for six years, a week of workload well above the four-week average, as balls bowled or as session RPE times duration, went with a higher injury risk the next week.',
+    curatorNote:
+      'The first study behind the ratio, and it used the app’s own load measure (session RPE times duration) beside balls bowled. It compared one week with a four-week rolling average, not the exponentially weighted averages the app uses. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-n17-training-load-hulin'],
+  },
+  '26758673': {
+    id: 'gabbett-2016-training-injury-paradox',
+    topics: ['training-load'],
+    role: 'supporting',
+    read: 'full-text',
+    design: 'narrative-review',
+    assessedAs: 'opinion',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Narrative review, so it starts at very low, which is the floor. It is also indirect: uninjured team-sport athletes (cricket, rugby league, Australian football, soccer) and injury incidence, not knee rehab.',
+    population: 'team-sport athletes in the studies it reviews (cricket, rugby league, Australian football, soccer)',
+    takeaway:
+      'This review argues that injuries follow rapid rises in training load more than high loads themselves, and suggests keeping the acute:chronic ratio around 0.8 to 1.3 and treating 1.5 or more as a danger zone.',
+    curatorNote:
+      'Read in full (open access): the 0.8 to 1.3 and 1.5 numbers are in the text and its figure 6, not the abstract. They are where the app’s 0.8 and 1.5 lines come from; the app reads high only above 1.5. The figure is redrawn from Blanch and Gabbett 2016, which carries a 2019 correction that could not be read. The review describes rolling averages, not the app’s exponentially weighted ones. No notice on this record.',
+    foundBy: ['epmc-training-load-5'],
+  },
+  '27650255': {
+    id: 'williams-2017-better-ratio-letter',
+    topics: ['training-load'],
+    role: 'supporting',
+    read: 'title-only',
+    design: 'expert-opinion',
+    assessedAs: 'opinion',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Published letter (expert opinion), so it starts at very low, which is the floor. It is also indirect: it concerns how the ratio is calculated, not an outcome in knee rehab.',
+    population: 'no participants (a letter about how the ratio is calculated)',
+    takeaway:
+      'This letter’s title asks whether there is a better way to determine the acute:chronic workload ratio; it was written in reply to a 2016 letter about training load error.',
+    curatorNote:
+      'Title only: the record has no abstract, the journal text is closed and the free author copy linked from the record refused the fetch. The app’s code credits this letter (Br J Sports Med 51:209) for its smoothing constant, 2 / (N + 1); that could not be checked against the text. The record lists a published reply (Sampson 2017, PMID 27852584). No erratum or notice.',
+    foundBy: ['epmc-training-load-6'],
+  },
+  '28003238': {
+    id: 'murray-2017-ewma-vs-rolling',
+    topics: ['training-load'],
+    role: 'supporting',
+    read: 'abstract-only',
+    design: 'cohort',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: true,
+    grade: 'very low',
+    gradeBasis:
+      'Observational cohort, so it starts at low. Down one level for indirectness: uninjured elite Australian footballers and an injury-incidence outcome, not knee rehab. A single small study (59 players, one club) would also qualify for imprecision, but very low is the floor.',
+    population: '59 elite Australian football players from one club over two seasons',
+    takeaway:
+      'In 59 elite Australian footballers, large workload spikes went with more non-contact injuries under both rolling and exponentially weighted ratios, and the exponentially weighted version detected the added risk more sensitively.',
+    curatorNote:
+      'The study behind the app’s choice of exponentially weighted averages over rolling ones (Batch B). Its loads were GPS distances, not RPE times minutes, and the risk its abstract reports is at ratios above 2.0, higher than the app’s 1.5 line. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-training-load-8'],
+  },
+  '31691167': {
+    id: 'griffin-2020-acwr-review',
+    topics: ['training-load'],
+    role: 'supporting',
+    read: 'abstract-only',
+    design: 'systematic-review',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Systematic review of cohort studies with no GRADE rating reported (quality was scored on the Newcastle-Ottawa Scale), so it starts at low. Down one level for indirectness: uninjured team-sport athletes and injury incidence, not knee rehab. Result: very low.',
+    population: 'team-sport athletes in 22 cohort studies',
+    takeaway:
+      'Across 22 team-sport studies, this review found the ratio associated with non-contact injury, judged the exponentially weighted version the more suitable calculation, and supported using it only as one part of a wider monitoring system.',
+    curatorNote:
+      'The kept review most in favor of the ratio, and of the exponentially weighted version the app uses. It was published before Impellizzeri 2021 and the Dalen-Lorentsen trial. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-training-load-7', 'pubmed-training-load'],
+  },
+
+  // ---------------------------------------------------------------- training-load, critique
+  '32502973': {
+    id: 'impellizzeri-2020-acwr-pitfalls',
+    topics: ['training-load'],
+    role: 'critique',
+    read: 'abstract-only',
+    design: 'expert-opinion',
+    assessedAs: 'opinion',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Methodological commentary (expert opinion), so it starts at very low, which is the floor. It is also indirect: it concerns workload research in uninjured athletes, not knee rehab.',
+    population: 'no participants (a methodological critique of workload-ratio research in athletes)',
+    takeaway:
+      'This critique argues that no study has shown the ratio causes injury, that dividing acute by chronic load is statistically inaccurate and creates artifacts, and that no evidence supports using it to manage training.',
+    curatorNote:
+      'A critique listed under the warning. It says the ratio is inaccurate even when uncoupled, so on our reading the objection is to any such ratio, the app’s exponentially weighted one included. Very low is the rule’s grade for any commentary; it does not weigh the argument. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-training-load', 'epmc-training-load-2'],
+  },
+  '33332011': {
+    id: 'impellizzeri-2021-acwr-chronic-load',
+    topics: ['training-load'],
+    role: 'critique',
+    read: 'abstract-only',
+    design: 'cohort',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Reanalysis of previously published observational data, so it starts at low. Down one level for indirectness: athletes’ injury incidence, not knee rehab. Result: very low.',
+    population: 'athletes in a previously published workload and injury dataset (the abstract names neither the sport nor the number)',
+    takeaway:
+      'Reanalysing published data, the authors found that acute load divided by fixed or random numbers related to injury about as well as the real ratio, found neither predicted injury meaningfully, and so propose dismissing the ratio.',
+    curatorNote:
+      'A critique listed under the warning. The schema already holds impellizzeri-2021-nordic-reappraisal, a different paper, so this id says acwr. The abstract does not say whose data were reanalysed. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-training-load-2'],
+  },
+  '29101104': {
+    id: 'lolli-2019-mathematical-coupling',
+    topics: ['training-load'],
+    role: 'critique',
+    read: 'title-only',
+    design: 'expert-opinion',
+    assessedAs: 'opinion',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Editorial (expert opinion), so it starts at very low, which is the floor. It is also indirect: it concerns how the ratio is calculated, not an outcome in knee rehab.',
+    population: 'not known: only the title of this editorial was read',
+    takeaway:
+      'This editorial’s title says that mathematical coupling causes spurious correlation in the conventional way of calculating the acute-to-chronic workload ratio.',
+    curatorNote:
+      'Title only: the record has no abstract and the text is closed, so whether it holds data is unknown. A critique listed under the warning. The title names the conventional calculation; whether the objection reaches the app’s exponentially weighted ratio, which also feeds the same days into both averages, is not something the title says. Windt 2019 (PMID 29807930) is a published reply, also without an abstract. No erratum or notice.',
+    foundBy: ['epmc-training-load-3', 'epmc-n17-training-load-coupling'],
+  },
+  '42662491': {
+    id: 'ding-2026-acwr-meta-analysis',
+    topics: ['training-load'],
+    role: 'critique',
+    read: 'full-text',
+    design: 'meta-analysis',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Meta-analysis of prospective cohort studies and trials with no GRADE rating reported, so it starts at low. Down one level for indirectness: uninjured team-sport athletes and injury incidence, not knee rehab. Result: very low.',
+    population: 'team-sport athletes (41 studies reviewed; 16 studies with 797 athletes pooled)',
+    takeaway:
+      'Pooling 16 team-sport studies, a higher ratio went with modestly more injuries, results varied widely between studies, and the authors conclude it should not be used alone to predict injury or read through universal thresholds.',
+    curatorNote:
+      'Read in full (open access). Two-sided: the pooled link was positive (g 0.35, 95% CI 0.16 to 0.54, I² 95.8%), yet it is listed as a critique for its conclusion. The p = 0.25 is in the results, not the abstract: rolling against exponentially weighted calculation made no significant difference (g 0.38 and 0.26). It calls 0.8 to 1.3 and above 1.5 heuristics. No erratum or notice in the record.',
+    foundBy: ['epmc-training-load', 'epmc-training-load-7', 'pubmed-training-load'],
+  },
+  '32125672': {
+    id: 'wang-2020-acwr-lessons',
+    topics: ['training-load'],
+    role: 'critique',
+    read: 'abstract-only',
+    design: 'narrative-review',
+    assessedAs: 'opinion',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Narrative methods review, so it starts at very low, which is the floor. It is also indirect: it concerns activity and injury research in athletes, not knee rehab.',
+    population: 'no participants (a methods review of workload-ratio studies in athletes)',
+    takeaway:
+      'This review argues against using the ratio, saying a ratio can misrepresent changes in activity, that exponentially weighted averages have a starting-load problem, and that the injury studies behind it carry analytic flaws such as confounding.',
+    curatorNote:
+      'New in this batch. Its abstract names a problem with the app’s own method: exponentially weighted averages need a starting load. The app seeds at zero with a bias correction and stays quiet for 35 days (PROGRAM-QUESTIONS 162b); whether that answers the objection was not checked, because the text is closed. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-n17-training-load-lessons'],
+  },
+  '33036995': {
+    id: 'dalen-lorentsen-2021-acwr-trial',
+    topics: ['training-load'],
+    role: 'critique',
+    read: 'abstract-only',
+    design: 'rct',
+    assessedAs: 'randomized',
+    indirect: true,
+    imprecise: false,
+    grade: 'moderate',
+    gradeBasis:
+      'Cluster randomized trial, so it starts at high. Down one level for indirectness: uninjured elite youth footballers and a health-problem prevalence outcome, not knee rehab. A single trial but a large one (482 players, 34 teams), so no imprecision downgrade. Result: moderate.',
+    population: '482 elite youth footballers of both sexes in 34 teams over a 10-month season',
+    takeaway:
+      'In a cluster-randomized trial of 34 elite youth football teams, coaches who planned a season’s training by published ratio principles saw no fewer player health problems than coaches who planned as usual.',
+    curatorNote:
+      'New in this batch: the only randomized test of managing training by the ratio found by these searches. It tested coaches planning by the ratio, not a warning shown to one athlete, and its outcome was any health problem, not injury alone. Its moderate grade is the rule’s (a large trial); every observational study here grades very low. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-n17-training-load-rct', 'epmc-n17-training-load-since-2021'],
+  },
+  '34052983': {
+    id: 'nakaoka-2021-acwr-runners',
+    topics: ['training-load'],
+    role: 'critique',
+    read: 'abstract-only',
+    design: 'cohort',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Secondary analysis of three prospective cohorts, so it starts at low. Down one level for indirectness: uninjured recreational runners and running-injury incidence, not knee rehab. Result: very low.',
+    population: '435 Dutch runners followed for 18 to 65 weeks in three cohorts',
+    takeaway:
+      'In 435 Dutch runners, a higher ratio went with a lower, not higher, chance of running injury, and the exponentially weighted version of the ratio gave sparse results with no significant association.',
+    curatorNote:
+      'New in this batch: the only kept study in runners, and its abstract reports on an exponentially weighted ratio in them. Its windows (2 weeks against 4 to 12) and its load (hours or kilometres, not RPE times minutes) differ from the app’s. It contradicts the direction the warning assumes, so it sits with the critiques. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-n17-training-load-since-2021'],
+  },
+
+  // ---------------------------------------------------------------- session-rpe
+  '11708692': {
+    id: 'foster-2001-session-rpe',
+    topics: ['session-rpe'],
+    role: null,
+    read: 'abstract-only',
+    design: 'cross-sectional',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Validation study against a heart-rate method, so it starts at low. Down one level for indirectness: uninjured people cycling or practicing basketball, not knee rehab. Result: very low. The abstract gives no participant numbers, so imprecision could not be judged.',
+    population: 'people doing steady and interval cycling, and basketball players in practice (the abstract gives no numbers)',
+    takeaway:
+      'Session scores built from one overall effort rating tracked heart-rate-based scores consistently during steady cycling, interval cycling and basketball practice, though they ran higher in absolute terms.',
+    curatorNote:
+      'The origin of the app’s training load (RPE times minutes). The abstract does not spell out the multiplication; Hulin 2014’s abstract does. It validates the score against heart rate in cycling and basketball, not in lifting or in an injured knee. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-session-rpe'],
+  },
+  '15142026': {
+    id: 'day-2004-session-rpe-resistance',
+    topics: ['session-rpe'],
+    role: null,
+    read: 'abstract-only',
+    design: 'diagnostic-accuracy',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: true,
+    grade: 'very low',
+    gradeBasis:
+      'Measurement-reliability study, so it starts at low. Down one level for indirectness: healthy young adults lifting, not knee rehab. A single small study (19 people) would also qualify for imprecision, but very low is the floor.',
+    population: '19 young adults (9 men, 10 women) lifting at three intensities, each twice',
+    takeaway:
+      'In 19 young adults, a single effort rating given 30 minutes after a lifting session was repeatable across two visits and rose with the load lifted, even when fewer repetitions were done.',
+    curatorNote:
+      'Supports one rating for a whole lifting session, as the app’s Finish screen asks. The rating here came 30 minutes after the session; the app asks at Finish. MEDLINE tags it a randomized trial, but the abstract describes a repeated reliability study and no randomized comparison, so it is read as one. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-session-rpe-5', 'epmc-n17-session-rpe-resistance'],
+  },
+  '29163016': {
+    id: 'haddad-2017-session-rpe-review',
+    topics: ['session-rpe'],
+    role: null,
+    read: 'abstract-only',
+    design: 'narrative-review',
+    assessedAs: 'opinion',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Narrative review with a literature search but no stated quality appraisal, so it starts at very low, which is the floor. It is also indirect: uninjured athletes of many sports, not knee rehab.',
+    population: 'athletes of any age, sex or level in 36 validity and reliability studies',
+    takeaway:
+      'This review found 36 studies testing the session-RPE method and concluded it is valid and reliable across many sports, ages and levels, usable on its own though some advise pairing it with heart rate.',
+    curatorNote:
+      'The broadest check found on the app’s load measure; its advice to pair the rating with heart rate fits showing the heart-rate load beside it. All 36 studies are in athletes; none is in injury rehab. Its full text is open, but the takeaway rests on the abstract alone. No erratum or notice in the record.',
+    foundBy: ['epmc-session-rpe-4', 'epmc-session-rpe-5'],
+  },
+  '29288436': {
+    id: 'mclaren-2018-internal-external-load',
+    topics: ['session-rpe'],
+    role: null,
+    read: 'abstract-only',
+    design: 'meta-analysis',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Meta-analysis of observational studies with no GRADE rating reported, so it starts at low. Down one level for indirectness: uninjured team-sport athletes and running loads, not knee rehab or lifting. Result: very low.',
+    population: '295 team-sport athletes in 13 studies (10,418 session observations)',
+    takeaway:
+      'Pooling 13 team-sport studies, session-RPE load rose with distance covered and accelerometer load, with moderate to very large correlations that were weaker in sessions built around one kind of training than in mixed sessions.',
+    curatorNote:
+      'Shows the app’s load measure tracks work actually done in field sport, and less tightly in sessions devoted to one kind of training. Its external loads are running and accelerometer measures, so it says nothing direct about lifting. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-session-rpe-trimp'],
+  },
+
+  // ---------------------------------------------------------------- koos
+  '9699158': {
+    id: 'roos-1998-koos-development',
+    topics: ['koos'],
+    role: null,
+    read: 'abstract-only',
+    design: 'cohort',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Clinical validation study, so it starts at low. Down one level for indirectness: a post-surgical ACL population, not a non-operative multi-ligament sprain. Result: very low. The abstract gives no participant number, so imprecision could not be judged.',
+    population: 'patients having ACL reconstruction (the abstract gives no number)',
+    takeaway:
+      'The developers built the KOOS as a self-completed questionnaire covering five separately assessed areas and reported it reliable, valid and responsive to surgery and physical therapy in patients having ACL reconstruction.',
+    curatorNote:
+      'The origin of the questionnaire the app tracks on Progress. It was validated around ACL surgery, not in a knee managed without surgery. Abstract only. The record lists two 2016 comments in Acta Orthopaedica and no erratum or notice.',
+    foundBy: ['epmc-koos-development'],
+  },
+  '14613558': {
+    id: 'roos-2003-koos-overview',
+    topics: ['koos'],
+    role: null,
+    read: 'full-text',
+    design: 'narrative-review',
+    assessedAs: 'opinion',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Narrative overview by the questionnaire’s developers, so it starts at very low, which is the floor. It is also indirect: surgical knee populations (ACL reconstruction, meniscectomy, knee replacement), not a non-operative multi-ligament sprain.',
+    population: 'people with knee injury or knee osteoarthritis in the validation studies the developers summarize',
+    takeaway:
+      'The developers describe the KOOS as 42 items in five subscales, each scored 0 to 100 with 100 meaning no knee problems and no total score, and suggest a change of 8 to 10 points may matter clinically.',
+    curatorNote:
+      'Read in full (open access). The scoring matches the app’s: items 0 to 4, five subscales of 9, 7, 17, 5 and 4 items, 0 to 100, no total. One difference: this paper scores a subscale with two or fewer items missing; the app scores with at least half answered (PROGRAM-QUESTIONS 158), which is looser for Pain, Symptoms and ADL. The 8 to 10 points is the developers’ suggestion. No erratum or notice.',
+    foundBy: ['epmc-koos-development'],
+  },
+  '27012756': {
+    id: 'collins-2016-koos-measurement',
+    topics: ['koos'],
+    role: null,
+    read: 'abstract-only',
+    design: 'meta-analysis',
+    assessedAs: 'observational',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'Meta-analysis of measurement-property studies appraised with the COSMIN checklist, with no GRADE rating reported, so it starts at low. Down one level for indirectness: a mixed population of knee injuries and osteoarthritis, not a non-operative multi-ligament sprain. Result: very low.',
+    population: 'people with knee injuries or knee osteoarthritis in 37 papers',
+    takeaway:
+      'Pooling 37 papers, the KOOS showed adequate reliability and validity in knee injury and osteoarthritis, its five-part structure was unclear, and in younger people a subscale change under about 14 to 20 points may be measurement noise.',
+    curatorNote:
+      'The best check on how far to trust a KOOS trend: for one person, a subscale move smaller than about 14 to 20 points may be noise, which is larger than the 8 to 10 points Roos 2003 suggests as meaningful. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-koos-validation'],
+  },
+  '20660401': {
+    id: 'frobell-2010-kanon-trial',
+    topics: ['koos'],
+    role: null,
+    read: 'abstract-only',
+    design: 'rct',
+    assessedAs: 'randomized',
+    indirect: true,
+    imprecise: false,
+    grade: 'moderate',
+    gradeBasis:
+      'Randomized trial, so it starts at high. Down one level for indirectness: an acute isolated ACL tear and a question about when to operate, not a non-operative multi-ligament sprain. A single trial of 121 people whose confidence interval (about 7 points either way) is narrower than the change the KOOS developers call meaningful, so no imprecision downgrade. Result: moderate.',
+    population: '121 young, active adults with an acute ACL tear',
+    takeaway:
+      'In 121 young active adults with a fresh ACL tear, rehabilitation with surgery only if later needed improved a four-subscale KOOS average over two years as much as rehabilitation plus early reconstruction.',
+    curatorNote:
+      'Shows the KOOS used as the main outcome of a rehabilitation-first trial: both groups gained about 39 points in two years, and 23 of 59 in the rehabilitation-first group later had surgery. The record lists one erratum (N Engl J Med 2010;363(9):893) whose text is not in the record and was not read, and nine published comments. Abstract only.',
+    foundBy: ['epmc-koos-as-primary-outcome-in'],
+  },
+}
+
+// A verified paper from the earlier list that this stage does not place among the 20: curated in
+// full so a later stage can place it if it wants a "background" role.
+export const optionalPapers = {
+  '2246166': {
+    id: 'morton-1990-impulse-response',
+    topics: ['training-load'],
+    role: 'supporting',
+    read: 'abstract-only',
+    design: 'case-series',
+    assessedAs: 'opinion',
+    indirect: true,
+    imprecise: false,
+    grade: 'very low',
+    gradeBasis:
+      'A modeling paper checked against measured running performance in an unstated number of people, so it is read as a case series and starts at very low, which is the floor. It is also indirect: running performance in uninjured people, not injury or knee rehab.',
+    population: 'athletes and non-athletes whose running performance was modeled (the abstract gives no number)',
+    takeaway:
+      'This paper models performance as fitness minus fatigue, both raised by each quantified dose of training and both fading exponentially without it, and reports that predictions tracked measured running performance.',
+    curatorNote:
+      'Background, not a test of the ratio: it says nothing about injury. Gabbett 2016 likens chronic load to fitness and acute load to fatigue, citing an earlier Banister paper, not this one. The app’s heart-rate load uses a weighting credited to Banister; the abstract does not give that formula, so it was not checked. Abstract only. No erratum or notice in the record.',
+    foundBy: ['epmc-training-load-trimp-2'],
+  },
+}
+
+export const retagExisting = [
+  {
+    id: 'piussi-2022-pro-cutoffs',
+    addTopics: ['koos'],
+    why: 'Its takeaway already names the KOOS Sport/Rec and QOL subscales: no cut-off on them separated patients who had a second ACL injury. Read in full when it was curated. It is the reason KOOS informs and never gates.',
+  },
+  {
+    id: 'losciale-2020-hop-association',
+    addTopics: ['koos'],
+    why: 'Its takeaway already names the KOOS: hop tests related only fairly to it across studies after ACL reconstruction, so the hop gates and a KOOS trend can disagree.',
+  },
+  {
+    id: 'buckthorpe-2019-late-stage-rehab',
+    addTopics: ['training-load'],
+    role: 'supporting',
+    why: 'Its takeaway already names chronic training load, to be rebuilt before return to sport after ACL reconstruction: the only knee-rehab entry that speaks to the longer rate. It does not mention the ratio; a judgment call.',
+  },
+]
+
+export const critiqueSentence =
+  'The acute:chronic workload ratio behind this warning is contested in published research: some studies link its spikes to injury, while the papers listed here dispute its statistics, its value as a predictor, or the benefit of managing training by it.'
+
+/** For a stage that keeps only the earlier four critiques (Impellizzeri 2020 and 2021, Lolli 2019, Ding 2026). */
+export const critiqueSentenceIfEarlierFourOnly =
+  'The acute:chronic workload ratio behind this warning is contested in published research: some studies link its spikes to injury, while the papers listed here argue its statistics are flawed or conclude it should not be used alone to predict injury.'
+
+export const critiqueIds = ['32502973', '33332011', '29101104', '42662491', '32125672', '33036995', '34052983']
+export const critiqueIdsEarlierFour = ['32502973', '33332011', '29101104', '42662491']
+
+/** Which clause of the sentence each critique supports, from what was read. */
+export const critiqueClauseSupport = {
+  'some studies link its spikes to injury': ['23962877 Hulin 2014', '28003238 Murray 2017', '31691167 Griffin 2020', '42662491 Ding 2026 (its pooled association)'],
+  'dispute its statistics': ['32502973 Impellizzeri 2020', '29101104 Lolli 2019 (title)', '33332011 Impellizzeri 2021', '32125672 Wang 2020'],
+  'dispute its value as a predictor': ['33332011 Impellizzeri 2021', '42662491 Ding 2026 (not alone)', '34052983 Nakaoka 2021 (runners: inverse, and none for the exponentially weighted version)', '32125672 Wang 2020'],
+  'dispute the benefit of managing training by it': ['33036995 Dalen-Lorentsen 2021 (trial)', '32502973 Impellizzeri 2020'],
+}
+
+/** Looked at and not kept: ready for `seen` (one sentence, at most 30 words, naming the fetched first author and year). */
+export const consideredNotKept = [
+  { pmid: '26701923', why: 'Blanch 2016, the return-to-play paper behind the 0.8 to 1.3 guide, carries a 2019 correction that could not be read, so it waits for full-text access.' },
+  { pmid: '26511006', why: 'Hulin 2016, a rugby league cohort on the workload ratio, was read and left out because Hulin 2014 and Gabbett 2016 already carry the supporting cohorts.' },
+  { pmid: '32572824', why: 'Andrade 2020, a systematic review of the workload ratio and time-loss injury, was read and left out because Griffin 2020 and Ding 2026 already cover the reviews.' },
+  { pmid: '32158285', why: 'Maupin 2020, a systematic review of workload ratios and injury, was read and left out because Griffin 2020 and Ding 2026 already cover the reviews.' },
+  { pmid: '41029871', why: 'Qin 2025, a meta-analysis of single-arm cohorts on the workload ratio, was read and left out because its pooled injury percentages are hard to interpret.' },
+  { pmid: '29807930', why: 'Windt 2019, the editorial reply on mathematical coupling, has no abstract and a closed text, so nothing beyond its title could be read.' },
+  { pmid: '27535989', why: 'Soligard 2016, the Olympic consensus on load and injury, was read and left out because its abstract does not mention the workload ratio.' },
+  { pmid: '33400216', why: 'Kalkhoven 2021, a review of causal pathways from training load to injury, was read and left out because its abstract does not name the workload ratio.' },
+  { pmid: '27222309', why: 'Menaspà 2017, a letter questioning rolling averages for training load, has no abstract and a closed text, so nothing beyond its title could be read.' },
+  { pmid: '31672929', why: 'Coyne 2019, a case study on mathematical coupling in the workload ratio, was seen by title only and not read.' },
+  { pmid: '30792258', why: 'Bowen 2020, a football cohort linking workload-ratio spikes to injury, was seen by title only, since Hulin 2014 and Murray 2017 carry the cohorts.' },
+  { pmid: '27450360', why: 'Bowen 2017, a youth football cohort on accumulated workloads and the ratio, was seen by title only, since Hulin 2014 and Murray 2017 carry the cohorts.' },
+  { pmid: '32741326', why: 'Impellizzeri 2020, part 1 of a two-part commentary on training load and injury, was seen by title only, since two Impellizzeri critiques are already curated.' },
+  { pmid: '32991699', why: 'Impellizzeri 2020, part 2 of a commentary on training load and injury, was seen by title only, and it carries a 2021 erratum.' },
+  { pmid: '38291782', why: 'Cloosterman 2024 compares ways of calculating load change in runners without an injury outcome, so it was read and left out.' },
+  { pmid: '34849538', why: 'Wang 2022, a cohort of children on the workload ratio and injury, was read and left out because children’s activity is too far from this program.' },
+  { pmid: '33508782', why: 'Foster 2021, a history of 25 years of session RPE, was read and left out because Foster 2001 and Haddad 2017 already cover the method.' },
+  { pmid: '15574104', why: 'Sweet 2004, session RPE in resistance training, was read and left out because Day 2004 covers lifting sessions.' },
+  { pmid: '9662690', why: 'Foster 1998, monitoring training with reference to overtraining, was seen by title only, since Foster 2001 is the method paper.' },
+  { pmid: '29517924', why: 'Ingelsrud 2018, meaningful KOOS change after ACL reconstruction, was read and left out to keep the KOOS topic to four papers; it is the next to add.' },
+  { pmid: '23349407', why: 'Frobell 2013, the five-year follow-up of the KANON trial, was seen by title only, since Frobell 2010 is curated.' },
+  { pmid: '9863983', why: 'Roos 1998, the validation of the Swedish KOOS, was read and left out because the development paper and Collins 2016 cover its measurement properties.' },
+]
+
+/** If Morton 1990 is not placed, its `seen` note needs new words, because "no evidence topic yet" stops being true. */
+export const seenRewrites = [
+  { pmid: '2246166', why: 'Morton 1990, the impulse-response model, was verified but not curated: it says nothing about the workload ratio or injury, so no topic fits it.' },
+]
+
+export const doubts = [
+  'Ding 2026: the label given to this stage says its abstract reports p = 0.25. The abstract fetched from Europe PMC on Dec 25 does not contain that number. It is in the full text’s results, and it is the test of whether the calculation method (rolling against exponentially weighted) changes the association, not a test of the ratio against injury. The pooled association itself was positive and significant (g 0.35, 95% CI 0.16 to 0.54). So Ding is two-sided; it is kept as a critique for its conclusion, and its takeaway states the positive association too.',
+  'The earlier sentence’s last clause, "conclude it does not predict injury on its own", slightly overstates Ding 2026, which found an association and concludes it should not be used as a stand-alone prediction tool. Every other clause is supported for the earlier four. A corrected four-paper sentence is in critiqueSentenceIfEarlierFourOnly.',
+  'Critiques grew from four to seven: Wang 2020 (its abstract names a starting-load problem with exponentially weighted averages, the app’s own method), Dalen-Lorentsen 2021 (the only randomized trial of ratio-guided training found: no benefit) and Nakaoka 2021 (435 runners: the relation ran the other way, and the exponentially weighted version showed none). The sentence was rewritten to cover all seven. If the screen should list only four, use the fallback sentence and critiqueIdsEarlierFour, and give the other three role "critique" without listing them, or leave them out.',
+  'Williams 2017 and Lolli 2019 have no abstract in their records and closed texts (the free author copy of Williams linked from the record returned 403 to this session). Both are title-only. src/rules/trainingLoad.ts credits Williams 2017 for 2 / (N + 1); that attribution is unverified. The record title of Williams 2017 does not mention exponentially weighted averages at all.',
+  'Gabbett 2016: 0.8 to 1.3 and 1.5 or more are in the full text (read), not the abstract. The app reads high strictly above 1.5 while Gabbett’s danger zone is 1.5 or more; not changed here, only noted. Gabbett’s guide figure is redrawn from Blanch and Gabbett 2016 (PMID 26701923), which has a 2019 correction (PMID 31481413) with no text in its record; the free PDF returned 403. Blanch 2016 is therefore not kept.',
+  'Morton 1990 (one of the earlier 17) is not among the 20: it says nothing about the workload ratio, session RPE or KOOS, and the binary role (critique or supporting) would mislabel it. It is curated in optionalPapers in case a later stage wants it; otherwise it stays in seen with the reworded note in seenRewrites. With it placed the total is 21.',
+  'Grades are the rule’s, not a judgment of the argument: the one moderate training-load entry is the Dalen-Lorentsen trial, on the critique side, and every supporting study and every other critique grades very low. A reader could take that as the app weighting one side. Worth a line in PROGRAM-QUESTIONS.',
+  'Day 2004: MEDLINE tags it a randomized controlled trial, but the abstract describes a repeated-measures reliability study with no randomized comparison. It is read as a measurement-reliability study (design diagnostic-accuracy, starting low), as Clark 2019 is. The alternative, design rct with a startReason, gives the same grade (very low).',
+  'Impellizzeri 2021 is stored as design cohort (a reanalysis of published observational data). Reading it as expert-opinion would give the same grade. The abstract does not name the dataset.',
+  'Frobell 2010: imprecise is false (121 people, a confidence interval of about 7 points either way), giving moderate. The stricter reading (a single trial of modest size, imprecise true) gives low. Its record lists an erratum (N Engl J Med 2010;363(9):893) with no id and no text; it was not read, so the digest will keep printing it until someone with access reads it.',
+  'Haddad 2017 is stored as a narrative review. It reports a database search and inclusion rules, so systematic-review (starting low) is arguable; the grade is very low either way.',
+  'The retag of buckthorpe-2019-late-stage-rehab to training-load is a judgment call: it names chronic training load in knee rehab but never the ratio.',
+  'Out of scope, not fixed: Roos 2003’s full text scores a KOOS subscale when two or fewer items are missing. The app scores when at least half are answered and calls that "the published missing-data rule" (src/rules/koos.ts, PROGRAM-QUESTIONS 158). That matches what the later KOOS scoring guide is said to state, which this stage could not fetch. For Pain, Symptoms and ADL the app is looser than the 2003 paper.',
+  'Out of scope, not fixed: Collins 2016 puts the minimal detectable change of a KOOS subscale at about 14 to 20 points in younger people. If Progress words a smaller move as a trend, it may be describing noise. Not checked against Progress.helpers.',
+  'New search ids carry "n17" so they cannot collide with ids on the three other open branches, which this stage did not read. Two searches returned 0 hits and are marked not worth saving.',
+  'The topic keys training-load, session-rpe and koos are not in the AppRule enum yet, and "title-only" is not in ReadFrom yet: both are for the later stage. The abstract field in this file is for that stage to read only; the repository may not store abstract text (PROGRAM-QUESTIONS 193).',
+  'No kept paper is about people rehabbing a knee ligament injury, so every one is indirect. None of the 20 studies the warning in a single recreational athlete, and none studies the ratio in injury rehab.',
+]

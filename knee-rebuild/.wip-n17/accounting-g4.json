@@ -1,0 +1,6 @@
+[
+  {
+    "key": "full mode, pinned before tester mode > Gates > plain 2026-12-12 gates 1",
+    "why": "Gate 1's clean-weeks item: Session A on Tue Dec 1 is covered only by the Dec 2 morning check, which the fixture logs late on Dec 5 with a red flag ticked. The gates used to drop late checks, so that session read hold (no check); with decision 4 the late check reads for the gates as if saved that morning, and a flagged check reads back off (PROGRAM-QUESTIONS 180). Three lines change: the item's screen detail, the rule's detail, and the miss for 2026-12-01-p1-a (hold to back-off). Count of misses (5 of 12), pass (false) and every other item are unchanged."
+  }
+]

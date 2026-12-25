@@ -1,0 +1,21 @@
+// Fetches Europe PMC core records by PMID. Usage: node fetch-core.mjs <out.json> <pmid>...
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+const [, , outFile, ...pmids] = process.argv
+const store = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : {}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+for (const pmid of pmids) {
+  if (store[pmid]) continue
+  const u = new URL('https://www.ebi.ac.uk/europepmc/webservices/rest/search')
+  u.searchParams.set('query', `EXT_ID:${pmid} AND SRC:MED`); u.searchParams.set('resultType', 'core'); u.searchParams.set('format', 'json')
+  let j = null
+  for (let a = 0; a < 4 && j === null; a++) {
+    await sleep(350 + a * 1500)
+    try { const r = await fetch(u.toString(), { headers: { accept: 'application/json' } }); if (!r.ok) throw new Error(String(r.status)); j = await r.json() } catch (e) { if (a === 3) throw e }
+  }
+  const rec = j.resultList?.result?.[0]
+  if (!rec || rec.pmid !== pmid) { console.error(`NO RECORD for ${pmid} (hitCount ${j.hitCount})`); store[pmid] = null; continue }
+  store[pmid] = { fetchedAt: new Date().toISOString(), url: u.toString(), hitCount: j.hitCount, record: rec }
+  writeFileSync(outFile, JSON.stringify(store, null, 1))
+}
+writeFileSync(outFile, JSON.stringify(store, null, 1))
+console.log('stored', Object.keys(store).length)
