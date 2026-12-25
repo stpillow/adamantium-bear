@@ -1,6 +1,6 @@
 # The iPhone app
 
-The same app, wrapped by Capacitor 9 and bundled into an iPhone app, with one thing the web app can't do: an alert when the rest is up with the phone locked. This build is for Shawn's phone only (PROGRAM-QUESTIONS 290). The plan behind it is [domain-and-ios-plan.md](domain-and-ios-plan.md); Apple Health is the next step, not in this build.
+The same app, wrapped by Capacitor 9 and bundled into an iPhone app, with two things the web app can't do: an alert when the rest is up with the phone locked, and reading Apple Health. This build is for Shawn's phone only (PROGRAM-QUESTIONS 290). The plan behind it is [domain-and-ios-plan.md](domain-and-ios-plan.md).
 
 **Not yet built in Xcode or run on a phone.** It was written on Linux. The last section lists what only a phone can prove.
 
@@ -35,7 +35,7 @@ The same app, wrapped by Capacitor 9 and bundled into an iPhone app, with one th
    npm run ios:open
    ```
 
-3. In Xcode: click **App** in the left column, then **Signing & Capabilities**. Tick *Automatically manage signing* and choose your team (your name). If Xcode says the identifier `com.shawnpillow.knee` is taken, add a word to its end.
+3. In Xcode: click **App** in the left column, then **Signing & Capabilities**. Tick *Automatically manage signing* and choose your team (your name). The HealthKit capability is already in the list. If Xcode says the identifier `com.shawnpillow.knee` is taken, add a word to its end.
 4. Plug in the phone, choose it at the top of the window, press **Run**. The first time, the phone asks for two things: Developer Mode (Settings, Privacy & Security) and trust in your certificate (Settings, General, VPN & Device Management).
 5. On the app's first screen, **import the file** from step 1. Don't tap "Set up this phone": a fresh install with no imported log shows the program as written, with the engine off (PROGRAM-QUESTIONS 291).
 
@@ -46,6 +46,7 @@ To update later, in `knee-rebuild/`: `git pull`, `npm ci`, `npm run ios:sync`, t
 ## What is different from the web app
 
 - **The rest alert** (`src/rules/restAlert.ts` decides when; `src/app/restAlert.ts` asks iOS). It sounds when the timer would read "Go", with the phone locked or another app in front. The first rest asks for permission. The next set or a new rest setting moves it; Skip, Finish, End, Reset and an import take it away. There is none after the session's last set. With the app open there is no banner: the timer is on screen. A Focus can silence it unless Knee is allowed in that Focus.
+- **Apple Health, read on a tap** (`src/app/health.ts` reads; `src/rules/healthImport.ts` decides; PROGRAM-QUESTIONS 293 to 296). More, Import from Apple Health lists the runs, elliptical and rowing workouts from the days a run can be logged for; Log it opens the run logger with the day, miles, time and heart rate filled in, and max pain and effort still to rate. Progress, VO2 max, Check Apple Health offers the watch's newest estimate. Nothing is written to Health, and nothing is saved without a tap. iOS never tells an app that a read was refused: it looks like an empty Health.
 - **Export** writes the file and opens iOS's share sheet through plugins (`src/app/shareFile.ts`).
 - **No server.** It never calls `/api`. Settings has no Account section and More has no Strava import; both wait for M-N1 and M-N2.
 - **No service worker and no update prompt.** An update is a new install.
@@ -68,4 +69,7 @@ Each of these is **unverified** until done:
 - [ ] With notifications turned off for Knee, the runner says so under the timer
 - [ ] Export JSON opens the share sheet, and the file saved to Files imports again
 - [ ] The log is still there after force-quitting the app, and after a second Run from Xcode
+- [ ] More, Import from Apple Health: iOS asks to read workouts, distance and heart rate, and a recent watch run shows with the miles and time the Fitness app gives it
+- [ ] Log it: average and max heart rate match the Fitness app's within a beat or two; after saving, the run reads "Looks already logged"
+- [ ] Progress, VO2 max, Check Apple Health: the number and day match the Health app's
 - [ ] The top and bottom of each screen clear the notch and the home bar; links to papers open in Safari

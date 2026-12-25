@@ -64,7 +64,7 @@ Until step 3 is done the screen says Strava isn't set up and nothing else change
 
 | Platform | Route | Server needed | Works from an iPhone PWA | Verdict |
 |---|---|---|---|---|
-| Apple Health / HealthKit | No web or REST API; on-device only | — | No (needs a native iOS app) | Use a Shortcut ("Find Health Samples" → JSON), Health Auto Export (paid; can write files to iCloud Drive), or the Health app's export.zip (`workout-routes/*.gpx`). File import is the realistic path. |
+| Apple Health / HealthKit | No web or REST API; on-device only | — | No (needs a native iOS app) | **Built Dec 25 in the iPhone app** (docs/ios-app.md), read on a tap. For the web app: use a Shortcut ("Find Health Samples" → JSON), Health Auto Export (paid; can write files to iCloud Drive), or the Health app's export.zip (`workout-routes/*.gpx`). File import is the realistic path. |
 | Garmin Connect | Personal API (launched Oct 21, 2026): self-generated key, pull-only, for your own data; the business program reopened the same day (Starter is push-only, no history) | Yes, to hold the key | Through a function, yes | Best wearable candidate for you alone. |
 | Google Fit REST | Closed to new developers since May 2024, deprecated in 2026 | — | — | Don't. |
 | Fitbit Web API | Turned off Nov 2, 2026 (HTTP 410), replaced by the Google Health API: restricted scopes, OAuth verification and a yearly CASA assessment beyond 100 users; testing-mode refresh tokens expire every 7 days | Yes | Through a function | Personal testing mode only, with re-consent every week. |

@@ -26,6 +26,9 @@ interface Phone {
   /** What the permission question is answered with. */
   answer: string
   shareFails: string | null
+  /** What Apple Health holds; a refused read looks empty too. */
+  workouts: Record<string, unknown>[]
+  vo2: { value: number; startDate: string }[]
 }
 
 let server: StaticServer
@@ -37,11 +40,12 @@ test.afterAll(() => server.close())
 /** The Swift side: records every call and answers it the way the plugins do (their Swift sources, v9). */
 async function asIphone(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const phone = { calls: [] as Call[], permission: 'prompt', answer: 'granted', shareFails: null as string | null }
+    const phone = { calls: [] as Call[], permission: 'prompt', answer: 'granted', shareFails: null as string | null, workouts: [] as Record<string, unknown>[], vo2: [] as { value: number; startDate: string }[] }
     const methods = {
       LocalNotifications: ['checkPermissions', 'requestPermissions', 'schedule', 'cancel', 'removeDeliveredNotificationsById'],
       Filesystem: ['writeFile'],
       Share: ['share'],
+      Health: ['isAvailable', 'requestAuthorization', 'queryWorkouts', 'queryAggregated', 'readSamples'],
     }
     const w = window as unknown as Record<string, unknown>
     w.phone = phone
@@ -51,6 +55,10 @@ async function asIphone(page: Page): Promise<void> {
       if (m.methodName === 'requestPermissions') phone.permission = phone.answer
       if (m.methodName?.endsWith('Permissions')) return { data: { display: phone.permission } }
       if (m.methodName === 'writeFile') return { data: { uri: `file:///cache/${String(m.options?.path)}` } }
+      if (m.methodName === 'isAvailable') return { data: { available: true } }
+      if (m.methodName === 'queryWorkouts') return { data: { workouts: phone.workouts } }
+      if (m.methodName === 'queryAggregated') return { data: { samples: [{ values: { average: 151.4, max: 172 } }] } }
+      if (m.methodName === 'readSamples') return { data: { samples: phone.vo2 } }
       if (m.methodName === 'share' && phone.shareFails) return { error: { message: phone.shareFails } }
       return { data: {} }
     }
@@ -142,7 +150,10 @@ test('a moved log runs the full engine without a server, and the rest alert foll
   const now = () => page.evaluate(() => Date.now())
   await expect.poll(() => pending(page)).not.toBeNull()
 
+  const before = (await pending(page)) ?? 0
   await logASet(page)
+  // The old alert goes before the new one is set, so wait for the new one.
+  await expect.poll(async () => (await pending(page)) ?? 0).toBeGreaterThan(before)
   const first = await pending(page)
   const loggedAt = await now()
   expect(first).toBeGreaterThan(loggedAt)
@@ -234,4 +245,49 @@ test('Export goes through the share sheet, and a closed sheet is not an export',
   await page.goto(`${server.url}/#/more`)
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Import from Strava' })).toHaveCount(0)
+})
+
+test('Apple Health: a run opens the logger filled in, saves once he rates it, and then reads as logged', async ({ page }) => {
+  const asked = await movedIn(page)
+  // 8 pm Monday in New York, already Tuesday in UTC.
+  const run = { platformId: 'W1', workoutType: 'running', duration: 1800, totalDistance: 4989, startDate: '2026-11-03T01:00:00.000Z', endDate: '2026-11-03T01:31:00.000Z', sourceName: 'Apple Watch' }
+  await setPhone(page, { workouts: [run, { ...run, platformId: 'W2', workoutType: 'walking' }] })
+  await page.goto(`${server.url}/#/more`)
+  await page.getByRole('button', { name: 'Import from Apple Health' }).click()
+  await page.getByRole('button', { name: /^Check the last / }).click()
+  await expect(page.getByText(/^Mon.*Nov 2 · .*3\.1/)).toBeVisible()
+  await expect(page.getByText(/^1 other workout left out/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Log it' }).click()
+  await expect(page.getByRole('textbox', { name: /^Average/ })).toHaveValue('151')
+  await expect(page.getByRole('textbox', { name: /^Max(imum)?\b/ }).first()).toHaveValue('172')
+  const save = page.getByRole('button', { name: /first$/ })
+  await expect(save).toBeDisabled()
+  await page.getByRole('group', { name: /pain/i }).getByRole('button', { name: '1', exact: true }).click()
+  await page.getByRole('group', { name: /effort|rpe/i }).getByRole('button', { name: '4', exact: true }).click()
+  await page.getByRole('button', { name: /^Save/ }).click()
+  await expect(page.getByRole('button', { name: 'Log another run' })).toBeVisible()
+
+  await page.evaluate(() => (window.location.hash = '#/health'))
+  await page.getByRole('button', { name: /^Check the last / }).click()
+  await expect(page.getByText(/Looks already logged/)).toBeVisible()
+
+  const asks = (await phone(page)).calls.filter((c) => c.method === 'requestAuthorization').map((c) => c.options)
+  expect(asks).toEqual([{ read: ['workouts', 'distance', 'heartRate'], write: [] }, { read: ['workouts', 'distance', 'heartRate'], write: [] }])
+  const heart = (await phone(page)).calls.find((c) => c.method === 'queryAggregated')?.options
+  expect(heart).toMatchObject({ startDate: run.startDate, endDate: run.endDate })
+  expect(asked).toEqual([])
+})
+
+test('Apple Health: the newest VO2 max is kept for its own day; an empty Health says where to look', async ({ page }) => {
+  await movedIn(page)
+  await page.goto(`${server.url}/#/progress`)
+  const section = page.getByRole('region', { name: 'VO2 max' })
+  await section.getByRole('button', { name: 'Check Apple Health' }).click()
+  await expect(section.getByRole('status')).toContainText('Privacy & Security, Health, Knee')
+  await setPhone(page, { vo2: [{ value: 44.3, startDate: '2026-11-01T15:00:00.000Z' }] })
+  await section.getByRole('button', { name: 'Check Apple Health' }).click()
+  await section.getByRole('button', { name: 'Keep 44' }).click()
+  await expect(section.getByRole('status')).toHaveText('Apple Health has 44, from Nov 1: already here.')
+  await expect(section.getByText('44 — Nov 1')).toBeVisible()
 })
