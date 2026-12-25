@@ -5,7 +5,9 @@ import { defineConfig } from '@playwright/test'
  * serves the same dist/ itself so it can stop the server and change sw.js), on a fresh build served
  * by `vite preview`, the way the phone gets it (service worker and manifest included), never the dev
  * server. Not part of `npm run check`: it needs a browser. @playwright/test is pinned to the
- * Playwright whose Chromium is installed (`npx playwright install chromium` on a machine that has none).
+ * Playwright whose Chromium is installed (`npx playwright install chromium` on a machine that has none;
+ * CI's e2e job runs `npx playwright install --with-deps chromium`, docs/ci.md). Nothing here names a
+ * browser path: Playwright finds the build its own version wants, wherever it was installed.
  */
 const PORT = 4180
 const BASE_URL = `http://127.0.0.1:${PORT}`
@@ -19,7 +21,8 @@ export default defineConfig({
   forbidOnly: true,
   timeout: 180_000,
   expect: { timeout: 10_000 },
-  reporter: [['list']],
+  // On GitHub a failure is also an annotation on the run, beside the list.
+  reporter: process.env['CI'] ? [['list'], ['github']] : [['list']],
   use: {
     baseURL: BASE_URL,
     browserName: 'chromium',

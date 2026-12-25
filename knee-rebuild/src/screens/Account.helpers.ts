@@ -1,4 +1,4 @@
-import type { AccountState, RedeemResult, Role, SignOutResult } from '../app/account.ts'
+import type { AccountAnswer, AccountState, RedeemResult, Role, SignOutResult } from '../app/account.ts'
 
 /*
  * What Settings' Account section shows and says (M-U2; PROGRAM-QUESTIONS 220, 222). Pure: the
@@ -42,11 +42,42 @@ const SETUP_LINE = 'Accounts are half set up on this deployment, so codes can’
 const UNAVAILABLE_LINE = 'The account check didn’t answer. Try again in a minute.'
 const OFFLINE_REDEEM = 'Redeeming a code needs a connection.'
 
+const CHECK_AGAIN = 'so this is the last answer this phone kept. It asks again the next time Settings opens.'
+
+/**
+ * The account check, in words, while it is asked and when it gave no answer (hardening rob-4, auth-3):
+ * shown over the kept answer so a stalled connection reads as one, not as an empty section. Null when
+ * the function answered or nothing was asked. The check runs at launch, on reconnect and when
+ * Settings opens (PROMPT section 7 item 7), so the way to ask again is to open Settings again.
+ */
+export function checkWords(check: AccountState['check']): string | null {
+  switch (check) {
+    case 'pending':
+      return 'Checking the account…'
+    case 'timed-out':
+      return `The account check got no answer in time, ${CHECK_AGAIN}`
+    case 'failed':
+      return `Couldn’t reach the app’s server, ${CHECK_AGAIN}`
+    case undefined:
+      return null
+  }
+}
+
+/**
+ * What Settings' Account section opens on, before the check it starts has answered: the kept answer,
+ * said as being checked, so the section never waits on the network to appear. Offline nothing is
+ * asked, so nothing is pending. With no kept answer there is nothing to show yet: null, as before.
+ */
+export function openingAccount(kept: AccountAnswer | null, online: boolean): AccountState | null {
+  if (kept === null) return null
+  return online ? { answer: kept, from: 'cache', online, check: 'pending' } : { answer: kept, from: 'cache', online }
+}
+
 export type AccountView =
   | { kind: 'hidden' }
   | { kind: 'note'; line: string }
-  | { kind: 'signed-out'; canRedeem: boolean; note: string | null }
-  | { kind: 'signed-in'; line: string; note: string; canSignOut: boolean }
+  | { kind: 'signed-out'; canRedeem: boolean; note: string | null; check?: string }
+  | { kind: 'signed-in'; line: string; note: string; canSignOut: boolean; check?: string }
 
 /**
  * What the section shows. Hidden when this deployment has no accounts, or nothing is known yet (so a
@@ -57,16 +88,27 @@ export function accountView(state: AccountState): AccountView {
   if (answer === null || !answer.configured) return { kind: 'hidden' }
   if (answer.problem === 'setup') return { kind: 'note', line: SETUP_LINE }
   if (answer.problem === 'unavailable') return { kind: 'note', line: UNAVAILABLE_LINE }
+  // While the check is asked, Sign out and Redeem wait for it: its answer would otherwise land on top of theirs.
+  const settled = state.check !== 'pending'
+  const words = checkWords(state.check)
+  const check = words === null ? {} : { check: words }
   if (answer.signedIn && answer.name && answer.role) {
-    return { kind: 'signed-in', line: `Signed in as ${answer.name}, ${roleWords(answer.role)}.`, note: from === 'cache' ? SIGNED_IN_NOTE + FROM_CACHE : SIGNED_IN_NOTE, canSignOut: online }
+    return {
+      kind: 'signed-in',
+      line: `Signed in as ${answer.name}, ${roleWords(answer.role)}.`,
+      note: from === 'cache' ? SIGNED_IN_NOTE + FROM_CACHE : SIGNED_IN_NOTE,
+      canSignOut: online && settled,
+      ...check,
+    }
   }
-  return { kind: 'signed-out', canRedeem: online, note: online ? null : OFFLINE_REDEEM }
+  return { kind: 'signed-out', canRedeem: online && settled, note: online ? null : OFFLINE_REDEEM, ...check }
 }
 
 /** Why a Redeem didn't sign in, in words. */
 export function redeemWords(result: RedeemResult): string | null {
   if (result.ok) return null
   if (result.status === 'network') return 'Couldn’t reach the app’s server. Check the connection and try again.'
+  if (result.status === 'timeout') return 'The app’s server didn’t answer in time. Check the connection and try again.'
   if (result.problem === 'setup') return SETUP_LINE
   if (result.problem === 'unavailable') return UNAVAILABLE_LINE
   if (result.status === 401) return 'That code didn’t work. Check each character and try again.'

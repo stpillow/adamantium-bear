@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { PEPPER_CHECK_KEY, accountById, findByCodeHash, listAccounts, mintAccount, readMeta, recordAttempt, revokeAccount, type Db, type MakeSql, liveDb, forgetLiveDb } from './_accounts.ts'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PEPPER_CHECK_KEY, accountById, endSessions, findByCodeHash, listAccounts, mintAccount, readMeta, recodeAccount, recordAttempt, restoreAccount, revokeAccount, type Db, type MakeSql, liveDb, forgetLiveDb } from './_accounts.ts'
 import { checkSymbol, formatCode, hashCode, pepperCheck } from './_code.ts'
 import { PER_CLIENT_LIMIT, handle } from './auth.ts'
 import { seal, sealSession, unseal, type AuthEnv } from './_session.ts'
@@ -25,6 +25,19 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   await db.reset()
+})
+
+
+/** What the functions logged in a test: every console.error line, as its arguments. The line itself is kept off the test output. */
+let logged: unknown[][] = []
+beforeEach(() => {
+  logged = []
+  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    logged.push(args)
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 type Opts = { method?: string; cookie?: string; headers?: Record<string, string>; body?: string; ip?: string }
@@ -64,15 +77,26 @@ describe('me', () => {
     expect(await res.json()).toEqual({ configured: true, signedIn: true, name: 'Alex', role: 'tester' })
     expect(res.headers.getSetCookie()).toEqual([])
   })
-  it('takes GET only', async () => {
-    expect((await call(request('me', { method: 'POST' }))).status).toBe(405)
+  it('takes GET only, and a refusal names it in Allow (RFC 9110 15.5.6), without the database', async () => {
+    for (const method of ['POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS']) {
+      const res = await call(request('me', { method }), ENV, NOW, noDb)
+      expect([res.status, res.headers.get('allow')], method).toEqual([405, 'GET'])
+    }
+  })
+  it('redeem and sign-out take POST only, and say so in Allow', async () => {
+    for (const action of ['redeem', 'sign-out']) {
+      for (const method of ['GET', 'PUT', 'DELETE']) {
+        const res = await call(request(action, { method }), ENV, NOW, noDb)
+        expect([res.status, res.headers.get('allow')], `${method} ${action}`).toEqual([405, 'POST'])
+      }
+    }
   })
   it('re-issues a session older than 30 days, so a phone in use stays signed in', async () => {
     await addTester()
     const res = await call(request('me', { cookie: `kr_session=${await sealSession('t1', ENV, NOW - 31 * 86400)}` }))
     const renewed = sessionOf(res)
     expect(renewed).toBeDefined()
-    expect(await unseal(renewed!.split(';')[0]!.slice('kr_session='.length), ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')).toEqual({ k: 's', sub: 't1', iat: NOW, gen: 1 })
+    expect(await unseal(renewed!.split(';')[0]!.slice('kr_session='.length), ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')).toEqual({ k: 's', sub: 't1', iat: NOW, gen: 1, ep: 0 })
     const young = await call(request('me', { cookie: `kr_session=${await sealSession('t1', ENV, NOW - 29 * 86400)}` }))
     expect(young.headers.getSetCookie()).toEqual([])
   })
@@ -133,6 +157,45 @@ describe('redeem', () => {
     expect(res.headers.getSetCookie()).toEqual([])
   })
 
+  it('a recode ends every session the old code made: me reads signed out, and the new code signs in at the new epoch (PROGRAM-QUESTIONS 216)', async () => {
+    await addTester()
+    const safari = jar(await redeem(TESTER))
+    const homeScreen = jar(await redeem(TESTER, { ip: '198.51.100.4' }))
+    expect(await recodeAccount(db, 't1', await hashCode(ENV.AUTH_CODE_PEPPER!, OTHER))).toBe(true)
+    expect((await redeem(TESTER, {}, ENV, NOW + 1)).status).toBe(401)
+    for (const c of [safari, homeScreen]) {
+      const res = await call(request('me', { cookie: c }), ENV, NOW + 2)
+      expect(await res.json()).toEqual({ configured: true, signedIn: false })
+      expect(res.headers.getSetCookie()).toEqual([])
+    }
+    const again = await redeem(OTHER, { cookie: safari }, ENV, NOW + 3)
+    expect(again.status).toBe(200)
+    // The same account signing back in keeps its Strava cookie.
+    expect(again.headers.getSetCookie().some((c) => c.startsWith('kr_strava='))).toBe(false)
+    expect(await unseal(jar(again).slice('kr_session='.length), ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')).toEqual({ k: 's', sub: 't1', iat: NOW + 3, gen: 1, ep: 1 })
+    expect(await (await call(request('me', { cookie: jar(again) }), ENV, NOW + 4)).json()).toEqual({ configured: true, signedIn: true, name: 'Alex', role: 'tester' })
+  })
+
+  it('endSessions signs every context out and leaves the code working; a re-issued session keeps its epoch', async () => {
+    await addTester()
+    const before = jar(await redeem(TESTER))
+    expect(await endSessions(db, 't1')).toBe(true)
+    expect(await (await call(request('me', { cookie: before }), ENV, NOW + 1)).json()).toEqual({ configured: true, signedIn: false })
+    const after = jar(await redeem(TESTER, {}, ENV, NOW + 2))
+    const later = NOW + 31 * 86400
+    const renewed = jar(await call(request('me', { cookie: after }), ENV, later))
+    expect(await unseal(renewed.slice('kr_session='.length), ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')).toEqual({ k: 's', sub: 't1', iat: later, gen: 1, ep: 1 })
+    expect(await (await call(request('me', { cookie: renewed }), ENV, later + 1)).json()).toEqual({ configured: true, signedIn: true, name: 'Alex', role: 'tester' })
+  })
+
+  it('the app’s own Sign out stays per context: the other context’s session carries on', async () => {
+    await addTester()
+    const safari = jar(await redeem(TESTER))
+    const homeScreen = jar(await redeem(TESTER, { ip: '198.51.100.4' }))
+    expect((await call(post('sign-out', {}, { cookie: safari }))).status).toBe(200)
+    expect(await (await call(request('me', { cookie: homeScreen }))).json()).toEqual({ configured: true, signedIn: true, name: 'Alex', role: 'tester' })
+  })
+
   it('says the same words whether a code is unknown, revoked, mistyped or a closed bootstrap code', async () => {
     await addTester()
     await addTester('t2', OTHER, 'Sam')
@@ -148,6 +211,23 @@ describe('redeem', () => {
       bodies.push(await res.json())
     }
     for (const b of bodies) expect(b).toEqual({ error: 'That code didn’t work. Check it and try again.' })
+  })
+
+  it('a code that can’t be one (not a code, a mistyped character) is refused before the database is touched, and uses up no try', async () => {
+    await addTester()
+    const typo = `${TESTER.slice(0, 5)}${TESTER[5] === '2' ? '3' : '2'}${TESTER.slice(6)}`
+    for (const bad of ['not a code', typo, formatCode(typo), '', 'x'.repeat(64), TESTER.slice(0, 15)]) {
+      const res = await call(post('redeem', { code: bad }), ENV, NOW, noDb)
+      expect(res.status, bad).toBe(401)
+      expect(await res.json(), bad).toEqual({ error: 'That code didn’t work. Check it and try again.' })
+      expect(res.headers.getSetCookie(), bad).toEqual([])
+    }
+    // Through the real database too: no statement runs and no attempt is recorded, so 50 typos leave all 10 tries.
+    const before = db.statements
+    for (let i = 0; i < 50; i++) expect((await redeem(typo)).status).toBe(401)
+    expect(db.statements).toBe(before)
+    expect(await db.query('SELECT 1 FROM auth_attempts')).toEqual([])
+    expect((await redeem(TESTER)).status).toBe(200)
   })
 
   it('refuses another origin, a missing origin from another site, and a body that isn’t JSON, before the database', async () => {
@@ -246,6 +326,20 @@ describe('redeem', () => {
     forgetLiveDb()
   })
 
+  it('a database that times out is the same 503 on me and on redeem, never a hang or a 500', async () => {
+    forgetLiveDb()
+    const make: MakeSql = () => ({ query: () => Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError')) })
+    const slow = () => liveDb(ENV.DATABASE_URL!, make)
+    const unavailable = { error: 'Accounts can’t be checked right now. Try again in a minute.', problem: 'unavailable' }
+    const me = await call(request('me', { cookie: `kr_session=${await sealSession('t1', ENV, NOW)}` }), ENV, NOW, slow)
+    expect(me.status).toBe(503)
+    expect(await me.json()).toEqual(unavailable)
+    const res = await call(post('redeem', { code: TESTER }), ENV, NOW, slow)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual(unavailable)
+    forgetLiveDb()
+  })
+
   it('a different account taking over a context forgets the Strava cookie; the same account or a first sign-in keeps it', async () => {
     await addTester()
     await addTester('t2', OTHER, 'Sam')
@@ -317,6 +411,21 @@ describe('the bootstrap code', () => {
     expect((await listAccounts(db)).length).toBe(1)
   })
 
+  it('a revoked admin’s code redeems nothing, a fresh bootstrap code makes no second admin, and a restore brings the first back', async () => {
+    const first = await redeem(BOOT, {}, env)
+    const session = jar(first)
+    const [admin] = await listAccounts(db)
+    await revokeAccount(db, admin!.id, NOW + 1)
+    expect((await redeem(BOOT, {}, ENV, NOW + 2)).status).toBe(401)
+    expect((await redeem(OTHER, {}, { ...ENV, AUTH_BOOTSTRAP_CODE: OTHER }, NOW + 3)).status).toBe(401)
+    expect(await (await call(request('me', { cookie: session }), ENV, NOW + 4)).json()).toEqual({ configured: true, signedIn: false })
+    expect(await restoreAccount(db, admin!.id)).toBe(true)
+    expect(await (await redeem(BOOT, {}, ENV, NOW + 5)).json()).toEqual({ configured: true, signedIn: true, name: 'Shawn', role: 'admin' })
+    // The session from before the revoke opens again too: a restore undoes the revoke, nothing more.
+    expect(await (await call(request('me', { cookie: session }), ENV, NOW + 6)).json()).toEqual({ configured: true, signedIn: true, name: 'Shawn', role: 'admin' })
+    expect((await listAccounts(db)).length).toBe(1)
+  })
+
   it('an unset or malformed bootstrap code creates nothing', async () => {
     expect((await redeem(BOOT, {}, ENV)).status).toBe(401)
     expect((await redeem(BOOT, {}, { ...ENV, AUTH_BOOTSTRAP_CODE: 'nonsense' })).status).toBe(401)
@@ -382,6 +491,17 @@ describe('what the function never says', () => {
       }
     }
     expect(await accountById(db, 't1')).not.toBeNull()
+    // None of it is an unexpected error, so none of it is logged: a wrong code, a sign-out and an unknown action are answers.
+    expect(logged).toEqual([])
+  })
+
+  it('a database failure is logged as one fixed line: where, and the error’s class, never the database’s address or the code', async () => {
+    const failing = () => Promise.reject(new Error(`could not reach ${ENV.DATABASE_URL} for ${TESTER} from ${IP}`))
+    expect((await call(post('redeem', { code: TESTER }), ENV, NOW, failing)).status).toBe(503)
+    expect((await call(request('me', { cookie: `kr_session=${await sealSession('t1', ENV, NOW)}` }), ENV, NOW, failing)).status).toBe(503)
+    expect(logged).toEqual([['kr', 'redeem', 'Error'], ['kr', 'session', 'Error']])
+    const text = JSON.stringify(logged)
+    for (const secret of [ENV.AUTH_COOKIE_KEY!, ENV.AUTH_CODE_PEPPER!, ENV.DATABASE_URL!, 'dbsecret', 'neon', 'postgres', TESTER, IP, 'could not reach']) expect(text, secret).not.toContain(secret)
   })
 
   it('a Strava-sealed value under the same key is not a session', async () => {

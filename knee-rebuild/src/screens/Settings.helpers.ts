@@ -303,6 +303,18 @@ export function lastExportWords(lastExportedAt: IsoDateTime | undefined, today: 
   return `Last export: ${days} days ago.`
 }
 
+/**
+ * What the browser says about keeping this phone's log, beside Export: the log is the only copy, and
+ * a browser that hasn't marked it persistent may clear it when space runs short or the app goes long
+ * unused. Null when the browser can't be asked: nothing is said rather than guessed.
+ */
+export function storageKeptWords(persistent: boolean | null): string | null {
+  if (persistent === null) return null
+  return persistent
+    ? 'The browser has marked this phone’s log as kept: it won’t be cleared to make room. An export is still the only copy off this phone.'
+    : 'The browser hasn’t promised to keep this phone’s log: it can be cleared if the phone runs short of space or the app goes long unused. An export is the copy that survives.'
+}
+
 /** "Monday Dec 21": the day a file was written, in the user's time zone; "Monday Dec 21, 2026" when that isn't this year (`today`'s). */
 export function exportedOnWords(exportedAt: IsoDateTime, today: IsoDate, timeZone: string): string {
   const day = exportDay(exportedAt, timeZone)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityDate, candidates, classify, hrFromStrava, rpeFromExertion, importedStravaIds, stravaActivityUrl, stravaIdFromUrl, syncAfter, type ClassifyContext, type StravaActivity } from './stravaImport.ts'
+import { activityDate, candidates, classify, hrFromStrava, readActivities, rpeFromExertion, importedStravaIds, stravaActivityUrl, stravaIdFromUrl, syncAfter, type ClassifyContext, type StravaActivity } from './stravaImport.ts'
 
 const DATES = ['2026-11-04', '2026-11-05', '2026-11-06']
 const ctx: ClassifyContext = { dates: DATES, scheduledRun: (d) => (d === '2026-11-05' ? 'mbr' : null) }
@@ -115,6 +115,67 @@ describe('candidates', () => {
   it('offers newest first and never one already logged', () => {
     const list = [act({ id: 1, start_date_local: '2026-11-04T07:00:00Z' }), act({ id: 2, start_date_local: '2026-11-06T07:00:00Z' }), act({ id: 3 })]
     expect(candidates(list, new Set(['3']), ctx).map((c) => c.activityId)).toEqual(['2', '1'])
+  })
+})
+
+describe('readActivities: Strava’s rows are checked before anything reads them', () => {
+  it('passes a well-formed list through, keeping only the fields the import reads', () => {
+    const full = { ...act({ perceived_exertion: 6, workout_type: 2, average_heartrate: 150.4, max_heartrate: 171, elapsed_time: 1700, type: 'Run' }), map: { polyline: 'x' }, athlete: { id: 9 } }
+    expect(readActivities([act(), full])).toEqual({
+      activities: [act(), act({ perceived_exertion: 6, workout_type: 2, average_heartrate: 150.4, max_heartrate: 171, elapsed_time: 1700, type: 'Run' })],
+      dropped: 0,
+    })
+    expect(readActivities([])).toEqual({ activities: [], dropped: 0 })
+  })
+
+  it('drops a row that can’t be an activity and counts it, so one odd row never loses the list', () => {
+    const bad: unknown[] = [
+      1,
+      'x',
+      null,
+      [],
+      {},
+      { ...act(), id: { evil: 1 } },
+      { ...act(), id: '1234567890' },
+      { ...act(), id: 0 },
+      { ...act(), id: 1.5 },
+      { ...act(), id: 2 ** 60 },
+      { ...act(), start_date_local: undefined },
+      { ...act(), start_date_local: 42 },
+      { ...act(), start_date_local: 'yesterday' },
+      { ...act(), start_date_local: '2026-13-45T06:30:00Z' },
+      { ...act(), distance: '5000' },
+      { ...act(), distance: -1 },
+      { ...act(), distance: Number.POSITIVE_INFINITY },
+      { ...act(), moving_time: null },
+      { ...act(), moving_time: Number.NaN },
+    ]
+    for (const row of bad) expect(readActivities([row]), JSON.stringify(row)).toEqual({ activities: [], dropped: 1 })
+    const read = readActivities([act({ id: 1 }), ...bad, act({ id: 2 })])
+    expect(read?.activities.map((a) => a.id)).toEqual([1, 2])
+    expect(read?.dropped).toBe(bad.length)
+  })
+
+  it('reads an optional field of the wrong type as absent, and keeps the row', () => {
+    const odd = { ...act(), name: ['x'], sport_type: 7, type: 'Run', perceived_exertion: 'hard', workout_type: {}, average_heartrate: '150', max_heartrate: Number.NaN, elapsed_time: 'long' }
+    expect(readActivities([odd])).toEqual({ activities: [{ id: 1234567890, type: 'Run', distance: 5000, moving_time: 1633, start_date_local: '2026-11-05T06:30:00Z' }], dropped: 0 })
+    expect(readActivities([{ ...act(), perceived_exertion: null, workout_type: null, average_heartrate: null, max_heartrate: null }])?.activities[0]).toEqual(
+      act({ perceived_exertion: null, workout_type: null, average_heartrate: null, max_heartrate: null }),
+    )
+  })
+
+  it('whatever comes in, nothing downstream throws, and no link is built from anything but a whole-number id', () => {
+    const rows: unknown[] = [act(), { id: { evil: 1 }, name: ['x'], distance: '5000', start_date_local: 42 }, { ...act({ id: 77 }), name: 3 }, { id: 5, sport_type: 'Run', distance: 1, moving_time: 1 }]
+    const read = readActivities(rows)
+    expect(read).not.toBeNull()
+    const list = candidates(read!.activities, new Set(), ctx)
+    expect(list.map((c) => c.activityId)).toEqual(['1234567890', '77'])
+    for (const c of list) expect(stravaActivityUrl(c.activityId)).toMatch(/^https:\/\/www\.strava\.com\/activities\/\d+$/)
+    expect(read!.dropped).toBe(2)
+  })
+
+  it('an answer that isn’t a list at all is unreadable as a whole', () => {
+    for (const raw of [undefined, null, 'x', 7, {}, { activities: [] }]) expect(readActivities(raw), JSON.stringify(raw)).toBeNull()
   })
 })
 

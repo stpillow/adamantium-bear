@@ -1,4 +1,23 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "jsx-a11y"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/jsx-key": "error",
+    "react/react-in-jsx-scope": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "react/set-state-in-effect": "off",
+    "react/purity": "off",
+    "react/immutability": "off",
+    "react/refs": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    "jsx-a11y/no-noninteractive-tabindex": "off"
+  },
+  "overrides": [
+    { "files": ["e2e/**"], "rules": { "react/rules-of-hooks": "off" } },
+    { "files": ["src/screens/Gates.tsx"], "rules": { "react/exhaustive-deps": "off" } }
+  ],
   "ignorePatterns": ["dist/", "dev-dist/", "node_modules/"]
 }

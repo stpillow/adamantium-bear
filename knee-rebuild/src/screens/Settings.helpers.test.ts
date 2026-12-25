@@ -31,6 +31,7 @@ import {
   holdsWords,
   importedWords,
   lastExportWords,
+  storageKeptWords,
   lostWords,
   migratedWords,
   rangeWords,
@@ -623,5 +624,21 @@ describe('the time zone in words (M-U1, PROGRAM-QUESTIONS 203 to 206)', () => {
     expect(timeZoneImportWords({ kind: 'unknown-in-file', zone: NY, file: 'Europe/Kyiv' }, true)).toBe(
       'The file counts dates in Europe/Kyiv, which this phone doesn’t know, so dates will be counted in New York time; Settings can change that.',
     )
+  })
+})
+
+describe('what the browser says about keeping the log, beside Export', () => {
+  it('says the log is kept when the browser has marked it persistent, and that an export is still the copy off the phone', () => {
+    expect(storageKeptWords(true)).toBe('The browser has marked this phone’s log as kept: it won’t be cleared to make room. An export is still the only copy off this phone.')
+  })
+
+  it('says it can be cleared when the browser has not, and names the export as what survives', () => {
+    expect(storageKeptWords(false)).toBe(
+      'The browser hasn’t promised to keep this phone’s log: it can be cleared if the phone runs short of space or the app goes long unused. An export is the copy that survives.',
+    )
+  })
+
+  it('says nothing when the browser can’t be asked', () => {
+    expect(storageKeptWords(null)).toBeNull()
   })
 })

@@ -22,6 +22,15 @@ on:
       - '.github/workflows/bootstrap-smoke-test.yml'
   workflow_dispatch:
 
+# The token can read the repository and nothing else: both jobs hand GH_TOKEN to scripts that install
+# third-party packages.
+permissions:
+  contents: read
+
+concurrency:
+  group: bootstrap-smoke-test-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   macos:
     name: macOS bootstrap
@@ -32,7 +41,9 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run bootstrap.sh (install)
         run: bash ./setup/bootstrap.sh --yes --no-launch
@@ -80,7 +91,9 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run bootstrap.ps1 (install)
         shell: pwsh

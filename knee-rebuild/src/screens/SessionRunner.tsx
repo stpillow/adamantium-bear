@@ -629,13 +629,14 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
         onPick={changeGym}
       />
       <div className="-mt-4 flex flex-wrap items-center justify-between gap-2">
-        <Button variant="quiet" onClick={() => navigate({ name: 'today' })}>
+        <Button variant="quiet" className="px-0!" onClick={() => navigate({ name: 'today' })}>
           Today
         </Button>
         {workout.isDeload ? <span className="font-mono text-small uppercase tracking-[0.22em] text-on-dark">{deloadBadge(mode)}</span> : null}
       </div>
       {!late && sets.length === 0 && workout.status === 'in-progress' ? (
         <TimeWindow
+          level={2}
           minutes={minutes}
           onChange={(m) => {
             setMinutes(m)

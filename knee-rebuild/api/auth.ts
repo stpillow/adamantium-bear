@@ -28,6 +28,8 @@ import {
   isJson,
   json,
   readBody,
+  report,
+  reported,
   requireSession,
   sameOrigin,
   sessionCookie,
@@ -65,7 +67,7 @@ export async function handle(
 }
 
 async function me(request: Request, env: AuthEnv, now: number, getDb: () => Promise<Db>): Promise<Response> {
-  if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405)
+  if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405, { Allow: 'GET' })
   const mode = accountsMode(env)
   if (mode === 'off') return json({ configured: false })
   if (mode === 'broken') return json({ configured: true, signedIn: false, problem: 'setup' })
@@ -76,10 +78,18 @@ async function me(request: Request, env: AuthEnv, now: number, getDb: () => Prom
     case 'none':
       return json({ configured: true, signedIn: false }, 200, {}, check.clear ? [clearSessionCookie()] : [])
     case 'ok': {
-      const renew = now - check.session.iat > SESSION_REISSUE_AFTER ? [await sessionCookie(check.account.id, env, now)] : []
+      const renew = now - check.session.iat > SESSION_REISSUE_AFTER ? [await sessionCookie(check.account.id, env, now, check.session.ep ?? 0)] : []
       return json({ configured: true, signedIn: true, name: check.account.name, role: check.account.role }, 200, {}, renew)
     }
   }
+}
+
+/** The account a code redeemed as, with the session epoch its new session is sealed at. */
+interface Redeemed {
+  id: string
+  name: string
+  role: Role
+  epoch: number
 }
 
 /** The submitted code, or null for a body that isn't `{ "code": "<64 characters or fewer>" }`. */
@@ -95,7 +105,7 @@ function codeFrom(body: string | null): string | null {
 }
 
 async function redeem(request: Request, env: AuthEnv, now: number, getDb: () => Promise<Db>): Promise<Response> {
-  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405)
+  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405, { Allow: 'POST' })
   const mode = accountsMode(env)
   if (mode === 'off') return json({ configured: false, error: WORDS.off }, 503)
   if (mode === 'broken') return json({ configured: true, error: WORDS.setup, problem: 'setup' }, 503)
@@ -104,8 +114,13 @@ async function redeem(request: Request, env: AuthEnv, now: number, getDb: () => 
   const submitted = codeFrom(await readBody(request, BODY_LIMIT))
   if (submitted === null) return json({ error: 'Send a code.' }, 400)
   const pepper = env.AUTH_CODE_PEPPER ?? ''
+  // A string that can't be a code (the wrong symbols or length, or a check symbol that doesn't add up: a typo) is refused here,
+  // before the database is touched (PROGRAM-QUESTIONS 217): it could never redeem, so it wakes nothing and uses up no try. The
+  // words are the same as for any wrong code; the check is public arithmetic, so answering it early tells a caller nothing.
+  const norm = normaliseCode(submitted)
+  if (norm === null || !checksumOk(norm)) return json(NO_CODE, 401)
 
-  let account: { id: string; name: string; role: Role } | null = null
+  let account: Redeemed | null = null
   try {
     const db = await getDb()
     await writeMeta(db, PEPPER_CHECK_KEY, await pepperCheck(pepper))
@@ -122,26 +137,25 @@ async function redeem(request: Request, env: AuthEnv, now: number, getDb: () => 
       return json(TOO_MANY, 429, { 'Retry-After': '900' })
     }
 
-    const norm = normaliseCode(submitted)
-    if (norm === null || !checksumOk(norm)) return json(NO_CODE, 401)
     const hash = await hashCode(pepper, norm)
     const row = await findByCodeHash(db, hash)
     if (row) {
       if (row.revoked || !sameDigest(row.code_hash, hash)) return json(NO_CODE, 401)
-      account = { id: row.id, name: row.display_name, role: row.role }
+      account = { id: row.id, name: row.display_name, role: row.role, epoch: row.session_epoch }
     } else {
       account = await bootstrap(db, env, pepper, hash, now)
       if (!account) return json(NO_CODE, 401)
     }
     await touchLastSeen(db, account.id, now)
-  } catch {
+  } catch (e: unknown) {
+    report('redeem', e)
     return json(UNAVAILABLE, 503)
   }
 
   // A different account taking over this context must not inherit the last one's Strava connection (api/strava.ts also
   // binds the tokens to their account). `me` and the gate leave a readable stale or revoked session in place for this.
   const prior = await sessionSub(request.headers.get('cookie'), env)
-  const cookies = [await sessionCookie(account.id, env, now)]
+  const cookies = [await sessionCookie(account.id, env, now, account.epoch)]
   if (prior !== null && prior !== account.id) cookies.push(clearStravaCookie())
   return json({ configured: true, signedIn: true, name: account.name, role: account.role }, 200, {}, cookies)
 }
@@ -151,19 +165,19 @@ async function redeem(request: Request, env: AuthEnv, now: number, getDb: () => 
  * only while no admin exists. The code becomes the admin's own, so the second context (the installed
  * app) signs in through the ordinary lookup; a concurrent first redeem is found by looking again.
  */
-async function bootstrap(db: Db, env: AuthEnv, pepper: string, hash: string, now: number): Promise<{ id: string; name: string; role: Role } | null> {
+async function bootstrap(db: Db, env: AuthEnv, pepper: string, hash: string, now: number): Promise<Redeemed | null> {
   const norm = normaliseCode(env.AUTH_BOOTSTRAP_CODE ?? '')
   if (norm === null || !checksumOk(norm) || !sameDigest(await hashCode(pepper, norm), hash)) return null
   const name = env.AUTH_BOOTSTRAP_NAME?.trim().slice(0, 40) || 'Admin'
   const made = await insertBootstrapAdmin(db, { id: crypto.randomUUID(), name, hash, at: now })
-  if (made) return { id: made.id, name: made.display_name, role: made.role }
+  if (made) return { id: made.id, name: made.display_name, role: made.role, epoch: 0 }
   const again = await findByCodeHash(db, hash)
-  return again && !again.revoked && sameDigest(again.code_hash, hash) ? { id: again.id, name: again.display_name, role: again.role } : null
+  return again && !again.revoked && sameDigest(again.code_hash, hash) ? { id: again.id, name: again.display_name, role: again.role, epoch: again.session_epoch } : null
 }
 
 /** Signs this context out whatever the gate says: clearing a cookie in the caller's own jar needs no database (PROGRAM-QUESTIONS 216). */
 async function signOut(request: Request, env: AuthEnv, now: number, getDb: () => Promise<Db>): Promise<Response> {
-  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405)
+  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405, { Allow: 'POST' })
   if (!sameOrigin(request)) return json({ error: WORDS.crossOrigin }, 403)
   if (!isJson(request)) return json({ error: 'Send JSON.' }, 415)
   const clears = [clearSessionCookie(), clearStravaCookie()]
@@ -179,6 +193,8 @@ async function signOut(request: Request, env: AuthEnv, now: number, getDb: () =>
 
 export default {
   fetch(request: Request): Promise<Response> {
-    return handle(request, process.env as AuthEnv).catch(() => json({ error: 'Something went wrong on the server.' }, 500))
+    return handle(request, process.env as AuthEnv)
+      .catch(reported('auth'))
+      .catch(() => json({ error: 'Something went wrong on the server.' }, 500))
   },
 }

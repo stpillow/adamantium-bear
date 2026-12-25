@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { authorizeUrl, configured, cookie, fresh, handle, readCookie, scopeGranted, seal, trim, unseal, type Env, type Tokens } from './strava.ts'
-import { afterAll, beforeAll, beforeEach } from 'vitest'
+import { REQUEST_TOTAL_MS, TokenFailure, UPSTREAM_CALL_MS, UPSTREAM_TOTAL_MS, authorizeUrl, configured, cookie, dailyLimitReached, fresh, handle, readCookie, scopeGranted, seal, trim, unseal, type Env, type Tokens } from './strava.ts'
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { mintAccount, revokeAccount, type Db } from './_accounts.ts'
 import { sealSession } from './_session.ts'
 import { checkSymbol, hashCode } from './_code.ts'
@@ -13,6 +13,18 @@ const NOW = 1_800_000_000
 const tokens = (over: Partial<Tokens> = {}): Tokens => ({ access_token: 'a1', refresh_token: 'r1', expires_at: NOW + 3600, ...over })
 const req = (path: string, init: RequestInit & { cookies?: string } = {}) =>
   new Request(`https://knee-rebuild.vercel.app${path}`, { ...init, headers: init.cookies ? { cookie: init.cookies } : {} })
+
+/** What the functions logged in a test: every console.error line, as its arguments. The line itself is kept off the test output. */
+let logged: unknown[][] = []
+beforeEach(() => {
+  logged = []
+  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    logged.push(args)
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 /** A stand-in for Strava: records each call, answers from the routes given. */
 function fakeStrava(routes: Record<string, () => Response>) {
@@ -87,6 +99,13 @@ describe('Strava pieces', () => {
       max_heartrate: 171,
     })
   })
+  it('keeps a field only when it is text, a finite number or null: an object, a list or a flag where a value belongs is left out', () => {
+    expect(trim({ id: { evil: 1 }, name: ['x'], sport_type: true, distance: '5000', moving_time: Number.NaN, start_date_local: 42, perceived_exertion: null, max_heartrate: Number.POSITIVE_INFINITY })).toEqual({
+      distance: '5000',
+      start_date_local: 42,
+      perceived_exertion: null,
+    })
+  })
   it('refreshes a token that expires within a minute, keeping the rotated refresh token', async () => {
     const { fetcher, calls } = fakeStrava({ 'https://www.strava.com/oauth/token': tokenResponse(tokens({ access_token: 'a2', refresh_token: 'r2', expires_at: NOW + 21600 })) })
     expect(await fresh(ENV, tokens(), NOW, fetcher)).toEqual({ tokens: tokens(), refreshed: false })
@@ -144,6 +163,52 @@ describe('the flow', () => {
     expect(res.headers.get('set-cookie')).toBeNull()
   })
 
+  it('after must be plain epoch seconds: missing, empty, hex, exponent, signed and overlong forms are refused before Strava is asked', async () => {
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const { fetcher, calls } = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('[]') })
+    const ask = (query: string) => handle(req(`/api/strava?action=activities${query}`, { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, fetcher)
+    for (const bad of ['', '&after=', '&after=%20', '&after=0x10', '&after=1e21', '&after=9007199254740993', '&after=-1', '&after=+5', '&after=1.5', '&after=12%2034', '&after=1&after=2x']) {
+      const res = await ask(bad)
+      expect(res.status, bad).toBe(400)
+      expect(await res.json(), bad).toEqual({ error: 'after must be epoch seconds.' })
+    }
+    expect(calls).toHaveLength(0)
+    expect((await ask('&after=0')).status).toBe(200)
+    expect((await ask('&after=1799000000')).status).toBe(200)
+    expect(calls.map((c) => new URL(c.url).searchParams.get('after'))).toEqual(['0', '1799000000'])
+  })
+
+  it('each action takes its own method only, and a refusal names it in Allow (RFC 9110 15.5.6), before anything else is read', async () => {
+    const { fetcher, calls } = fakeStrava({})
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const refused = async (action: string, method: string) => {
+      const res = await handle(req(`/api/strava?action=${action}&after=0`, { method, cookies: `kr_strava=${sealed}; kr_strava_state=s1` }), ENV, () => NOW, fetcher)
+      return [res.status, res.headers.get('allow'), res.headers.getSetCookie().length]
+    }
+    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
+      for (const action of ['status', 'connect', 'callback', 'activities']) expect(await refused(action, method), `${method} ${action}`).toEqual([405, action === 'status' ? 'GET, HEAD' : 'GET', 0])
+    }
+    for (const action of ['connect', 'callback', 'activities']) expect(await refused(action, 'HEAD'), `HEAD ${action}`).toEqual([405, 'GET', 0])
+    for (const method of ['GET', 'HEAD', 'PUT', 'DELETE']) expect(await refused('disconnect', method), `${method} disconnect`).toEqual([405, 'POST', 0])
+    expect(calls).toHaveLength(0)
+    // The methods in use still answer; status also answers a HEAD (an uptime check).
+    expect((await handle(req('/api/strava?action=status', { method: 'HEAD' }), ENV)).status).toBe(200)
+    expect((await handle(req('/api/strava?action=status'), ENV)).status).toBe(200)
+    // An action the function doesn't have is still a 404, whatever the method.
+    expect((await handle(req('/api/strava?action=nope', { method: 'DELETE' }), ENV)).status).toBe(404)
+  })
+
+  it('activities leaves out anything in Strava’s list that isn’t an object, and answers 502 for a body that isn’t a list', async () => {
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const page = (body: unknown) => fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response(JSON.stringify(body)) }).fetcher
+    const mixed = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, page([1, 'x', null, ['y'], { id: 7, name: 'Run', athlete: { id: 9 } }]))
+    expect(mixed.status).toBe(200)
+    expect(await mixed.json()).toEqual({ activities: [{ id: 7, name: 'Run' }] })
+    const notList = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, page({ message: 'hello' }))
+    expect(notList.status).toBe(502)
+    expect(await notList.json()).toEqual({ error: 'Strava sent an unreadable list.' })
+  })
+
   it('activities says so when Strava rate-limits, and asks to connect again when a refresh fails', async () => {
     const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
     const limited = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('', { status: 429 }) })
@@ -153,6 +218,128 @@ describe('the flow', () => {
     const res = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, refused.fetcher)
     expect(res.status).toBe(401)
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0')
+  })
+
+  it('every call to Strava carries a time limit and follows no redirect (the token call would replay the client secret to wherever it pointed)', async () => {
+    const renewed = tokens({ access_token: 'a2', refresh_token: 'r2', expires_at: NOW + 21600 })
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const strava = fakeStrava({
+      'https://www.strava.com/oauth/token': tokenResponse(renewed),
+      'https://www.strava.com/api/v3/athlete/activities': () => new Response('[]'),
+      'https://www.strava.com/oauth/deauthorize': () => new Response('{}'),
+    })
+    await handle(req('/api/strava?action=callback&state=s1&code=c&scope=activity:read_all', { cookies: 'kr_strava_state=s1' }), ENV, () => NOW, strava.fetcher)
+    await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, strava.fetcher)
+    await handle(req('/api/strava?action=disconnect', { method: 'POST', cookies: `kr_strava=${expired}` }), ENV, () => NOW, strava.fetcher)
+    expect(strava.calls.map((c) => new URL(c.url).pathname)).toEqual(['/oauth/token', '/oauth/token', '/api/v3/athlete/activities', '/oauth/token', '/oauth/deauthorize'])
+    for (const c of strava.calls) {
+      expect(c.init?.signal, c.url).toBeInstanceOf(AbortSignal)
+      expect(c.init?.redirect, c.url).toBe('error')
+    }
+    // One request's calls together stay under the function's own limit, with room for the account check.
+    expect(UPSTREAM_CALL_MS).toBeLessThanOrEqual(8000)
+    expect(UPSTREAM_TOTAL_MS).toBeLessThanOrEqual(20_000)
+  })
+
+  it('a Strava that takes too long is a 504 in words; the connection, and a token renewed on the way, are kept', async () => {
+    const timeout = () => Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const slowPage = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, timeout as typeof fetch)
+    expect(slowPage.status).toBe(504)
+    expect(await slowPage.json()).toEqual({ error: 'Strava took too long to answer; try again.' })
+    expect(slowPage.headers.getSetCookie()).toEqual([])
+
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const slowRenewal = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, timeout as typeof fetch)
+    expect(slowRenewal.status).toBe(504)
+    expect(await slowRenewal.json()).toEqual({ error: 'Strava took too long to answer; try again.' })
+    expect(slowRenewal.headers.getSetCookie()).toEqual([])
+
+    const renewed = tokens({ access_token: 'a2', refresh_token: 'r2', expires_at: NOW + 21600 })
+    const renewsThenStalls = (async (input: string | URL | Request) => (String(input).endsWith('/oauth/token') ? tokenResponse(renewed)() : timeout())) as typeof fetch
+    const res = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, renewsThenStalls)
+    expect(res.status).toBe(504)
+    const set = res.headers.getSetCookie().find((c) => c.startsWith('kr_strava='))
+    expect(await unseal(set?.split(';')[0]?.slice('kr_strava='.length), ENV.STRAVA_COOKIE_KEY)).toEqual(renewed)
+
+    // Disconnect clears the cookie either way and says Strava did not confirm.
+    const off = await handle(req('/api/strava?action=disconnect', { method: 'POST', cookies: `kr_strava=${sealed}` }), ENV, () => NOW, timeout as typeof fetch)
+    expect(await off.json()).toEqual({ connected: false, revoked: false })
+  })
+
+  it('the time limit really ends a call that never answers', async () => {
+    // What fetch does: pending until its signal aborts, then rejecting with the signal's reason.
+    const hangs = ((_input: string | URL | Request, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error)))) as typeof fetch
+    const failure = await fresh(ENV, tokens({ expires_at: NOW - 10 }), NOW, hangs, { signal: AbortSignal.timeout(20), redirect: 'error' }).catch((e: unknown) => e)
+    expect(failure).toBeInstanceOf(TokenFailure)
+    expect((failure as TokenFailure).kind).toBe('slow')
+  })
+
+  it('a token Strava no longer accepts (revoked elsewhere) ends the connection: 401, the cookie cleared, and connected false for the screen', async () => {
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const gone = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('{"message":"Authorization Error"}', { status: 401 }) })
+    const res = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, gone.fetcher)
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'Strava no longer accepts this connection; connect again.', connected: false })
+    expect(res.headers.getSetCookie()).toEqual(['kr_strava=; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=0'])
+    // The other two ways of not being connected say so the same way.
+    const none = await handle(req('/api/strava?action=activities&after=0'), ENV, () => NOW, gone.fetcher)
+    expect(await none.json()).toEqual({ error: 'Not connected to Strava.', connected: false })
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const refused = fakeStrava({ 'https://www.strava.com/oauth/token': () => new Response('', { status: 400 }) })
+    const res2 = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, refused.fetcher)
+    expect(await res2.json()).toEqual({ error: 'Strava would not renew access; connect again.', connected: false })
+    // Any other refusal from Strava is not about the connection, and keeps it.
+    const forbidden = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('', { status: 403 }) })
+    const res3 = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, forbidden.fetcher)
+    expect(res3.status).toBe(502)
+    expect(res3.headers.getSetCookie()).toEqual([])
+  })
+
+  it('a rate limit names the window that is used up: 15 minutes, or the day', async () => {
+    const h = (o: Record<string, string>) => new Headers(o)
+    expect(dailyLimitReached(h({}))).toBe(false)
+    expect(dailyLimitReached(h({ 'X-RateLimit-Limit': '200,2000', 'X-RateLimit-Usage': '200,1999' }))).toBe(false)
+    expect(dailyLimitReached(h({ 'X-RateLimit-Limit': '200,2000', 'X-RateLimit-Usage': '12,2000' }))).toBe(true)
+    expect(dailyLimitReached(h({ 'X-ReadRateLimit-Limit': '100,1000', 'X-ReadRateLimit-Usage': '3,1001' }))).toBe(true)
+    expect(dailyLimitReached(h({ 'X-RateLimit-Limit': 'junk', 'X-RateLimit-Usage': ',' }))).toBe(false)
+    expect(dailyLimitReached(h({ 'X-RateLimit-Limit': '0,0', 'X-RateLimit-Usage': '0,0' }))).toBe(false)
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const words = async (headers: Record<string, string>) => {
+      const limited = fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('', { status: 429, headers }) })
+      const res = await handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${sealed}` }), ENV, () => NOW, limited.fetcher)
+      expect(res.status).toBe(429)
+      return ((await res.json()) as { error: string }).error
+    }
+    expect(await words({})).toBe('Strava’s rate limit is reached; try again in 15 minutes.')
+    expect(await words({ 'X-ReadRateLimit-Limit': '100,1000', 'X-ReadRateLimit-Usage': '100,400' })).toBe('Strava’s rate limit is reached; try again in 15 minutes.')
+    expect(await words({ 'X-ReadRateLimit-Limit': '100,1000', 'X-ReadRateLimit-Usage': '40,1000' })).toBe('Strava’s daily limit is reached; try again tomorrow.')
+  })
+
+  it('a renewal that fails for any reason but Strava refusing the grant keeps the cookie, so the next tap tries again with the same refresh token', async () => {
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const renewal = (fetcher: typeof fetch) => handle(req('/api/strava?action=activities&after=0', { cookies: `kr_strava=${expired}` }), ENV, () => NOW, fetcher)
+    const token = 'https://www.strava.com/oauth/token'
+    const down = await renewal(fakeStrava({ [token]: () => new Response('upstream unavailable', { status: 503 }) }).fetcher)
+    const limited = await renewal(fakeStrava({ [token]: () => new Response('', { status: 429 }) }).fetcher)
+    const offline = await renewal((() => Promise.reject(new TypeError('fetch failed'))) as typeof fetch)
+    const garbled = await renewal(fakeStrava({ [token]: () => new Response('<html>', { status: 200 }) }).fetcher)
+    const partial = await renewal(fakeStrava({ [token]: () => new Response(JSON.stringify({ access_token: 'a2' }), { status: 200 }) }).fetcher)
+    for (const [label, res, status] of [['503', down, 502], ['429', limited, 429], ['network', offline, 502], ['not JSON', garbled, 502], ['half a token', partial, 502]] as const) {
+      expect(res.status, label).toBe(status)
+      expect(res.headers.getSetCookie(), label).toEqual([])
+      const text = await res.text()
+      expect(text, label).not.toMatch(/connect again/)
+      expect(text, label).not.toMatch(/fetch failed|upstream unavailable|html/)
+    }
+    // Strava refusing the grant itself (RFC 6749 5.2: 400 invalid_grant, 401 invalid_client) is the one case that ends the connection.
+    for (const status of [400, 401]) {
+      const res = await renewal(fakeStrava({ [token]: () => new Response('{"message":"Bad Request"}', { status }) }).fetcher)
+      expect(res.status, String(status)).toBe(401)
+      expect(res.headers.getSetCookie(), String(status)).toEqual(['kr_strava=; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=0'])
+      expect(await res.json()).toEqual({ error: 'Strava would not renew access; connect again.', connected: false })
+    }
   })
 
   it('keeps a renewed token in the cookie even when the page that follows fails (Strava rotates the refresh token)', async () => {
@@ -186,6 +373,31 @@ describe('the flow', () => {
     expect(res2.headers.get('set-cookie')).toContain('kr_strava=; ')
   })
 
+  it('accounts off: a disconnect another site sends is refused, with no cookie cleared and Strava not told; the app’s own still works', async () => {
+    const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const { fetcher, calls } = fakeStrava({ 'https://www.strava.com/oauth/deauthorize': () => new Response('{}') })
+    const post = (headers: Record<string, string>, withCookie = true) =>
+      handle(new Request('https://knee-rebuild.vercel.app/api/strava?action=disconnect', { method: 'POST', headers: { ...headers, ...(withCookie ? { cookie: `kr_strava=${sealed}` } : {}) } }), ENV, () => NOW, fetcher)
+    // A cross-site form POST is a top-level navigation: the Lax cookie isn't sent, but the answer's Set-Cookie would still clear it.
+    for (const [label, res] of [
+      ['a form on another site', await post({ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site', 'content-type': 'application/x-www-form-urlencoded' }, false)],
+      ['another site, with the cookie', await post({ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' })],
+      ['a sibling site', await post({ 'sec-fetch-site': 'same-site' })],
+      ['another origin, from a browser without fetch metadata', await post({ origin: 'https://evil.example' })],
+    ] as const) {
+      expect(res.status, label).toBe(403)
+      expect(await res.json(), label).toEqual({ error: 'This only works from inside the app.' })
+      expect(res.headers.getSetCookie(), label).toEqual([])
+    }
+    expect(calls).toHaveLength(0)
+    const owns: Record<string, string>[] = [{ origin: 'https://knee-rebuild.vercel.app', 'sec-fetch-site': 'same-origin' }, { 'sec-fetch-site': 'same-origin' }, { origin: 'https://knee-rebuild.vercel.app' }]
+    for (const own of owns) {
+      const res = await post(own)
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ connected: false, revoked: true })
+    }
+  })
+
   it('disconnect takes POST only, tells Strava, and clears the cookie', async () => {
     const sealed = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
     const { fetcher, calls } = fakeStrava({ 'https://www.strava.com/oauth/deauthorize': () => new Response('{}') })
@@ -217,6 +429,13 @@ describe('with accounts (M-U2)', () => {
   const reqH = (path: string, init: { method?: string; headers?: Record<string, string> } = {}) => new Request(`${ORIGIN}${path}`, init)
   const signedIn = async (sub = 't1', env: FunctionEnv = ACC) => `kr_session=${await sealSession(sub, env, NOW)}`
   const run = (r: Request, env: FunctionEnv = ACC, fetcher: typeof fetch = fakeStrava({}).fetcher, d: () => Promise<Db> = getDb) => handle(r, env, () => NOW, fetcher, d)
+
+  it('a wrong method is refused before the account check wakes the database', async () => {
+    for (const [action, method, allow] of [['status', 'POST', 'GET, HEAD'], ['activities', 'DELETE', 'GET'], ['connect', 'POST', 'GET'], ['callback', 'POST', 'GET'], ['disconnect', 'GET', 'POST']] as const) {
+      const res = await run(reqH(`/api/strava?action=${action}`, { method, headers: { cookie: await signedIn() } }), ACC, fakeStrava({}).fetcher, noDb)
+      expect([res.status, res.headers.get('allow')], `${method} ${action}`).toEqual([405, allow])
+    }
+  })
 
   it('signed out: status, activities and disconnect need an account, and connect goes back to say so', async () => {
     for (const path of ['/api/strava?action=status', '/api/strava?action=activities&after=0']) {
@@ -271,6 +490,53 @@ describe('with accounts (M-U2)', () => {
     expect(await res.text()).not.toMatch(/neon|postgres/)
     const connect = await run(reqH('/api/strava?action=connect', { headers: { cookie: await signedIn() } }), ACC, fakeStrava({}).fetcher, failing)
     expect(connect.headers.get('location')).toBe('/#/strava?result=unavailable')
+    // Each is logged as one fixed line; nothing of the error.
+    expect(logged).toEqual([['kr', 'session', 'Error'], ['kr', 'session', 'Error']])
+    expect(JSON.stringify(logged)).not.toMatch(/neon|postgres|hidden|pw/)
+  })
+
+  it('one time budget for the whole request, the account check included: a renewal the phone could not hear the end of is never started', async () => {
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const renewed = tokens({ access_token: 'a2', refresh_token: 'r2', expires_at: NOW + 21600 })
+    const c = await signedIn()
+    const ask = (strava: ReturnType<typeof fakeStrava>, gateMs: number) => {
+      // The account check's database statements take `gateMs` of the request's time before Strava is reached.
+      let ms = 0
+      const slowDb = () => {
+        ms += gateMs
+        return Promise.resolve<Db>(db)
+      }
+      return handle(reqH('/api/strava?action=activities&after=0', { headers: { cookie: `${c}; kr_strava=${expired}` } }), ACC, () => NOW, strava.fetcher, slowDb, () => ms)
+    }
+    // 15 of the 22 seconds gone: under one call's time is left, so the renewal, which would rotate the refresh token, is not started.
+    const late = fakeStrava({ 'https://www.strava.com/oauth/token': tokenResponse(renewed) })
+    const res = await ask(late, 15_000)
+    expect(res.status).toBe(504)
+    expect(await res.json()).toEqual({ error: 'Strava took too long to answer; try again.' })
+    expect(late.calls).toEqual([])
+    // The cookie it leaves (bound to the account on the way) still holds the refresh token Strava knows.
+    const left = res.headers.getSetCookie().find((set) => set.startsWith('kr_strava='))
+    expect(await unseal(left?.split(';')[0]?.slice('kr_strava='.length), ENV.STRAVA_COOKIE_KEY)).toEqual({ k: 'strava', sub: 't1', tokens: tokens({ expires_at: NOW - 10 }) })
+    // With time in hand the same request renews and reads as ever.
+    const inTime = fakeStrava({ 'https://www.strava.com/oauth/token': tokenResponse(renewed), 'https://www.strava.com/api/v3/athlete/activities': () => Response.json([]) })
+    const ok = await ask(inTime, 1_000)
+    expect(ok.status).toBe(200)
+    expect(inTime.calls.map((call) => new URL(call.url).pathname)).toEqual(['/oauth/token', '/api/v3/athlete/activities'])
+    // The whole request ends before the phone stops listening (25 s, src/app/strava.ts) with room for the answer to travel.
+    expect(REQUEST_TOTAL_MS).toBeLessThanOrEqual(22_000)
+    expect(REQUEST_TOTAL_MS).toBeGreaterThan(UPSTREAM_TOTAL_MS)
+  })
+
+  it('what Strava does wrong is an answer, not an unexpected error: an outage, a refusal, a timeout and a junk list log nothing', async () => {
+    const expired = await seal(tokens({ expires_at: NOW - 10 }), ENV.STRAVA_COOKIE_KEY)
+    const sealedTokens = await seal(tokens(), ENV.STRAVA_COOKIE_KEY)
+    const c = await signedIn()
+    const ask = (strava: string, fetcher: typeof fetch) => run(reqH('/api/strava?action=activities&after=0', { headers: { cookie: `${c}; kr_strava=${strava}` } }), ACC, fetcher)
+    await ask(expired, fakeStrava({ 'https://www.strava.com/oauth/token': () => new Response('secret-upstream-body', { status: 503 }) }).fetcher)
+    await ask(expired, fakeStrava({ 'https://www.strava.com/oauth/token': () => new Response('', { status: 400 }) }).fetcher)
+    await ask(sealedTokens, (() => Promise.reject(new DOMException('timed out', 'TimeoutError'))) as typeof fetch)
+    await ask(sealedTokens, fakeStrava({ 'https://www.strava.com/api/v3/athlete/activities': () => new Response('not json') }).fetcher)
+    expect(logged).toEqual([])
   })
 
   it('Strava not set up, accounts on: signed out needs an account; signed in hears it isn’t set up', async () => {

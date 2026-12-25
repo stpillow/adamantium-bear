@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
     "check": "npm run typecheck && npm run lint && npm run test",
     "e2e": "tsc -p e2e/tsconfig.json && playwright test",
     "program": "tsx scripts/program.ts",
@@ -41,11 +41,11 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2",
-    "vite": "^8.3.5",
+    "vite": "^8.3.8",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.0.5"
   },
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   }
 }

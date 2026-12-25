@@ -19,25 +19,27 @@ Vite 8 · React 19 · TypeScript 7 (strict, `noUncheckedIndexedAccess`) · Tailw
 
 Dependencies: only what PROMPT section 2 names plus small, well-maintained utilities. No analytics, no telemetry, no external calls at runtime, except the app's own `/api/strava` function on Shawn's tap (Nov 6) and the app's own `/api/auth` on the same own-origin terms (M-U2). Fonts are vendored through fontsource for that reason. The Neon driver (`@neondatabase/serverless`) is server-only and PGlite (`@electric-sql/pglite`) is dev and test only; `src/app/serverSide.guard.test.ts` and the build's bundle check (`scripts/bundleCheck.ts`) prove neither ships.
 
-Server: two Vercel functions, `api/strava.ts` and `api/auth.ts`, self-contained (no imports from `src/`), sharing underscore files Vercel doesn't deploy as functions: `api/_session.ts` (sealing, cookies, the accounts switch, the session and the `/api` gate), `api/_accounts.ts` (every SQL statement, Neon behind a tiny query adapter) and `api/_code.ts` (invite codes). Imports inside `api/` end in `.js`. Typechecked through tsconfig.node.json; tested by `api/_strava.test.ts`, `_auth`, `_session`, `_accounts` and `_code`, the database ones on PGlite in-process. Strava's function keeps no data (its tokens live in one encrypted HttpOnly cookie); the accounts database holds names, roles, code hashes and last-seen times only. Secrets are Vercel environment variables, never in the bundle: `STRAVA_*`, `DATABASE_URL`, `AUTH_COOKIE_KEY`, `AUTH_CODE_PEPPER`, `AUTH_KEY_GENERATION`, `AUTH_BOOTSTRAP_CODE`. Accounts are off until `DATABASE_URL` and `AUTH_COOKIE_KEY` are both set. See docs/integrations.md and docs/accounts.md.
+Server: two Vercel functions, `api/strava.ts` and `api/auth.ts`, self-contained (no imports from `src/`), sharing underscore files Vercel doesn't deploy as functions: `api/_session.ts` (sealing, cookies, the accounts switch, the session and the `/api` gate), `api/_accounts.ts` (every SQL statement, Neon behind a tiny query adapter) and `api/_code.ts` (invite codes). Imports inside `api/` end in `.js`. Typechecked through tsconfig.node.json; tested by `api/_strava.test.ts`, `_auth`, `_session`, `_accounts` and `_code`, the database ones on PGlite in-process. Strava's function keeps no data (its tokens live in one encrypted HttpOnly cookie); the accounts database holds names, roles, code hashes, last-seen times and a session epoch only. Every outbound call has a time limit, and the only log line is `kr <site> <ErrorClass>`, never an error's own text. Secrets are Vercel environment variables, never in the bundle: `STRAVA_*`, `DATABASE_URL`, `AUTH_COOKIE_KEY`, `AUTH_CODE_PEPPER`, `AUTH_KEY_GENERATION`, `AUTH_BOOTSTRAP_CODE`. Accounts are off until `DATABASE_URL` and `AUTH_COOKIE_KEY` are both set. See docs/integrations.md and docs/accounts.md.
 
 ## Commands
 
 ```bash
 npm run dev          # Vite dev server
 npm run typecheck    # tsc -b
-npm run lint         # oxlint
+npm run lint         # oxlint --deny-warnings: a violation fails (rules in .oxlintrc.json, docs/ci.md)
 npm run test         # vitest run (rules engine)
 npm run check        # typecheck + lint + test
 npm run build        # tsc -b && vite build → dist/ (includes sw.js and manifest), then the bundle check (no server code ships)
 npm run preview      # serve dist/ locally; test the service worker here, not in dev
-npm run e2e          # Playwright on a fresh build: the Session A smoke test and the PWA checklist (docs/pwa-audit.md); needs Chromium, not in check
+npm run e2e          # Playwright on a fresh build: the Session A smoke test, the PWA checklist (docs/pwa-audit.md) and a spec per failure path (boot, crash export, update, Strava, account); needs Chromium, not in check; one run at a time (port 4180)
 npm run program -- --week 5 --session B   # prints a session from the seed data, deload-aware
 npm run evidence     # monthly digest: re-runs saved searches, verifies entries; prints only (docs/evidence-digest.md)
-npm run accounts -- <code|migrate|mint|list|revoke|recode|bootstrap|unblock>   # dev-time account admin against Neon, reads .env.accounts (docs/accounts.md)
+npm run accounts -- <code|migrate|mint|list|revoke|restore|sign-out|recode|bootstrap|unblock>   # dev-time account admin against Neon, reads .env.accounts (docs/accounts.md)
 ```
 
 Deploy: Vercel project `knee-rebuild` (SPDC team), root directory `knee-rebuild/`, framework Vite. Every push gets a preview deploy; `main` is production. Builds are skipped when this folder didn't change.
+
+CI: `.github/workflows/knee-rebuild-ci.yml` at the repository root runs check, build and e2e on every PR to `dev` and `main`; its last job, `gate`, is the one status to require. Actions are pinned to commit SHAs and Dependabot opens the bumps (docs/ci.md).
 
 ## Folder layout
 
@@ -49,7 +51,7 @@ knee-rebuild/
   data/evidence.json       hand-curated citations (Batch F), validated by src/schema/evidence.test.ts; evidence.notes.json holds the curator's notes, read by scripts only
   scripts/program.ts       prints a session (npm run program)
   scripts/evidence.ts      the monthly evidence digest, dev-only (npm run evidence, docs/evidence-digest.md)
-  scripts/accounts.ts      dev-time account admin (npm run accounts, docs/accounts.md); scripts/bundleCheck.ts runs after every build
+  scripts/accounts.ts      dev-time account admin (npm run accounts, docs/accounts.md); scripts/bundleCheck.ts (rules in bundleCheck.lib.ts) runs after every build
   api/                     the two Vercel functions (strava.ts, auth.ts) and their shared _session, _accounts, _code; tests beside them
   public/                  icons, static assets
   src/
@@ -59,10 +61,12 @@ knee-rebuild/
     program/               the validated seed and lookups (exerciseById, templateFor, nominalPhaseForWeek)
     evidence/              the validated citation list and its lookups, read only by the Evidence helpers; never by src/rules
     db/                    Dexie database and versions
+    app/                   the shell's own plumbing: router, session planner, the account and Strava clients (every call with a deadline), update.ts (when an open app looks for a new version)
     screens/               Today, Session runner, Morning check, Run logger, Week, Progress, Gates, Program, Settings (M3+)
     components/            shared UI (steppers, tab bar, timers)
   vite.config.ts           Vite, Tailwind, PWA manifest and workbox, Vitest
-  vercel.json              SPA rewrite
+  vercel.json              install and build commands, the functions' time limit, the SPA rewrite (never /api or /assets), response headers and caching; tested by scripts/vercelConfig.test.ts, served to the e2e suite by e2e/staticServer.ts
+  .nvmrc                   Node 22, the major CI and Vercel run (engines 22.x)
 ```
 
 ## Glossary

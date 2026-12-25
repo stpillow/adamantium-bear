@@ -2,13 +2,17 @@ import { Component, type ReactNode } from 'react'
 import { navigate, parseHash, type Route } from '../app/router.ts'
 import { Button } from './Button.tsx'
 import { Screen } from './Screen.tsx'
-import { crashWords } from './ErrorBoundary.helpers.ts'
+import { bootFailedWords, crashWords } from './ErrorBoundary.helpers.ts'
+import type { RescueExporter } from './ErrorBoundary.export.ts'
+import { RescueExport } from './ErrorBoundaryExport.tsx'
 
 interface Props {
   /** The screen inside, named in the fallback; null for the app itself. */
   screen: Route['name'] | null
   /** The route it shows (`routeHash`): a new one starts the boundary fresh, so a tab tapped after a throw opens that screen. */
   resetKey?: string
+  /** For the app itself (`screen` null): what Export JSON on the fallback runs. Handed in from the app's chunk, never imported here. */
+  exporter?: RescueExporter
   children: ReactNode
 }
 
@@ -49,12 +53,12 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override render(): ReactNode {
     if (!this.state.failed) return this.props.children
-    return <CrashScreen screen={this.props.screen} onToday={this.today} onReload={this.reload} />
+    return <CrashScreen screen={this.props.screen} onToday={this.today} onReload={this.reload} {...(this.props.exporter ? { exporter: this.props.exporter } : {})} />
   }
 }
 
-/** The fallback: the screen by name, what happened in words, and the two ways on. */
-export function CrashScreen({ screen, onToday, onReload }: { screen: Route['name'] | null; onToday: () => void; onReload: () => void }) {
+/** The fallback: the screen by name, what happened in words, and the two ways on; for the app itself, Export JSON as well. */
+export function CrashScreen({ screen, onToday, onReload, exporter }: { screen: Route['name'] | null; onToday: () => void; onReload: () => void; exporter?: RescueExporter }) {
   const words = crashWords(screen)
   return (
     <Screen title={words.title} lead={words.sentence}>
@@ -67,6 +71,21 @@ export function CrashScreen({ screen, onToday, onReload }: { screen: Route['name
           Reload
         </Button>
       </div>
+      {/* The whole app stopped: Settings, where Export lives, is behind the same failure, so the export is offered here. */}
+      {screen === null && exporter ? <RescueExport exporter={exporter} /> : null}
+    </Screen>
+  )
+}
+
+/** The app's code did not load (main.tsx): what happened in words and Reload, the one way on. */
+export function BootFailed({ onReload }: { onReload: () => void }) {
+  const words = bootFailedWords()
+  return (
+    <Screen title={words.title} lead={words.sentence}>
+      <p className="text-body text-on-dark">{words.next}</p>
+      <Button variant="primary" wide onClick={onReload}>
+        Reload
+      </Button>
     </Screen>
   )
 }

@@ -1,4 +1,4 @@
-import { RUN_HR_MAX, RUN_HR_MIN, type IsoDate, type RunType } from '../schema/index.ts'
+import { IsoDate, RUN_HR_MAX, RUN_HR_MIN, type RunType } from '../schema/index.ts'
 
 /*
  * What an activity from Strava becomes in the app (Shawn's Nov 6 ask; PROGRAM-QUESTIONS 142). Strava
@@ -35,6 +35,47 @@ export interface StravaActivity {
 }
 
 const METERS_PER_MILE = 1609.344
+
+/** Whether text starts with a real calendar day and a "T", as Strava's start_date_local does (the schema's own IsoDate decides "real"). */
+function startsWithDay(text: string): boolean {
+  return text[10] === 'T' && IsoDate.safeParse(text.slice(0, 10)).success
+}
+
+const amount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+
+/**
+ * One row of the function's answer as an activity, or null when it can't be one: the id (a positive
+ * whole number: the Strava link is built from it), the day, the distance and the moving time must
+ * read. An optional field of the wrong type is read as absent, the way a missing one is; the row stays.
+ */
+function readActivity(row: unknown): StravaActivity | null {
+  if (typeof row !== 'object' || row === null || Array.isArray(row)) return null
+  const r = row as Record<string, unknown>
+  if (typeof r.id !== 'number' || !Number.isSafeInteger(r.id) || r.id <= 0) return null
+  if (typeof r.start_date_local !== 'string' || !startsWithDay(r.start_date_local)) return null
+  if (!amount(r.distance) || !amount(r.moving_time)) return null
+  const out: StravaActivity = { id: r.id, distance: r.distance, moving_time: r.moving_time, start_date_local: r.start_date_local }
+  if (typeof r.name === 'string') out.name = r.name
+  if (typeof r.sport_type === 'string') out.sport_type = r.sport_type
+  if (typeof r.type === 'string') out.type = r.type
+  if (amount(r.elapsed_time)) out.elapsed_time = r.elapsed_time
+  for (const key of ['perceived_exertion', 'workout_type', 'average_heartrate', 'max_heartrate'] as const) {
+    const v = r[key]
+    if (v === null || (typeof v === 'number' && Number.isFinite(v))) out[key] = v
+  }
+  return out
+}
+
+/**
+ * The function's activity list, checked row by row before anything reads it (it is another system's
+ * data, however trusted the function): the rows that read as activities, and how many didn't, so one
+ * odd row is left out and said, never the whole list lost. Null when the answer isn't a list at all.
+ */
+export function readActivities(raw: unknown): { activities: StravaActivity[]; dropped: number } | null {
+  if (!Array.isArray(raw)) return null
+  const activities = raw.map(readActivity).filter((a): a is StravaActivity => a !== null)
+  return { activities, dropped: raw.length - activities.length }
+}
 
 export function stravaActivityUrl(id: number | string): string {
   return `https://www.strava.com/activities/${id}`

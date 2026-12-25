@@ -41,7 +41,7 @@ export function GymLine({
             <span aria-hidden="true" className="shrink-0 text-on-dark-muted">
               ·
             </span>
-            <Button variant="quiet" className="shrink-0 px-2" aria-expanded={showList} onClick={() => setOpen((v) => !v)}>
+            <Button variant="quiet" className="shrink-0 px-2!" aria-expanded={showList} onClick={() => setOpen((v) => !v)}>
               {showList ? 'Keep this gym' : 'Change'}
             </Button>
           </>
