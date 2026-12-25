@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
+import { clearRestAlert, moveRestAlert } from '../app/restAlert.ts'
+import { shareFile } from '../app/shareFile.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { canonicalZone, deviceTimeZone, supportedTimeZones, useTimeZone } from '../app/timeZone.ts'
 import { useToday } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
@@ -194,6 +197,7 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
     pending.current += 1
     try {
       await write(next)
+      if (field === 'restTimerSeconds') moveRestAlert(next.restTimerSeconds)
       flashSaved(field)
     } catch (e) {
       adopt(storedRef.current)
@@ -302,6 +306,7 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
     leaveNotice('welcome', resetWords({ kind: 'erased' }).text)
     try {
       await resetAll()
+      clearRestAlert()
       // The Program screen's unsaved drafts were for lists that are gone: no Put it back after "There is no undo".
       forgetSlotDrafts()
       // First run's answers, if any were typed before, go too: a reset phone asks the side again.
@@ -326,6 +331,7 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
     pending.current += 1
     try {
       await replaceAll(backup, PROGRAM, today)
+      clearRestAlert()
       // The Program screen's unsaved drafts were for the lists the file replaced.
       forgetSlotDrafts()
       // Read once more for the row as written (the red flag it kept, the export stamp). Should that read
@@ -441,7 +447,7 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
 
       {flagFirst ? null : redFlag}
 
-      <AccountSection />
+      {IS_IOS_APP ? null : <AccountSection />}
 
       <ExportSection today={today} timeZone={timeZone} lastExportedAt={draft.lastExportedAt} saved={savedField === 'export'} problem={problemFor('export')} onExported={recordExport} />
 
@@ -900,7 +906,7 @@ function ExportSection({
       const { backup, unreadable } = await exportBackup(exportedAt)
       const name = backupFileName(today)
       const file = new File([backupText(backup)], name, { type: 'application/json' })
-      const route = shareRoute(typeof navigator === 'undefined' ? undefined : navigator, file)
+      const route = IS_IOS_APP ? 'share' : shareRoute(typeof navigator === 'undefined' ? undefined : navigator, file)
       setReady({ file, name, exportedAt, summary: summarize(backup), unreadable, route, url: route === 'download' ? URL.createObjectURL(file) : null })
     } catch (e) {
       setReady(null)
@@ -916,7 +922,7 @@ function ExportSection({
     setError(null)
     try {
       // The file alone: with words beside it, some share targets keep the words and drop the file. Its name says what it is.
-      await navigator.share({ files: [file.file] })
+      await shareFile(file.file)
       setReady(null)
       setNotice(`${file.name} went to the share sheet. Keep it off this phone: in Files on iCloud Drive, or on a Mac.`)
       await onExported(file.exportedAt)
@@ -924,6 +930,7 @@ function ExportSection({
       const failure = shareFailure(e)
       if (failure === 'closed') setNotice('Not exported: the share sheet closed before the file went anywhere. Share the file again when ready.')
       else if (failure === 'needs-tap') setNotice('The phone wants a fresh tap before it shares. Tap Share the file again.')
+      else if (IS_IOS_APP) setError(`The share sheet failed (${errorWords(e)}). Tap Share the file again.`)
       else {
         // The sheet itself failed: the same file goes through a download link instead.
         setReady({ ...file, route: 'download', url: URL.createObjectURL(file.file) })
@@ -945,7 +952,11 @@ function ExportSection({
       <p ref={firstLine} className="text-body text-on-dark">
         {lastExportWords(lastExportedAt, today, timeZone)}
       </p>
-      <Note>One JSON file with everything on this phone. iOS can clear a home-screen app’s storage when it goes unused, so keep a recent file somewhere else.</Note>
+      <Note>
+        {IS_IOS_APP
+          ? 'One JSON file with everything in this app. Deleting the app deletes the log with it, so keep a recent file somewhere else.'
+          : 'One JSON file with everything on this phone. iOS can clear a home-screen app’s storage when it goes unused, so keep a recent file somewhere else.'}
+      </Note>
       <Button wide disabled={busy} onClick={() => void prepare()}>
         {busy && !ready ? 'Reading…' : ready ? 'Export JSON again' : 'Export JSON'}
       </Button>

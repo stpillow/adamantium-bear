@@ -21,7 +21,7 @@ These are set. Shawn flips the first two before handing this over if he disagree
 
 | Decision | Choice | Alternative, if flipped |
 |---|---|---|
-| Platform | Installable PWA, mobile-first, added to the iPhone home screen; works offline after first load | Native SwiftUI app; everything below still applies except the stack row |
+| Platform | Installable PWA, mobile-first, added to the iPhone home screen; works offline after first load. Since Dec 25 also a Capacitor iPhone app of the same build, for Shawn's phone, with a rest alert (docs/ios-app.md) | Native SwiftUI app; everything below still applies except the stack row |
 | Data | Local-first on the device: IndexedDB via Dexie, with JSON export and import for backup. Invite-gated accounts (Nov 8 decisions, M-U2): an invite code typed into Settings signs a phone in to an account (a name and a role) held in Neon Postgres; no open sign-up, no passwords, no vendor auth, no redirects. Two server functions share `api/_session.ts`: `api/strava.ts` (Strava's client secret; stores nothing) and `api/auth.ts` (redeems codes; sets a sealed, same-origin session cookie). The log never leaves the phone | Cross-device sync via Vercel Postgres in v2, not v1 |
 | Stack | Vite + React 19 + TypeScript (strict) + Tailwind, vite-plugin-pwa, Zod for schemas, Vitest for the rules engine, Playwright for one smoke test | Next.js only if a server becomes necessary |
 | Deployment | Vercel, static build, preview deploy on every PR, production at `knee-rebuild.vercel.app` until M-D1 moves it to https://knee.shawnpillow.com (chosen Nov 20; a CNAME in shawnpillow.com's DNS at WordPress.com, not yet made). After the move `knee-rebuild.vercel.app` keeps serving, with a moved notice and no redirect, until every phone has carried its log across. The notice is switched off until the new address answers (`MOVE_LIVE` in `src/rules/host.ts`; PROGRAM-QUESTIONS 238 to 240) | None |
@@ -130,9 +130,9 @@ How to operate, from the first message on:
 
 Out of scope, so don't build toward them or leave hooks for them:
 
-- Apple Health or Whoop sync, and background Strava sync (Strava import on tap came forward to v1 on Nov 6: `api/strava.ts`, PROGRAM-QUESTIONS 142; the other platforms' barriers are in docs/integrations.md)
+- Whoop sync (Apple Health reads came forward Dec 25, for the iPhone app, not yet built), and background Strava sync (Strava import on tap came forward to v1 on Nov 6: `api/strava.ts`, PROGRAM-QUESTIONS 142; the other platforms' barriers are in docs/integrations.md)
 - Open sign-up, passwords, vendor auth, redirect sign-in flows, and cross-device sync (invite-gated accounts came forward Nov 8, M-U2; sync is M-U4: Neon behind the same Dexie interface)
-- Push notifications; iOS PWAs make them unreliable, and a home-screen icon is the reminder
+- Push notifications; iOS PWAs make them unreliable, and a home-screen icon is the reminder (the iPhone app's rest alert is a local notification and came forward Dec 25: docs/ios-app.md)
 - Nutrition tracking, or any general wellness score (the morning check's fixed tags came forward Nov 9: six optional one-tap tags counted on the phone against the readings, in plain counts, read by no rule; PROGRAM-QUESTIONS 177, 178)
 - AI coaching, chat, or generated advice inside the app; the program is the coach (the evidence takeaways and gate rationales are written at development time and reviewed by Shawn in a PR, never generated in the app)
 - Phase 4 content; the app carries Phase 4's gate criteria only, and its sessions arrive as a later program.md update
