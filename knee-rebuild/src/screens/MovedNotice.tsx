@@ -1,21 +1,31 @@
 import { useRoute } from '../app/router.ts'
 import { Button } from '../components/Button.tsx'
-import { movedTo } from '../rules/host.ts'
-import { movedView } from './MovedNotice.helpers.ts'
+import { useOnboardingStateQuietly } from '../db/hooks.ts'
+import { MOVE_LIVE, movedTo } from '../rules/host.ts'
+import { HIDDEN_ON, movedView } from './MovedNotice.helpers.ts'
 import { openSettingsAtExport } from './Settings.tsx'
 
-/** The page's own host, read once: it doesn't change while the page runs. */
-const target = typeof window === 'undefined' ? null : movedTo(window.location.hostname)
+/** The page's own host, read once: it doesn't change while the page runs. Nothing while the move is off. */
+const target = typeof window === 'undefined' ? null : movedTo(window.location.hostname, MOVE_LIVE)
 
 /**
- * On the old address only (M-D1; PROGRAM-QUESTIONS 238, 239): the app has moved, and how to carry
- * the log across. Not a modal and not dismissible: it stays until the old icon is deleted. Words
- * carry it, not color. Never above a session in progress.
+ * On the old address only, once the move is live (M-D1; PROGRAM-QUESTIONS 238 to 240): the app has
+ * moved, and how to carry the log across. Everywhere else it renders nothing and reads nothing.
  */
 export function MovedNotice() {
+  return target === null ? null : <OldAddressNotice host={target} />
+}
+
+/**
+ * Not a modal and not dismissible: it stays until the old icon is deleted. Words carry it, not color.
+ * Never above logging. Nothing until storage says what this phone holds, so no frame shows the wrong
+ * steps, and nothing at all when storage can't be read (the shell says why).
+ */
+function OldAddressNotice({ host }: { host: string }) {
   const route = useRoute()
-  if (target === null || route.name === 'session') return null
-  const view = movedView(target, route.name === 'welcome')
+  const state = useOnboardingStateQuietly()
+  if (state === undefined || state === null || HIDDEN_ON.has(route.name)) return null
+  const view = movedView(host, state)
   return (
     <aside aria-label="New address" className="mx-auto flex max-w-[36rem] flex-col gap-2 px-4 pt-4 text-small text-on-dark">
       <p>{view.lead}</p>

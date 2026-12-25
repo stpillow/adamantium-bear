@@ -1,3 +1,4 @@
+import { MOVE_LIVE } from '../src/rules/host.ts'
 import { expect, test, type Page } from './fixtures.ts'
 import { onboardAsShawn } from './firstRun.ts'
 
@@ -7,6 +8,10 @@ import { onboardAsShawn } from './firstRun.ts'
  * (the page's own `location.hostname` is what the notice reads), the account check falls through
  * to fixtures.ts's answer, and no other `/api` call leaves this machine. The service worker is
  * blocked: this spec is about the page, not the shell's cache (e2e/pwa.spec.ts has that).
+ *
+ * The notice is built in only once the move is live (`MOVE_LIVE`, PROGRAM-QUESTIONS 240), so this spec
+ * checks the build it is given: while the switch is off, that the old address shows nothing; once it
+ * is on, the notice itself. The half that doesn't match the build is reported as skipped, with why.
  */
 
 const OLD = 'https://knee-rebuild.vercel.app'
@@ -38,40 +43,74 @@ test.afterEach(() => {
 
 const notice = (page: Page) => page.getByRole('complementary', { name: 'New address' })
 
-test('a fresh phone on the old address is sent to set up on the new one, with nothing to export', async ({ page }) => {
-  await page.goto(`${OLD}/`)
-  await expect(page.getByRole('heading', { name: 'Set up Knee Rebuild', level: 1 })).toBeVisible()
-  await expect(notice(page)).toContainText('Knee Rebuild has moved to knee.shawnpillow.com. Set it up there instead')
-  await expect(notice(page).getByRole('button', { name: 'Export JSON' })).toHaveCount(0)
-  await expect(notice(page).getByRole('link', { name: 'Open knee.shawnpillow.com' })).toHaveAttribute('href', 'https://knee.shawnpillow.com')
+test.describe('while the move is off', () => {
+  test.skip(MOVE_LIVE, 'MOVE_LIVE is on: the notice tests below cover this build')
+
+  test('the old address shows no notice, before and after setup', async ({ page }) => {
+    await page.goto(`${OLD}/`)
+    await expect(page.getByRole('heading', { name: 'Set up Knee Rebuild', level: 1 })).toBeVisible()
+    await expect(notice(page)).toHaveCount(0)
+    await onboardAsShawn(page)
+    await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+    await expect(notice(page)).toHaveCount(0)
+  })
 })
 
-test('a set-up phone on the old address gets the steps and the way to Export, and nothing above a session', async ({ page }) => {
-  await page.goto(`${OLD}/`)
-  await onboardAsShawn(page)
+test.describe('once the move is live', () => {
+  test.skip(!MOVE_LIVE, 'MOVE_LIVE is off until knee.shawnpillow.com answers (PROGRAM-QUESTIONS 240)')
 
-  await expect(notice(page)).toContainText('Your log stays at this address until you carry it across.')
-  await notice(page).getByText('How to move').click()
-  await expect(notice(page).getByRole('listitem')).toHaveText([
-    'Export JSON here and save the file to Files.',
-    'Open knee.shawnpillow.com in Safari, then Share, Add to Home Screen.',
-    'Open the new icon and import the file on its first screen.',
-    'From then on, log only in the new app. Delete this icon once the new one has logged a session.',
-  ])
+  test('a fresh phone on the old address is sent to set up on the new one, with nothing to export', async ({ page }) => {
+    await page.goto(`${OLD}/`)
+    await expect(page.getByRole('heading', { name: 'Set up Knee Rebuild', level: 1 })).toBeVisible()
+    await expect(notice(page)).toContainText('Knee Rebuild has moved to knee.shawnpillow.com. Set it up there instead')
+    await expect(notice(page).getByRole('button', { name: 'Export JSON' })).toHaveCount(0)
+    await expect(notice(page).getByRole('link', { name: 'Open knee.shawnpillow.com' })).toHaveAttribute('href', 'https://knee.shawnpillow.com')
+  })
 
-  // Export JSON opens Settings at its Export section, as Today's export line does.
-  await notice(page).getByRole('button', { name: 'Export JSON' }).click()
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
-  await expect(page.getByRole('main').getByRole('button', { name: 'Export JSON' })).toBeVisible()
+  test('a set-up phone on the old address gets the steps and the way to Export, and nothing above logging', async ({ page }) => {
+    await page.goto(`${OLD}/`)
+    await onboardAsShawn(page)
 
-  // A session in progress never gets the notice above it.
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Today' }).click()
-  await page.getByRole('button', { name: 'Start Session A' }).click()
-  await expect(page.getByRole('heading', { name: 'Session A', level: 1 })).toBeVisible()
-  await expect(notice(page)).toHaveCount(0)
+    await expect(notice(page)).toContainText('Your log stays at this address until you carry it across.')
+    await notice(page).getByText('How to move').click()
+    await expect(notice(page).getByRole('listitem')).toHaveText([
+      'After your last session here, Export JSON from this icon and save the file to Files.',
+      'Open knee.shawnpillow.com in Safari, then Share, Add to Home Screen.',
+      'Open the new icon and import the file on its first screen.',
+      'Check that Today, Week and Progress in the new app show your last session from here.',
+      'From then on, log only in the new app. Delete this icon only after that check: deleting it deletes the log it holds.',
+    ])
+
+    // Export JSON opens Settings at its Export section, as Today's export line does.
+    await notice(page).getByRole('button', { name: 'Export JSON' }).click()
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+    const exportHere = page.getByRole('main').getByRole('button', { name: 'Export JSON' })
+    await expect(exportHere).toBeInViewport()
+
+    // On Settings already, from its top, the notice's Export JSON still lands at the Export section.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(exportHere).not.toBeInViewport()
+    await notice(page).getByRole('button', { name: 'Export JSON' }).click()
+    await expect(exportHere).toBeInViewport()
+
+    // Never above logging: the morning check, the run logger, a session in progress.
+    for (const [hash, title] of [
+      ['#/morning', 'Morning check'],
+      ['#/run', 'Log a run'],
+    ] as const) {
+      await page.goto(`${OLD}/${hash}`)
+      await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
+      await expect(notice(page)).toHaveCount(0)
+    }
+    await page.goto(`${OLD}/#/today`)
+    await expect(notice(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Start Session A' }).click()
+    await expect(page.getByRole('heading', { name: 'Session A', level: 1 })).toBeVisible()
+    await expect(notice(page)).toHaveCount(0)
+  })
 })
 
-test('the new address, and every other host, shows no notice', async ({ page }) => {
+test('the new address, and every other host, shows no notice either way', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Set up Knee Rebuild', level: 1 })).toBeVisible()
   await expect(notice(page)).toHaveCount(0)
