@@ -102,3 +102,17 @@ export function useTimeZoneSetting(): Awaited<ReturnType<typeof getTimeZoneSetti
 export function useOnboardingState(): OnboardingState | undefined {
   return useLiveQuery(async () => onboardingState(await onboardingFacts()), [])
 }
+
+/**
+ * The same, for the moved notice (M-D1), which sits outside the error boundary: null when storage
+ * can't be read, never a throw, so a broken store shows the shell's own words and not a blank page.
+ */
+export function useOnboardingStateQuietly(): OnboardingState | null | undefined {
+  return useLiveQuery(async () => {
+    try {
+      return onboardingState(await onboardingFacts())
+    } catch {
+      return null
+    }
+  }, [])
+}

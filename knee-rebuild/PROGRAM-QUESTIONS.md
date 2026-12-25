@@ -465,3 +465,29 @@ Not program questions: the readings this build took on accounts, recorded here a
 
 
 237. **Accounts turned off while a phone is signed out** (`replacesKept` in `src/app/account.ts`; docs/accounts.md step 14). Found in the M-U3 review, rejected by its skeptics, kept by Claude as a documented edge. A kept `configured:true` answer is never replaced by `configured:false`, so a preview or a missing variable can't flip a tester to the full engine. The cost: a phone whose kept answer is "accounts on, signed out" when accounts are turned off stays in tester mode, with no way to sign in. Reading taken, the conservative one: keep the rule; step 14 now says to sign in as admin in both contexts first, and names the recovery (Export JSON, Reset, import: the imported sets from before Nov 10, 2026 restore full mode under 224). *Confirm*: whether a deliberate "accounts are off for good" signal from the server (a separate variable) is worth adding.
+
+## M-D1: the custom domain (Nov 20)
+
+238. **Which addresses say the app has moved** (`src/rules/host.ts`). Production moves to knee.shawnpillow.com. Only `knee-rebuild.vercel.app` gets the moved notice, after lowercasing and dropping a trailing dot. Every other host says nothing:
+- Previews: their per-branch hosts hold test data.
+- Vercel's longer production aliases (the team-scoped and `git-main` names): nobody installed from them.
+- `localhost`, and the new address itself.
+
+Reading taken: an exact list, not "any `*.vercel.app`", so a preview never tells a phone to move a test log onto Shawn's address. **confirm**
+
+239. **What the notice says, and where** (`src/screens/MovedNotice.tsx`, `MovedNotice.helpers.ts`). Which variant comes from what the phone holds (`src/rules/onboarding.ts`), never from the route, and nothing shows until storage has said, so no frame shows the wrong one; nothing at all when storage can't be read.
+- **A set-up phone** gets the move in five steps behind "How to move", Export JSON (Settings' Export section, as Today's export line opens it; on Settings itself it scrolls there), and a link to the new address.
+- **A fresh phone** has nothing to carry, so it is told to set up on the new address instead, with no Export.
+- **A phone in first run that already holds rows** (`data-without-settings`; reachable only by hand or a partial restore, PROGRAM-QUESTIONS 207) is told to finish setup here first, never to set up fresh elsewhere: first run has no way to Settings' Export, and leaving would strand the rows.
+- **Never above logging:** the session runner, the morning check and the run logger don't get it (the gym rule: logging stays under 10 seconds without reading).
+- **It can't be dismissed.** It stays until the old icon is deleted, which is the point.
+- **Words, not color.**
+- The steps say to export after the last session logged here, and to delete the old icon only once the new app shows that session: an import replaces everything with no merge, and deleting a home-screen app deletes its storage. The last step says to log only in the new app: each phone is the single writer of its log.
+- Reading taken: the steps name Safari and Add to Home Screen because the installed app and Safari keep separate storage, so the new install has to start in Safari.
+- The link opens in a new context. Whether iOS hands it to Safari or to an in-app view from a home-screen app is **unverified**; the steps say Safari either way. **confirm**
+
+240. **When the notice ships.** The notice points at knee.shawnpillow.com, so it must not reach a phone until that address answers:
+- `/api/auth?action=me` and `/api/strava?action=status` answer JSON;
+- the page and the manifest load over HTTPS.
+
+Those are docs/domain-and-ios-plan.md section 2 step 3. Before then it would send a phone to a dead address (on Dec 25 the name still reached Squarespace and failed HTTPS). Reading taken (Dec 25, after the review): the hold is in the code, not only in these words. The notice is built in switched off (`MOVE_LIVE = false` in `src/rules/host.ts`, pinned by its test), so `dev` can be released for any other milestone without carrying it. Turning it on is its own small PR, made only after the check passes, with the test changed beside it; the release after that one carries it to phones. `knee-rebuild.vercel.app` keeps serving, with no redirect, until every phone has carried its log across (step 7). **confirm**
