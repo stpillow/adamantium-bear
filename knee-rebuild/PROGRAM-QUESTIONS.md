@@ -494,7 +494,7 @@ Those are docs/domain-and-ios-plan.md section 2 step 3. Before then it would sen
 
 ## M-H1: the hardening and interface pass (Dec 21)
 
-Numbers 241 to 244 are left for Batch G (PR #19), open when this was written. Each entry here is a reading taken without Shawn in the room; the ones marked **confirm** are his to overturn.
+Numbers 241 to 244 are skipped: another open pull request held them when this was written. Each entry here is a reading taken without Shawn in the room; the ones marked **confirm** are his to overturn.
 
 245. **What ends a session** (amends 214, 216; `session_epoch` in `api/_accounts.ts`, `checkSession` in `api/_session.ts`). A recode never ended a session made with the old code, so a leaked code that had already been redeemed stayed signed in for good, and docs/accounts.md named recode as the remedy for exactly that. Reading taken: a per-account epoch, sealed into the cookie. `recode` and the new `npm run accounts -- sign-out <id>` move it and end every session of that account; a cookie from before the migration reads as epoch 0 and keeps working. The app's own Sign out still clears only that context's cookie: ending the account's other context from a tap would be a behaviour change. What that leaves: a cookie copied before an in-app Sign out opens until a recode, a `sign-out`, a revoke or a generation bump. A recode of Shawn's own account now drops both his contexts to the program as written until he types the new code in each. **confirm**
 
