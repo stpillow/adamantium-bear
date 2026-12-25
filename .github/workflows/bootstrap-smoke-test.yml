@@ -55,33 +55,87 @@ jobs:
         # but don't gate the build on optional-tool warnings.
         run: bash ./setup/bootstrap.sh --check || true
 
-      - name: Verify 16 skills linked into ~/.claude/skills
+      - name: Verify every skills/ folder is linked into ~/.claude/skills
+        # bootstrap.sh links every folder under skills/, so the expected set is read from the
+        # checkout rather than written down here as a number that goes stale.
         run: |
+          expected=$(find skills -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ')
           count=$(find "$HOME/.claude/skills" -maxdepth 1 -mindepth 1 \( -type d -o -type l \) | wc -l | tr -d ' ')
-          echo "Found $count skills:"
+          echo "Found $count entries in ~/.claude/skills; skills/ holds $expected folders:"
           ls -la "$HOME/.claude/skills"
-          if [ "$count" -lt 16 ]; then
-            echo "::error::Expected at least 16 skills, got $count"
+          if [ "$expected" -eq 0 ]; then
+            echo "::error::No skill folders found under skills/"
             exit 1
           fi
-
-      - name: Verify every skill has SKILL.md and COWORK-PROMPT.md
-        run: |
           missing=0
           for d in skills/*/; do
             name=$(basename "$d")
-            for required in SKILL.md COWORK-PROMPT.md; do
-              if [ ! -f "$d/$required" ]; then
-                echo "::error::Missing $required in skill: $name"
-                missing=$((missing + 1))
-              fi
-            done
+            if [ ! -d "$HOME/.claude/skills/$name" ]; then
+              echo "::error::Skill not linked into ~/.claude/skills: $name"
+              missing=$((missing + 1))
+            fi
           done
           if [ "$missing" -gt 0 ]; then
-            echo "::error::$missing required files missing across skills"
+            echo "::error::$missing of $expected skills not linked"
             exit 1
           fi
-          echo "All 16 skills have SKILL.md and COWORK-PROMPT.md"
+          echo "All $expected skills are linked into ~/.claude/skills"
+
+      - name: Verify every skill has SKILL.md and COWORK-PROMPT.md
+        run: |
+          # Skills exempt from the COWORK-PROMPT.md requirement, on purpose (space-separated).
+          # Every skill still needs SKILL.md. Keep this list the same as $noCoworkPrompt in the
+          # Windows job.
+          #   test-skills: the library's own regression harness, not a GTM skill. It runs every
+          #     other skill in a runner subagent, scores each with a separate judge subagent,
+          #     reads test-bench/ in this repository and commits the results. None of that can
+          #     be carried by a prompt pasted into Cowork.
+          no_cowork_prompt="test-skills"
+
+          total=0
+          exempt=0
+          missing=0
+          for d in skills/*/; do
+            d=${d%/}
+            name=$(basename "$d")
+            total=$((total + 1))
+            if [ ! -f "$d/SKILL.md" ]; then
+              echo "::error::Missing SKILL.md in skill: $name"
+              missing=$((missing + 1))
+            fi
+            case " $no_cowork_prompt " in
+              *" $name "*)
+                exempt=$((exempt + 1))
+                # An exemption that is no longer needed has to leave the list.
+                if [ -f "$d/COWORK-PROMPT.md" ]; then
+                  echo "::error::$name has a COWORK-PROMPT.md but is still on the exemption list; remove it from the list in both jobs"
+                  missing=$((missing + 1))
+                fi
+                ;;
+              *)
+                if [ ! -f "$d/COWORK-PROMPT.md" ]; then
+                  echo "::error::Missing COWORK-PROMPT.md in skill: $name"
+                  missing=$((missing + 1))
+                fi
+                ;;
+            esac
+          done
+          # Every name on the list has to be a real skill folder.
+          for name in $no_cowork_prompt; do
+            if [ ! -d "skills/$name" ]; then
+              echo "::error::Exemption list names a skill that does not exist: $name"
+              missing=$((missing + 1))
+            fi
+          done
+          if [ "$total" -eq 0 ]; then
+            echo "::error::No skill folders found under skills/"
+            exit 1
+          fi
+          if [ "$missing" -gt 0 ]; then
+            echo "::error::$missing problems with required skill files"
+            exit 1
+          fi
+          echo "All $total skills have SKILL.md; $((total - exempt)) have COWORK-PROMPT.md, $exempt exempt on purpose ($no_cowork_prompt)"
 
   windows:
     name: Windows bootstrap
@@ -108,7 +162,9 @@ jobs:
           .\setup\bootstrap.ps1 -Check
           exit 0
 
-      - name: Verify 16 skills linked into %USERPROFILE%\.claude\skills
+      - name: Verify every skills/ folder is linked into %USERPROFILE%\.claude\skills
+        # bootstrap.ps1 links (or, without symlink rights, copies) every folder under skills/,
+        # so the expected set is read from the checkout rather than written down as a number.
         shell: pwsh
         run: |
           $skillsDir = Join-Path $env:USERPROFILE ".claude\skills"
@@ -116,28 +172,73 @@ jobs:
               Write-Error "Skills directory does not exist: $skillsDir"
               exit 1
           }
-          $count = (Get-ChildItem $skillsDir -Directory).Count
-          Write-Host "Found $count skills:"
+          $expected = @(Get-ChildItem skills -Directory)
+          $count = @(Get-ChildItem $skillsDir -Directory).Count
+          Write-Host "Found $count entries in $skillsDir; skills/ holds $($expected.Count) folders:"
           Get-ChildItem $skillsDir | Select-Object Name, LinkType
-          if ($count -lt 16) {
-              Write-Error "Expected at least 16 skills, got $count"
+          if ($expected.Count -eq 0) {
+              Write-Error "No skill folders found under skills/"
               exit 1
           }
+          $missing = 0
+          foreach ($d in $expected) {
+              if (-not (Test-Path (Join-Path $skillsDir $d.Name) -PathType Container)) {
+                  Write-Host "::error::Skill not linked into ${skillsDir}: $($d.Name)"
+                  $missing++
+              }
+          }
+          if ($missing -gt 0) {
+              Write-Error "$missing of $($expected.Count) skills not linked"
+              exit 1
+          }
+          Write-Host "All $($expected.Count) skills are linked into $skillsDir"
 
       - name: Verify every skill has SKILL.md and COWORK-PROMPT.md
         shell: pwsh
         run: |
+          # Skills exempt from the COWORK-PROMPT.md requirement, on purpose.
+          # Every skill still needs SKILL.md. Keep this list the same as no_cowork_prompt in the
+          # macOS job.
+          #   test-skills: the library's own regression harness, not a GTM skill. It runs every
+          #     other skill in a runner subagent, scores each with a separate judge subagent,
+          #     reads test-bench/ in this repository and commits the results. None of that can
+          #     be carried by a prompt pasted into Cowork.
+          $noCoworkPrompt = @('test-skills')
+
+          $skills = @(Get-ChildItem skills -Directory)
+          $exempt = 0
           $missing = 0
-          foreach ($d in (Get-ChildItem skills -Directory)) {
-              foreach ($required in @('SKILL.md','COWORK-PROMPT.md')) {
-                  if (-not (Test-Path (Join-Path $d.FullName $required))) {
-                      Write-Host "::error::Missing $required in skill: $($d.Name)"
+          foreach ($d in $skills) {
+              if (-not (Test-Path (Join-Path $d.FullName 'SKILL.md') -PathType Leaf)) {
+                  Write-Host "::error::Missing SKILL.md in skill: $($d.Name)"
+                  $missing++
+              }
+              $hasPrompt = Test-Path (Join-Path $d.FullName 'COWORK-PROMPT.md') -PathType Leaf
+              if ($noCoworkPrompt -contains $d.Name) {
+                  $exempt++
+                  # An exemption that is no longer needed has to leave the list.
+                  if ($hasPrompt) {
+                      Write-Host "::error::$($d.Name) has a COWORK-PROMPT.md but is still on the exemption list; remove it from the list in both jobs"
                       $missing++
                   }
+              } elseif (-not $hasPrompt) {
+                  Write-Host "::error::Missing COWORK-PROMPT.md in skill: $($d.Name)"
+                  $missing++
               }
           }
-          if ($missing -gt 0) {
-              Write-Error "$missing required files missing across skills"
+          # Every name on the list has to be a real skill folder.
+          foreach ($name in $noCoworkPrompt) {
+              if (-not (Test-Path (Join-Path 'skills' $name) -PathType Container)) {
+                  Write-Host "::error::Exemption list names a skill that does not exist: $name"
+                  $missing++
+              }
+          }
+          if ($skills.Count -eq 0) {
+              Write-Error "No skill folders found under skills/"
               exit 1
           }
-          Write-Host "All 16 skills have SKILL.md and COWORK-PROMPT.md"
+          if ($missing -gt 0) {
+              Write-Error "$missing problems with required skill files"
+              exit 1
+          }
+          Write-Host "All $($skills.Count) skills have SKILL.md; $($skills.Count - $exempt) have COWORK-PROMPT.md, $exempt exempt on purpose ($($noCoworkPrompt -join ', '))"

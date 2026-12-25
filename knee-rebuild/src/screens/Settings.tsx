@@ -83,8 +83,12 @@ type ResetResult = ReturnType<typeof resetWords>
  */
 let openAtExport = false
 
-/** Opens Settings at its Export section (Today's export line). */
+/** Set while Settings' Export section is on screen: brings it into view where a navigation would change nothing. */
+let showExportNow: (() => void) | null = null
+
+/** Opens Settings at its Export section (Today's export line, the moved notice). On Settings already, scrolls there instead. */
 export function openSettingsAtExport(): void {
+  if (showExportNow) return showExportNow()
   openAtExport = true
   navigate({ name: 'settings' })
 }
@@ -879,11 +883,18 @@ function ExportSection({
   }, [])
   const keptWords = storageKeptWords(persistent)
 
-  // Opened from Today's export line: start at this section, once.
+  // Opened from Today's export line: start at this section, once. While mounted, a second ask
+  // (the moved notice's Export JSON on this screen, M-D1) scrolls here directly: the route can't change.
   useEffect(() => {
-    if (!openAtExport) return
-    openAtExport = false
-    firstLine.current?.closest('section')?.scrollIntoView({ block: 'start' })
+    const show = () => firstLine.current?.closest('section')?.scrollIntoView({ block: 'start' })
+    if (openAtExport) {
+      openAtExport = false
+      show()
+    }
+    showExportNow = show
+    return () => {
+      if (showExportNow === show) showExportNow = null
+    }
   }, [])
 
   useEffect(() => {

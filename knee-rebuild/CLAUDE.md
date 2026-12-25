@@ -37,7 +37,7 @@ npm run evidence     # monthly digest: re-runs saved searches, verifies entries;
 npm run accounts -- <code|migrate|mint|list|revoke|restore|sign-out|recode|bootstrap|unblock>   # dev-time account admin against Neon, reads .env.accounts (docs/accounts.md)
 ```
 
-Deploy: Vercel project `knee-rebuild` (SPDC team), root directory `knee-rebuild/`, framework Vite. Every push gets a preview deploy; `main` is production. Builds are skipped when this folder didn't change.
+Deploy: Vercel project `knee-rebuild` (SPDC team), root directory `knee-rebuild/`, framework Vite. Every push gets a preview deploy; `main` is production, at `knee-rebuild.vercel.app` until M-D1 moves it to https://knee.shawnpillow.com (docs/domain-and-ios-plan.md). The moved notice for the old address is built but switched off (`MOVE_LIVE` in `src/rules/host.ts`) until the new address answers with the app, so `dev` stays releasable meanwhile; turning it on is its own PR (PROGRAM-QUESTIONS 240). A phone's log is per address, so a move is Export JSON on the old one and the import on the new one's first screen. Builds are skipped when this folder didn't change.
 
 CI: `.github/workflows/knee-rebuild-ci.yml` at the repository root runs check, build and e2e on every PR to `dev` and `main`; its last job, `gate`, is the one status to require. Actions are pinned to commit SHAs and Dependabot opens the bumps (docs/ci.md).
 

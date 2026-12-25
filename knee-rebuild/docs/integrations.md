@@ -25,7 +25,10 @@ What `api/strava.ts` does when Strava fails, so a blip never costs a new consent
 ## Setting up Strava (Shawn, once)
 
 1. **Strava subscription.** Since June 2026 a Strava subscription is required to own a Standard-tier API app (about $11.99/month or $79.99/year in the US).
-2. **Create the API app** at strava.com/settings/api. Authorization Callback Domain: `knee-rebuild.vercel.app`. A preview deployment has its own host, so connect from production, or add the preview host while testing.
+2. **Create the API app** at strava.com/settings/api.
+   - Authorization Callback Domain: the address production answers on when you do this. That is `knee.shawnpillow.com` once M-D1's move is live (docs/domain-and-ios-plan.md section 2, steps 2 and 3, and `MOVE_LIVE` in `src/rules/host.ts`); before then it is `knee-rebuild.vercel.app`. Better: make the API app after the move, as the plan's section 7 orders it. If it already exists, change the field at the move.
+   - Strava's `redirect_uri` "must be within the callback domain", and the function builds it from the address the connect started on, so a connect from any other host (the old address after the move, or a preview) is refused.
+   - Connect from production, or add the preview host while testing.
 3. **Vercel settings** for the `knee-rebuild` project (Settings → Environment Variables, Production and Preview):
    - `STRAVA_CLIENT_ID`: from the API app page
    - `STRAVA_CLIENT_SECRET`: from the API app page
