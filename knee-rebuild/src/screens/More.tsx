@@ -1,4 +1,5 @@
 import { navigate, type Route } from '../app/router.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
 
@@ -26,13 +27,16 @@ const GROUPS: { label: string; doors: { name: string; route: Route }[] }[] = [
   },
 ]
 
+/** The iPhone app has no way to connect to Strava yet (M-N2), so its door is left out there. */
+const shown = (door: { route: Route }): boolean => !(IS_IOS_APP && door.route.name === 'strava')
+
 export function More() {
   return (
     <Screen title="More" lead="The rest of the app.">
       {GROUPS.map((group) => (
         <section key={group.label} aria-label={group.label} className="flex flex-col gap-3">
           <h2 className="font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted">{group.label}</h2>
-          {group.doors.map((door) => (
+          {group.doors.filter(shown).map((door) => (
             // The arrow is a shape for "opens a screen"; the button's name stays the screen's own.
             <Button key={door.name} wide onClick={() => navigate(door.route)} className="flex items-center justify-between gap-4 text-left">
               <span className="min-w-0">{door.name}</span>

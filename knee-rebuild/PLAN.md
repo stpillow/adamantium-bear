@@ -267,6 +267,18 @@ Done when the two functions, the deploy configuration, the CI gate and the app's
 - [x] Adversarial review: three readers (server and deploy, client, tests and docs), a skeptic per finding; 14 raised, 12 held (10 distinct), all fixed test-first: the update prompt could still land mid-set, scroll and focus missed screens that stay mounted, a stalled redeem read as "answered 200", a year-long cache lifetime rode 404s, the Strava time budget left out the account check, the CI gate skipped the suite for the root files it guards, and three stale doc passages. Two refuted and logged with the reason. A second pass over those fixes, two readers and a skeptic each: 11 raised, 9 held, all fixed (the Strava callback's code exchange had been put under the phone's budget, four fixes were tested at the helper and not where they are drawn, the gitignore test still read the clone's own exclude file, and three passages had fallen behind the code); two refuted (`docs/review-plan.md`, H11 to H16)
 - [ ] Shawn: the settings only he can change (require `gate` on `dev` and `main`, Dependabot alerts, the default branch, the Node version shown in Vercel's dashboard), the preview's `/api/strava?action=status` and `/api/auth?action=me` answering JSON (not reachable from the session that built this), and the readings marked **confirm**
 
+### M-N3a · the iPhone app for Shawn's phone, with the rest alert (docs/ios-app.md; Shawn's Dec 25 go)
+Done when Shawn's phone runs the app from his Mac with his imported log, and the rest alert sounds with the phone locked. Taken ahead of M-N1 and M-N2, which only testers, accounts and Strava need (290).
+
+- [x] `src/rules/restAlert.ts` and `src/app/restAlert.ts`: one alert at the end of the rest (292)
+- [x] The iPhone build (`--mode ios`): no service worker, no server calls, its own content security policy; the web build ships none of Capacitor
+- [x] Export through iOS's share sheet
+- [x] The Xcode project (`ios/`), portrait, with the icon and launch screen
+- [x] `e2e/ios.spec.ts`: the move from the web app, the alert, a refusal, Export, over Capacitor's own bridge script
+- [x] Adversarial review, Dec 25: three lenses, two verifiers; six findings confirmed and fixed (the last set, a skipped rest reopened, a changed rest setting, Reset and import, the words without a server, the clone steps). Nothing native found from reading the plugin sources
+- [ ] Shawn: build it in Xcode 27 and walk the checklist in docs/ios-app.md
+- [ ] Apple Health reads (next, its own PR)
+
 **Definition of done for v1:** Shawn runs week 1 of the program entirely from the app, on his phone, with morning check-ins deciding the loads for week 2.
 
 ## Decisions log

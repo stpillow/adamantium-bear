@@ -547,3 +547,13 @@ Numbers 241 to 244 are skipped: another open pull request held them when this wa
 - Type-aware lint (`oxlint-tsgolint`, for floating promises): a new devDependency. Sixteen sites the new lint rules would flag are listed in docs/ci.md with those rule families off, each to be decided on its own.
 - One screen-reader note left from an axe sweep of every screen: a row in the runner's "This session" is named "Slot 2: Seated leg curl · 3 × 12–15, RPE 7" and then its status and cue, which now says everything the row shows, but not word for word in the row's own order (the row shows "2", not "Slot 2:"), so axe's reading of WCAG 2.5.3 still flags it. A word-for-word name reads worse aloud. The other two notes from that sweep are fixed: "Time you have" is an h2 on the runner, and KOOS's second Pain block is no longer a second landmark named Pain. Contrast, 44 px targets, 16 px fields and a 320 px viewport all passed.
 - Zod probes for `eval` at start; the CSP refuses it, as it should, and reports it on every load. `z.config({ jitless: true })` would stop the probe.
+
+## The iPhone app (Dec 25; docs/ios-app.md)
+
+241 to 289 are taken by other open branches, so these start at 290.
+
+290. **Who the first iPhone app is for.** Shawn's phone only, installed from his Mac. That lets it come before M-N1 (a second client for the server) and M-N2 (Strava): it calls no server, so accounts and Strava are absent rather than broken. Testers still wait for both, and for the professional conversation.
+
+291. **Which engine mode an app with no server runs.** It keeps no account answer, so rule 1 of 224 decides, unchanged: full when the log holds sets from before Nov 10, 2026 (Shawn's import does), else tester mode. Reading taken: the app never claims "accounts off", which would hand the full engine to any fresh install. The cost: Shawn setting up fresh instead of importing gets the program as written. **confirm**
+
+292. **What the rest alert does.** One alert, at the instant the timer reads "Go"; none for a skipped rest, a rest already over, the session's last set, or a late entry (it has no timer). Leaving the runner keeps it. With the app open there is no banner or sound, as today. It is an ordinary notification, so a Focus can silence it; the time-sensitive kind needs an Apple entitlement and waits for the first phone test. **confirm**: a sound with the app open too?

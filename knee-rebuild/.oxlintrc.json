@@ -19,5 +19,5 @@
     { "files": ["e2e/**"], "rules": { "react/rules-of-hooks": "off" } },
     { "files": ["src/screens/Gates.tsx"], "rules": { "react/exhaustive-deps": "off" } }
   ],
-  "ignorePatterns": ["dist/", "dev-dist/", "node_modules/"]
+  "ignorePatterns": ["dist/", "dist-ios/", "ios/", "dev-dist/", "node_modules/"]
 }

@@ -6,7 +6,7 @@ Written Nov 20, 2026, from a review of `dev` at `c4508db` (the same tree as `mai
 - Shawn chose **knee.shawnpillow.com** (Nov 20).
 - M-D1's code and docs are built: the moved notice and PROGRAM-QUESTIONS 238 to 240. The notice is switched off (`MOVE_LIVE` in `src/rules/host.ts`) until the new address answers, so `dev` can be released for other work meanwhile.
 - Not done yet (PLAN.md's M-D1 block): the Vercel domain and the DNS record (checked Dec 25: `knee` still falls to the `*` wildcard, so the name reaches Squarespace and HTTPS fails on the certificate), the check on the new address, turning the switch on, and the release.
-- Nothing for iOS is built.
+- For iOS, a version for Shawn's phone alone is built and not yet run on a phone: M-N3a (docs/ios-app.md), taken ahead of M-N1 and M-N2, which it doesn't need.
 
 ## 1. The short answer
 
@@ -177,6 +177,8 @@ Already right, and worth keeping:
 5. **When `knee-rebuild.vercel.app` gets its redirect.**
 
 ## 7. Build order
+
+**Changed Dec 25, on Shawn's go:** a shell for his phone alone (M-N3a, docs/ios-app.md) comes first, then Apple Health reads. It calls no server, so M-N1 and M-N2 wait until accounts, Strava or testers need them. The bundle id is `com.shawnpillow.knee`.
 
 Each item is its own PR to `dev`, after Shawn's go.
 
