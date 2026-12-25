@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useEngineMode } from '../app/mode.ts'
+import { clearRestAlert, useRestAlert } from '../app/restAlert.ts'
 import { navigate } from '../app/router.ts'
 import { availableAt, PROGRAM, warmUpFor, type Gym } from '../app/session.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
@@ -282,9 +283,14 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
   // A session entered after the fact (`isLateEntry`) has no live clock: no rest timer, no time window, no warm-up, and Finish stamps no finish time.
   const late = isLateEntry(workout)
   const restStart = !late && last?.loggedAt && restAfter(steps, setStepKey(last), done, stopped, notHere) ? Date.parse(last.loggedAt) : null
+  // The iPhone app alerts at the end of the rest with the phone locked (M-N3); the web app has no such thing and says nothing.
+  const alertProblem = useRestAlert(restStart, skippedRest, settings.restTimerSeconds)
   const timer: ReactNode =
     restStart !== null && restStart !== skippedRest ? (
-      <RestTimer startedAt={restStart} seconds={settings.restTimerSeconds} hideAfterSeconds={SHOW_GO_FOR_SECONDS} onSkip={() => setSkippedRest(restStart)} />
+      <>
+        <RestTimer startedAt={restStart} seconds={settings.restTimerSeconds} hideAfterSeconds={SHOW_GO_FOR_SECONDS} onSkip={() => setSkippedRest(restStart)} />
+        {alertProblem ? <p className="text-small text-on-dark-dim">{alertProblem}</p> : null}
+      </>
     ) : null
 
   async function write(action: () => Promise<void>, after?: () => void, at: 'gym' | 'session' = 'session') {
@@ -494,6 +500,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
     void write(
       async () => {
         await deleteWorkout(workout.id)
+        clearRestAlert()
         writeStored(storageKey, null)
         writeStored(anywayKey, null)
         writeWindow(workout.id, null)
@@ -513,6 +520,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
         ...(late ? {} : { finishedAt: new Date().toISOString() }),
         status: 'finished',
       })
+      clearRestAlert()
       writeStored(storageKey, null)
       writeStored(anywayKey, null)
     })
@@ -523,6 +531,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
     void write(
       async () => {
         await updateWorkout(workout.id, { ...(durationMinutes !== null ? { durationMinutes } : {}), ...(late ? {} : { finishedAt: new Date().toISOString() }), status: 'abandoned' })
+        clearRestAlert()
         writeStored(storageKey, null)
         writeStored(anywayKey, null)
       },

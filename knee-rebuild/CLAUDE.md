@@ -17,7 +17,7 @@ Single-writer-per-account PWA (invite-gated accounts; each phone the only writer
 
 Vite 8 · React 19 · TypeScript 7 (strict, `noUncheckedIndexedAccess`) · Tailwind 4 (spdc tokens in `src/index.css`) · vite-plugin-pwa (offline-first service worker, update on prompt) · Dexie (IndexedDB, local-first; the log stays on the phone) · Zod (schemas, from M1) · Vitest · Playwright (one smoke test, M6) · oxlint.
 
-Dependencies: only what PROMPT section 2 names plus small, well-maintained utilities. No analytics, no telemetry, no external calls at runtime, except the app's own `/api/strava` function on Shawn's tap (Nov 6) and the app's own `/api/auth` on the same own-origin terms (M-U2). Fonts are vendored through fontsource for that reason. The Neon driver (`@neondatabase/serverless`) is server-only and PGlite (`@electric-sql/pglite`) is dev and test only; `src/app/serverSide.guard.test.ts` and the build's bundle check (`scripts/bundleCheck.ts`) prove neither ships.
+Dependencies: only what PROMPT section 2 names plus small, well-maintained utilities. No analytics, no telemetry, no external calls at runtime, except the app's own `/api/strava` function on Shawn's tap (Nov 6) and the app's own `/api/auth` on the same own-origin terms (M-U2). Fonts are vendored through fontsource for that reason. The iPhone app (Capacitor 9: core, ios, local-notifications, filesystem, share) calls no server at all; the web build ships none of Capacitor. The Neon driver (`@neondatabase/serverless`) is server-only and PGlite (`@electric-sql/pglite`) is dev and test only; `src/app/serverSide.guard.test.ts` and the build's bundle check (`scripts/bundleCheck.ts`) prove neither ships.
 
 Server: two Vercel functions, `api/strava.ts` and `api/auth.ts`, self-contained (no imports from `src/`), sharing underscore files Vercel doesn't deploy as functions: `api/_session.ts` (sealing, cookies, the accounts switch, the session and the `/api` gate), `api/_accounts.ts` (every SQL statement, Neon behind a tiny query adapter) and `api/_code.ts` (invite codes). Imports inside `api/` end in `.js`. Typechecked through tsconfig.node.json; tested by `api/_strava.test.ts`, `_auth`, `_session`, `_accounts` and `_code`, the database ones on PGlite in-process. Strava's function keeps no data (its tokens live in one encrypted HttpOnly cookie); the accounts database holds names, roles, code hashes and last-seen times only. Secrets are Vercel environment variables, never in the bundle: `STRAVA_*`, `DATABASE_URL`, `AUTH_COOKIE_KEY`, `AUTH_CODE_PEPPER`, `AUTH_KEY_GENERATION`, `AUTH_BOOTSTRAP_CODE`. Accounts are off until `DATABASE_URL` and `AUTH_COOKIE_KEY` are both set. See docs/integrations.md and docs/accounts.md.
 
@@ -32,6 +32,7 @@ npm run check        # typecheck + lint + test
 npm run build        # tsc -b && vite build → dist/ (includes sw.js and manifest), then the bundle check (no server code ships)
 npm run preview      # serve dist/ locally; test the service worker here, not in dev
 npm run e2e          # Playwright on a fresh build: the Session A smoke test and the PWA checklist (docs/pwa-audit.md); needs Chromium, not in check
+npm run ios:sync     # the iPhone app's build (dist-ios/), copied into ios/; needs Node 24. ios:open opens Xcode on a Mac (docs/ios-app.md)
 npm run program -- --week 5 --session B   # prints a session from the seed data, deload-aware
 npm run evidence     # monthly digest: re-runs saved searches, verifies entries; prints only (docs/evidence-digest.md)
 npm run accounts -- <code|migrate|mint|list|revoke|recode|bootstrap|unblock>   # dev-time account admin against Neon, reads .env.accounts (docs/accounts.md)
@@ -61,6 +62,7 @@ knee-rebuild/
     db/                    Dexie database and versions
     screens/               Today, Session runner, Morning check, Run logger, Week, Progress, Gates, Program, Settings (M3+)
     components/            shared UI (steppers, tab bar, timers)
+  ios/                     the Xcode project Capacitor bundles dist-ios/ into (docs/ios-app.md); capacitor.config.ts configures it
   vite.config.ts           Vite, Tailwind, PWA manifest and workbox, Vitest
   vercel.json              SPA rewrite
 ```

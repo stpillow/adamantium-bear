@@ -1,0 +1,211 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { expect, test, type Page } from './fixtures.ts'
+import { onboardAsShawn } from './firstRun.ts'
+import { serveDist, type StaticServer } from './staticServer.ts'
+
+/*
+ * The iPhone app's build (dist-ios/, docs/ios-app.md) in Chromium, talking through Capacitor's own iOS
+ * bridge script to a stand-in for the Swift side. It proves what the app asks iOS for and when, under
+ * the page's own content security policy. It can't prove what iOS does with it: that the alert
+ * sounds with the phone locked, that the share sheet saves the file and that the web view runs
+ * the page are checks on a phone (docs/ios-app.md).
+ */
+
+const at = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+const BRIDGE = at('../node_modules/@capacitor/ios/Sources/Capacitor/assets/native-bridge.js')
+
+interface Call {
+  plugin: string
+  method: string
+  options: Record<string, unknown>
+}
+interface Phone {
+  calls: Call[]
+  permission: string
+  /** What the permission question is answered with. */
+  answer: string
+  shareFails: string | null
+}
+
+let server: StaticServer
+test.beforeAll(async () => {
+  server = await serveDist(at('../dist-ios'), at('../vercel.json'))
+})
+test.afterAll(() => server.close())
+
+/** The Swift side: records every call and answers it the way the plugins do (their Swift sources, v9). */
+async function asIphone(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const phone = { calls: [] as Call[], permission: 'prompt', answer: 'granted', shareFails: null as string | null }
+    const methods = {
+      LocalNotifications: ['checkPermissions', 'requestPermissions', 'schedule', 'cancel', 'removeDeliveredNotificationsById'],
+      Filesystem: ['writeFile'],
+      Share: ['share'],
+    }
+    const w = window as unknown as Record<string, unknown>
+    w.phone = phone
+    w.Capacitor = { PluginHeaders: Object.entries(methods).map(([name, list]) => ({ name, methods: list.map((m) => ({ name: m, rtype: 'promise' })) })) }
+    interface Message { callbackId: string; pluginId?: string; methodName?: string; options?: Record<string, unknown> }
+    const answer = (m: Message): { data?: unknown; error?: { message: string } } => {
+      if (m.methodName === 'requestPermissions') phone.permission = phone.answer
+      if (m.methodName?.endsWith('Permissions')) return { data: { display: phone.permission } }
+      if (m.methodName === 'writeFile') return { data: { uri: `file:///cache/${String(m.options?.path)}` } }
+      if (m.methodName === 'share' && phone.shareFails) return { error: { message: phone.shareFails } }
+      return { data: {} }
+    }
+    w.webkit = {
+      messageHandlers: {
+        bridge: {
+          postMessage: (m: Message) => {
+            if (!m.pluginId || m.pluginId === 'Console') return
+            phone.calls.push({ plugin: m.pluginId, method: m.methodName ?? '', options: m.options ?? {} })
+            const { data, error } = answer(m)
+            setTimeout(() => (w.Capacitor as { fromNative(r: unknown): void }).fromNative({ callbackId: m.callbackId, pluginId: m.pluginId, methodName: m.methodName, success: !error, data, error }), 0)
+          },
+        },
+      },
+    }
+  })
+  await page.addInitScript({ path: BRIDGE })
+}
+
+const phone = (page: Page) => page.evaluate(() => (window as unknown as { phone: Phone }).phone)
+const setPhone = (page: Page, change: Partial<Phone>) => page.evaluate((c) => void Object.assign((window as unknown as { phone: Phone }).phone, c), change)
+/** The alert iOS holds now, as an instant: the last schedule not cancelled since. */
+async function pending(page: Page): Promise<number | null> {
+  return page.evaluate(() => {
+    let held: number | null = null
+    for (const c of (window as unknown as { phone: Phone }).phone.calls) {
+      if (c.method === 'cancel') held = null
+      if (c.method === 'schedule') held = Number((c.options.notifications as { schedule: { at: Date } }[])[0]?.schedule.at.getTime())
+    }
+    return held
+  })
+}
+
+/** Session A, a load and a pain picked, one set logged. */
+async function logASet(page: Page): Promise<void> {
+  const card = page.getByRole('region', { name: 'Now' })
+  const button = page.locator('[aria-label="Done bar"]').getByRole('button').last()
+  await expect(button).toHaveText(/^(Pick a load first|Rate pain first|Done: set)/)
+  if ((await button.textContent()) === 'Pick a load first') await card.getByRole('textbox', { name: 'Weight (lb)' }).fill('90')
+  await expect(button).toHaveText(/^(Rate pain first|Done: set)/)
+  if ((await button.textContent()) === 'Rate pain first') await card.getByRole('group', { name: 'Pain this exercise' }).getByRole('button', { name: '1', exact: true }).click()
+  await expect(button).toHaveText(/^Done: set/)
+  const label = (await button.textContent()) ?? ''
+  await button.click()
+  await expect(button).not.toHaveText(label)
+}
+
+const TUESDAY = '2026-11-03T09:00:00-05:00'
+
+/** Shawn's move: a set logged in the web app, its export, and that file imported on the iPhone app's first screen. */
+async function movedIn(page: Page): Promise<string[]> {
+  const asked: string[] = []
+  await page.clock.install({ time: new Date(TUESDAY) })
+  await page.goto('/')
+  await onboardAsShawn(page)
+  await page.getByRole('button', { name: 'Start Session A' }).click()
+  await logASet(page)
+  await page.goto('/#/settings')
+  await page.getByRole('button', { name: 'Export JSON' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: /^Save / }).click()
+  const file = await readFile(await (await download).path())
+
+  await asIphone(page)
+  page.on('pageerror', (e) => asked.push(`error: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error') asked.push(`error: ${m.text()}`)
+  })
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/')) asked.push(r.url())
+  })
+  await page.goto(server.url)
+  await page.locator('input[type="file"]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: file })
+  await page.getByRole('button', { name: 'Yes, replace everything' }).click()
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  return asked
+}
+
+test('the web build ships nothing of Capacitor, and the iPhone build no service worker', async () => {
+  const web = await readdir(at('../dist'), { recursive: true })
+  for (const name of web.filter((n) => /\.(js|html)$/.test(n))) expect(await readFile(at(`../dist/${name}`), 'utf8'), name).not.toMatch(/capacitor/i)
+  expect((await readdir(at('../dist-ios'))).filter((n) => /sw\.js|workbox|webmanifest/.test(n))).toEqual([])
+})
+
+test('a moved log runs the full engine without a server, and the rest alert follows the rest', async ({ page }) => {
+  const asked = await movedIn(page)
+  await page.getByRole('button', { name: /^(Resume|Continue) / }).click()
+  // Moved mid-session with the rest still running: the alert is set on opening. The clock runs, so within a few seconds.
+  const now = () => page.evaluate(() => Date.now())
+  await expect.poll(() => pending(page)).not.toBeNull()
+
+  await logASet(page)
+  const first = await pending(page)
+  const loggedAt = await now()
+  expect(first).toBeGreaterThan(loggedAt)
+  const notes = (await phone(page)).calls.filter((c) => c.method === 'schedule')
+  expect(notes.at(-1)?.options.notifications).toMatchObject([{ id: 1, title: 'Rest is up', sound: 'default' }])
+  // Asked once, not at every set.
+  expect((await phone(page)).calls.filter((c) => c.method === 'requestPermissions')).toHaveLength(1)
+
+  // The next set moves it; Skip takes it away; leaving the runner keeps it.
+  await page.clock.fastForward(20_000)
+  await logASet(page)
+  await expect.poll(async () => (await pending(page)) ?? 0).toBeGreaterThanOrEqual((first ?? 0) + 20_000)
+  await page.getByRole('button', { name: 'Skip rest' }).click()
+  await expect.poll(() => pending(page)).toBeNull()
+
+  expect(asked).toEqual([])
+})
+
+test('ending the session mid-rest takes the alert away', async ({ page }) => {
+  await movedIn(page)
+  await page.getByRole('button', { name: /^(Resume|Continue) / }).click()
+  await logASet(page)
+  await expect.poll(() => pending(page)).not.toBeNull()
+  await page.getByRole('button', { name: /^End/ }).first().click()
+  await page.getByRole('region', { name: /^End/ }).getByRole('button', { name: /^End/ }).last().click()
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  await expect.poll(() => pending(page)).toBeNull()
+})
+
+test('notifications refused: the timer still counts, and the runner says why there is no alert', async ({ page }) => {
+  await movedIn(page)
+  await setPhone(page, { answer: 'denied' })
+  await page.getByRole('button', { name: /^(Resume|Continue) / }).click()
+  await logASet(page)
+  await expect(page.getByText('No alert with the phone locked: notifications are off for Knee in iPhone Settings.')).toBeVisible()
+  await expect(page.getByRole('timer')).toBeVisible()
+  expect((await phone(page)).calls.some((c) => c.method === 'schedule')).toBe(false)
+})
+
+test('Export goes through the share sheet, and a closed sheet is not an export', async ({ page }) => {
+  await movedIn(page)
+  await page.goto(`${server.url}/#/settings`)
+  await expect(page.getByRole('region', { name: 'Account' })).toHaveCount(0)
+  await setPhone(page, { shareFails: 'Share canceled' })
+  await page.getByRole('button', { name: 'Export JSON' }).click()
+  await page.getByRole('button', { name: 'Share the file' }).click()
+  await expect(page.getByText(/^Not exported: the share sheet closed/)).toBeVisible()
+  await setPhone(page, { shareFails: null })
+  await page.getByRole('button', { name: 'Share the file' }).click()
+  await expect(page.getByText(/went to the share sheet/)).toBeVisible()
+
+  const { calls } = await phone(page)
+  const written = calls.findLast((c) => c.method === 'writeFile')?.options
+  expect(written).toMatchObject({ directory: 'CACHE', encoding: 'utf8' })
+  // The file is the whole log: the set logged before the move is in it.
+  expect(String(written?.data)).toContain('"loggedAt"')
+  expect(calls.findLast((c) => c.method === 'share')?.options).toEqual({ files: [`file:///cache/${String(written?.path)}`] })
+
+  // The full engine's Program screen edits; a tester's never does (M-U3).
+  await page.goto(`${server.url}/#/program`)
+  await expect(page.getByRole('button', { name: /^Edit/ }).first()).toBeVisible()
+
+  await page.goto(`${server.url}/#/more`)
+  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import from Strava' })).toHaveCount(0)
+})

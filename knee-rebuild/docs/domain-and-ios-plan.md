@@ -6,7 +6,7 @@ Written Nov 20, 2026, from a review of `dev` at `c4508db` (the same tree as `mai
 - Shawn chose **knee.shawnpillow.com** (Nov 20).
 - M-D1's code and docs are built: the moved notice and PROGRAM-QUESTIONS 238 to 240. The notice is switched off (`MOVE_LIVE` in `src/rules/host.ts`) until the new address answers, so `dev` can be released for other work meanwhile.
 - Not done yet (PLAN.md's M-D1 block): the Vercel domain and the DNS record (checked Dec 25: `knee` still falls to the `*` wildcard, so the name reaches Squarespace and HTTPS fails on the certificate), the check on the new address, turning the switch on, and the release.
-- Nothing for iOS is built.
+- For iOS, a version for Shawn's phone alone is built and not yet run on a phone: M-N3a (docs/ios-app.md), taken ahead of M-N1 and M-N2, which it doesn't need.
 
 ## 1. The short answer
 
