@@ -154,6 +154,8 @@ export function useHash(): string {
       return () => window.removeEventListener('hashchange', onChange)
     },
     () => window.location.hash,
+    // Rendered to a string (the render tests): no window, and no navigation to follow.
+    () => '',
   )
 }
 
