@@ -53,6 +53,12 @@ export function nameCheck(text: string, locations: readonly Pick<Location, 'id' 
   return { ok: true, name }
 }
 
+/** The name to save when the screen closes on a rename: the typed one when it would be taken and differs; otherwise null. */
+export function nameOnLeave(draft: string, location: Pick<Location, 'id' | 'name'>, locations: readonly Pick<Location, 'id' | 'name' | 'archived'>[]): string | null {
+  const check = nameCheck(draft, locations, location.id)
+  return check.ok && check.name !== location.name ? check.name : null
+}
+
 /** "12 of 60 characters", under the name field. */
 export function nameCountWords(text: string): string {
   return `${characterCount(text)} of ${NAME_MAX} characters`

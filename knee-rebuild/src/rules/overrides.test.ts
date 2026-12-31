@@ -16,6 +16,7 @@ import {
   overridesBySlot,
   removeItem,
   replaceItem,
+  rewordOnLeave,
   sameEdit,
   slotEdit,
   substitutionProblem,
@@ -370,5 +371,30 @@ describe('addableSubstitutions', () => {
     const { samePattern } = addableSubstitutions(slot, { cues: [], substitutionIds: [] }, program.exercises)
     expect(samePattern.map((e) => e.id)).toEqual(['leg-press-45', 'smith-box-squat', 'goblet-squat-bench'])
     expect(addableSubstitutions(slot, slotEdit(slot, undefined), program.exercises).samePattern).toEqual([])
+  })
+})
+
+describe('rewordOnLeave', () => {
+  const edit = { cues: ['Feet high', 'Slow down'], substitutionIds: ['goblet-squat-bench'] }
+  const typed = (text: string, over: Partial<{ index: number; was: string }> = {}) => ({ index: 1, was: 'Slow down', text, ...over })
+
+  it('saves the cue typed into, cleaned, leaving the rest and the input as they were', () => {
+    expect(rewordOnLeave(edit, typed(' Lower  for 3 s '))).toEqual({ kind: 'save', edit: { cues: ['Feet high', 'Lower for 3 s'], substitutionIds: ['goblet-squat-bench'] } })
+    expect(edit.cues).toEqual(['Feet high', 'Slow down'])
+  })
+
+  it('does nothing when the text is the cue again', () => {
+    expect(rewordOnLeave(edit, typed('  Slow   down '))).toEqual({ kind: 'none' })
+  })
+
+  it('refuses a cue the screen would not take, with its sentence', () => {
+    expect(rewordOnLeave(edit, typed('  '))).toEqual({ kind: 'refused', problem: 'A cue needs at least one word.' })
+    expect(rewordOnLeave(edit, typed('x'.repeat(201)))).toEqual({ kind: 'refused', problem: 'A cue runs to 200 characters; this one is 201.' })
+  })
+
+  it('never brings back a cue that was removed, moved or reset', () => {
+    expect(rewordOnLeave({ ...edit, cues: ['Feet high'] }, typed('Lower'))).toEqual({ kind: 'none' })
+    expect(rewordOnLeave({ ...edit, cues: ['Slow down', 'Feet high'] }, typed('Lower'))).toEqual({ kind: 'none' })
+    expect(rewordOnLeave(edit, typed('Lower', { index: 5 }))).toEqual({ kind: 'none' })
   })
 })

@@ -226,6 +226,28 @@ export function withCueAdded(edit: SlotEdit, text: string): SlotEdit {
   return { ...edit, cues: [...edit.cues, cleanCue(text)] }
 }
 
+/** A cue being reworded when its editor closed: where it stands, what it was, and the text typed so far. */
+export interface CueTyped {
+  index: number
+  was: string
+  text: string
+}
+
+export type RewordOnLeave = { kind: 'none' } | { kind: 'refused'; problem: string } | { kind: 'save'; edit: SlotEdit }
+
+/**
+ * What a reword left in its field comes to when the editor goes. Nothing when the cue is no longer
+ * where it was (removed, moved, reset or already saved), so closing never brings one back.
+ */
+export function rewordOnLeave(edit: SlotEdit, typed: CueTyped): RewordOnLeave {
+  if (edit.cues[typed.index] !== typed.was) return { kind: 'none' }
+  const cue = cleanCue(typed.text)
+  if (cue === typed.was) return { kind: 'none' }
+  const problem = cueProblem(typed.text)
+  if (problem) return { kind: 'refused', problem }
+  return { kind: 'save', edit: { ...edit, cues: replaceItem(edit.cues, typed.index, cue) } }
+}
+
 /** What came off one of a slot's lists, for Put it back: which list, where it stood, and what it was (a cue's text, a substitution's id). */
 export interface RemovedItem {
   kind: 'cue' | 'substitution'

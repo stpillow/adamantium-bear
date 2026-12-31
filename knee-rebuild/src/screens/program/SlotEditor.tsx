@@ -9,16 +9,18 @@ import {
   overrideFor,
   removeItem,
   replaceItem,
+  rewordOnLeave,
   sameEdit,
   withCueAdded,
   withPutBack,
   withSubstitutionAdded,
+  type CueTyped,
   type SlotEdit,
 } from '../../rules/overrides.ts'
 import type { IsoDate, ProgramOverride, Slot } from '../../schema/index.ts'
 import { failedWords } from '../Locations.helpers.ts'
 import { RESET_ASK, SUBSTITUTION_ORDER_NOTE, addedHereWords, catalogSections, cueCountWords, editorView, exerciseName, removedWords } from '../Program.helpers.ts'
-import type { Removed } from './drafts.ts'
+import { keepSlotDraft, type Removed } from './drafts.ts'
 import { Group, LABEL, Note, Problem, PutBack, RowButton, useFlash } from './parts.tsx'
 
 type Part = 'cues' | 'substitutions' | 'reset'
@@ -81,6 +83,8 @@ export function SlotEditor({
   // Counts this visit's removals, so the one just made is brought into view, never one the slot kept from before.
   const [removals, setRemovals] = useState(0)
   const [asking, setAsking] = useState(false)
+  // A reword still in its field: saved if the editor goes before the field is left (the back gesture).
+  const typing = useRef<CueTyped | null>(null)
 
   // The stored lists win once no write is in flight: an edit saved, reset, or made elsewhere.
   useEffect(() => {
@@ -134,6 +138,7 @@ export function SlotEditor({
   }
 
   const reset = async () => {
+    typing.current = null
     setProblem(null)
     onRemoved(null)
     pending.current += 1
@@ -154,6 +159,23 @@ export function SlotEditor({
     }
   }
 
+  // Flushed once, from here and never from a row: a row unmounts on every save, move, remove and reset.
+  const leave = useRef<() => void>(() => {})
+  leave.current = () => {
+    const typed = typing.current
+    typing.current = null
+    if (!typed) return
+    const say = (text: string) => {
+      onStanding(text)
+      // The card may be gone with the screen: kept here too, so the slot says it when it is next shown.
+      keepSlotDraft(slot.id, 'standing', text)
+    }
+    const left = rewordOnLeave(latest.current, typed)
+    if (left.kind === 'refused') say(`${left.problem} Cue ${typed.index + 1} is kept as it was until it fits.`)
+    else if (left.kind === 'save') void saveSlotEdit(slot, left.edit, today).catch((e: unknown) => say(editFailedWords('That edit', e)))
+  }
+  useEffect(() => () => leave.current(), [])
+
   const problemFor = (part: Part) => (problem?.part === part ? <Problem>{problem.text}</Problem> : null)
   const isEdited = view.edited.cues || view.edited.substitutions
   /** A list's rows with the removed one's Put it back standing where it stood. */
@@ -172,6 +194,9 @@ export function SlotEditor({
       onMove={(by) => void write('cues', { ...latest.current, cues: moveItem(latest.current.cues, i, by) })}
       onRemove={() => void remove('cue', i)}
       onRefusal={onStanding}
+      onTyping={(text) => {
+        typing.current = text === null ? null : { index: i, was: cue, text }
+      }}
     />
   ))
   const substitutionRows = draft.substitutionIds.map((id, i) => {
@@ -269,6 +294,7 @@ function CueRow({
   onMove,
   onRemove,
   onRefusal,
+  onTyping,
 }: {
   index: number
   count: number
@@ -277,6 +303,7 @@ function CueRow({
   onMove: (by: -1 | 1) => void
   onRemove: () => void
   onRefusal: (sentence: string | null) => void
+  onTyping: (text: string | null) => void
 }) {
   const id = useId()
   const [text, setText] = useState(cue)
@@ -287,6 +314,7 @@ function CueRow({
     onRefusal(sentence)
   }
   const commit = () => {
+    onTyping(null)
     if (cleanCue(text) === cue) {
       setText(cue)
       setRefusal(null)
@@ -313,6 +341,7 @@ function CueRow({
         enterKeyHint="done"
         onChange={(e) => {
           setText(e.target.value)
+          onTyping(e.target.value)
           setRefusal(null)
         }}
         onBlur={commit}

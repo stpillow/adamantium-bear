@@ -88,3 +88,11 @@ test('a name taken meanwhile is refused in words, and renaming then bringing bac
   await expect(listed(page, 'Hotel gym')).toBeVisible()
   await expect(listed(page, 'Hotel gym old')).toBeVisible()
 })
+
+test('a gym renamed and left by the back gesture keeps the new name', async ({ page }) => {
+  await addGym(page, 'Hotel gym')
+  await listed(page, 'Hotel gym').getByRole('button', { name: 'Edit' }).click()
+  await page.getByLabel('What you call it on Today').fill('Airport hotel')
+  await page.goBack()
+  await expect(listed(page, 'Airport hotel')).toBeVisible()
+})

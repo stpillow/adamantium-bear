@@ -23,6 +23,7 @@ import {
   markedWords,
   nameCheck,
   nameCountWords,
+  nameOnLeave,
   outcomeWords,
   removedExtraWords,
   removeExtraAsk,
@@ -376,6 +377,16 @@ function NameSection({
     if (check.name !== location.name) onSave(check.name)
   }
 
+  // Leaving the screen mid-rename (the back gesture) sends no blur: a name that would be taken is saved then.
+  const leave = useRef<() => void>(() => {})
+  leave.current = () => {
+    if (!editing.current) return
+    editing.current = false
+    const name = nameOnLeave(draft, location, locations)
+    if (name !== null) onSave(name)
+  }
+  useEffect(() => () => leave.current(), [])
+
   return (
     <Section label="Name" saved={saved} problem={problem}>
       <form
@@ -398,6 +409,7 @@ function NameSection({
             editing.current = true
           }}
           onChange={(e) => {
+            editing.current = true
             setDraft(e.target.value)
             // A refusal speaks to the name as it was; typing again starts it over.
             setRefusal(null)

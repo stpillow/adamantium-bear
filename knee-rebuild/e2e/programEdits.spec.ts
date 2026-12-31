@@ -111,3 +111,27 @@ for (const anchoring of [false, true]) {
     await expect(slot.getByRole('button', { name: /^Remove (?!cue)/ })).toHaveCount(3)
   })
 }
+
+/** Typed in a field and left by the back gesture: `fill` keeps the focus there, so no blur is sent. */
+async function rewordAndGoBack(page: Page, text: string): Promise<Locator> {
+  const slot = legPressSlot(page)
+  await editLegPress(page).click()
+  await slot.getByRole('textbox', { name: 'Cue 1' }).fill(text)
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Program', level: 1 })).toHaveCount(0)
+  await viaMore(page)
+  return slot
+}
+
+test('a reworded cue is saved when the screen is left mid-edit', async ({ page }) => {
+  const slot = await rewordAndGoBack(page, 'Push the whole foot through the plate')
+  await expect(slot.getByRole('listitem').filter({ hasText: 'Push the whole foot through the plate' })).toHaveCount(1)
+  await expect(slot.getByText('Edited', { exact: false })).toBeVisible()
+})
+
+test('a reword too long to save leaves the cue standing, and the slot says why', async ({ page }) => {
+  const written = await legPressSlot(page).getByRole('list').first().getByRole('listitem').first().innerText()
+  const slot = await rewordAndGoBack(page, 'x'.repeat(230))
+  await expect(slot.getByRole('list').first().getByRole('listitem').first()).toHaveText(written)
+  await expect(slot.getByText('Cue 1 is kept as it was until it fits.', { exact: false })).toBeVisible()
+})
