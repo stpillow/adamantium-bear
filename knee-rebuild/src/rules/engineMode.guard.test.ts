@@ -168,7 +168,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   '/src/rules/gymLoads.ts': ['isRackCapped', 'withoutRackCapped'],
   '/src/rules/downPeriod.ts': ['coveringPeriod', 'standingPeriod', 'downPeriodWords', 'declareProblem', 'newDownPeriod', 'extendProblem', 'endProblem', 'resumeProblem', 'extended', 'endedEarly', 'resumed', 'lastPausedDay', 'plannedDays', 'latestEnd'],
   '/src/rules/extensions.ts': ['isExtraSlotId'],
-  '/src/rules/gymDay.ts': ['liftGym', 'lastLoggedGym', 'gymToOffer', 'runSwapGym'],
+  '/src/rules/gymDay.ts': ['liftGym', 'lastLoggedGym', 'gymToOffer', 'runSwapGym', 'gymForNewLift'],
   '/src/rules/compliance.ts': ['sessionCompliance', 'sessionPhaseWeek'],
 }
 

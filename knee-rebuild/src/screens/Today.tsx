@@ -12,9 +12,9 @@ import { Stepper } from '../components/Stepper.tsx'
 import { TimeWindow } from '../components/TimeWindow.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useActiveLocation, useHistory, useKoosEntries, useLocations, useSettings } from '../db/hooks.ts'
-import { clearMarkOff, declareDownPeriod, endDownPeriod, extendDownPeriod, putWorkout, reopenWorkout, resumeDownPeriod, setActiveLocation, writeWindow, type History } from '../db/repo.ts'
+import { clearMarkOff, declareDownPeriod, endDownPeriod, extendDownPeriod, putWorkout, reopenWorkout, resumeDownPeriod, setActiveLocation, readGymChange, writeGymChange, writeWindow, type History } from '../db/repo.ts'
 import { addDays, nextLiftDate, scheduledSession, todayIn } from '../rules/calendar.ts'
-import { gymToOffer, lastLoggedGym, liftGym } from '../rules/gymDay.ts'
+import { gymForNewLift, liftGym } from '../rules/gymDay.ts'
 import { listedLocations } from '../rules/locations.ts'
 import type { EquipmentId, IsoDate, Location, Settings } from '../schema/index.ts'
 import { nextLiftWords } from './Preview.helpers.ts'
@@ -82,6 +82,8 @@ export function Today() {
   // The KOOS entries feed only the quiet due line (Batch A); undefined while loading keeps the line off rather than wrong.
   const koosEntries = useKoosEntries()
   const engine = useEngineMode()
+  // The last gym picked, read once per visit and kept here so a pick shows even where storage is off.
+  const [gymChange, setGymChange] = useState(readGymChange)
 
   if (settings === undefined || history === undefined || activeLocation === undefined || locations === undefined || (settings !== null && activeLocation === null)) {
     return (
@@ -101,6 +103,14 @@ export function Today() {
     )
   }
 
+  /** A pick in either gym control, the active gym's own row included: it outranks the last logged lift's gym. */
+  const pickGym = async (id: string) => {
+    if (id !== activeLocation.id) await setActiveLocation(id)
+    const at = new Date().toISOString()
+    writeGymChange(id, at)
+    setGymChange({ locationId: id, at })
+  }
+
   const view = todayView({ mode: engine.mode, today, settings, history, program: PROGRAM })
   const prompt = morningPrompt({ mode: engine.mode, today, settings, history, program: PROGRAM })
   if (view.written) {
@@ -110,13 +120,13 @@ export function Today() {
       <Screen title="Today" lead={view.dateWords}>
         <ModeLine line={modeLine(engine, IS_IOS_APP)} />
         <ArrivedNotice />
-        <GymBlock active={activeLocation} locations={locations} />
+        <GymBlock active={activeLocation} locations={locations} onPick={pickGym} />
         <PhaseLine phaseNumber={view.phaseNumber} week={view.week} deload={view.deload} downPeriod={false} phaseName={view.phaseName} phaseHasSessions={view.phaseHasSessions} />
         <MorningBlock prompt={prompt} />
         {body.kind === 'before-start' ? (
           <BeforeStartBlock line={body.line} />
         ) : body.kind === 'lift' ? (
-          <LiftBlock mode="tester" body={body} settings={settings} history={history} active={activeLocation} locations={locations} today={today} />
+          <LiftBlock mode="tester" body={body} settings={settings} history={history} active={activeLocation} locations={locations} today={today} gymChange={gymChange} onPickGym={pickGym} />
         ) : body.kind === 'run' ? (
           <WrittenRunBlock body={body} />
         ) : (
@@ -143,7 +153,7 @@ export function Today() {
   return (
     <Screen title="Today" lead={view.dateWords}>
       <ArrivedNotice />
-      <GymBlock active={activeLocation} locations={locations} />
+      <GymBlock active={activeLocation} locations={locations} onPick={pickGym} />
       <PhaseLine
         phaseNumber={view.phaseNumber}
         week={view.week}
@@ -157,7 +167,7 @@ export function Today() {
       {view.body.kind === 'before-start' ? (
         <BeforeStartBlock line={view.body.line} />
       ) : view.body.kind === 'lift' ? (
-        <LiftBlock mode="full" body={view.body} settings={settings} history={history} active={activeLocation} locations={locations} today={today} />
+        <LiftBlock mode="full" body={view.body} settings={settings} history={history} active={activeLocation} locations={locations} today={today} gymChange={gymChange} onPickGym={pickGym} />
       ) : view.body.kind === 'run' ? (
         <RunBlock body={view.body} gym={activeLocation} kit={settings.kit} />
       ) : (
@@ -254,7 +264,7 @@ function StopBlock({ headline, items }: { headline: string; items: string[] }) {
  * list offers, "✓ Active" on the active one, a tap on another makes it active, and "New location"
  * at the end opens the editor. The active gym's mark-offs follow, each with "It's back".
  */
-function GymBlock({ active, locations }: { active: Location; locations: Location[] }) {
+function GymBlock({ active, locations, onPick }: { active: Location; locations: Location[]; onPick: (id: string) => Promise<void> }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -262,14 +272,10 @@ function GymBlock({ active, locations }: { active: Location; locations: Location
   const marks = markOffLines(active, PROGRAM.equipment)
 
   const use = async (id: string) => {
-    if (id === active.id) {
-      setOpen(false)
-      return
-    }
     setBusy(true)
     setError(null)
     try {
-      await setActiveLocation(id)
+      await onPick(id)
       setOpen(false)
     } catch (e: unknown) {
       setError(`Could not switch gyms (${e instanceof Error ? e.message : String(e)}). Today still plans at ${active.name}.`)
@@ -580,6 +586,8 @@ function LiftBlock({
   active,
   locations,
   today,
+  gymChange,
+  onPickGym,
 }: {
   mode: EngineMode
   body: Lift
@@ -588,20 +596,20 @@ function LiftBlock({
   active: Location
   locations: Location[]
   today: IsoDate
+  gymChange: { locationId: string; at: string } | null
+  onPickGym: (id: string) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** The minutes Shawn says he has; null is the full session. Remembered for the session at Start. */
   const [minutes, setMinutes] = useState<number | null>(null)
   const { template, workout, label, letter } = body
-  /** The gym picked on the "Where are you training?" prompt; null keeps the one offered. */
-  const [pickedId, setPickedId] = useState<string | null>(null)
   const loggedIds = useMemo(() => new Set(history.setLogs.map((s) => s.workoutId)), [history.setLogs])
   const listed = listedLocations(locations)
   // A session already started stays at its own gym. One still to start is offered at the gym the last
-  // logged lift ran at (Nov 6), else the active gym, and Shawn can pick another here before Start.
-  const offered = gymToOffer(lastLoggedGym(history.workouts, loggedIds, locations), active)
-  const gym = workout === null ? (listed.find((l) => l.id === pickedId) ?? offered) : liftGym(workout, active, locations)
+  // logged lift ran at (Nov 6), else the active gym; a pick made since that lift, on either of Today's
+  // gym controls or on Where you train, wins (`gymForNewLift`).
+  const gym = workout === null ? gymForNewLift({ workouts: history.workouts, loggedWorkoutIds: loggedIds, locations, active, change: gymChange }) : liftGym(workout, active, locations)
   const showsPlan = template !== null && workout?.status !== 'finished' && !(workout?.status === 'abandoned' && body.earlierPhase !== null)
   const week = workout?.week ?? body.week
   const before = workout?.date ?? today
@@ -659,6 +667,18 @@ function LiftBlock({
     }
   }
 
+  const pick = async (id: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await onPickGym(id)
+    } catch (e: unknown) {
+      setError(`Could not switch gyms (${e instanceof Error ? e.message : String(e)}). The session is still planned at ${gym.name}.`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section aria-label="Scheduled session" className={SECTION}>
       <h2 className={HEADING}>
@@ -700,10 +720,10 @@ function LiftBlock({
               See the session first
             </Button>
           ) : null}
-          {workout === null && listed.length > 1 ? <WhereBlock gyms={listed} chosen={gym.id} onPick={setPickedId} /> : null}
+          {workout === null && listed.length > 1 ? <WhereBlock gyms={listed} chosen={gym.id} disabled={busy} onPick={(id) => void pick(id)} /> : null}
           {workout?.status !== 'in-progress' && plan ? <TimeWindow minutes={minutes} onChange={setMinutes} lines={plan.window} /> : null}
           <Button variant="primary" wide className="wrap-anywhere" disabled={busy} onClick={() => void start()}>
-            {busy ? 'Saving…' : startWords(label, workout, gym, active)}
+            {busy ? 'Saving…' : startWords(label, workout, gym, active, listed.length > 1)}
           </Button>
           {error ? (
             <p role="alert" className="text-body text-on-dark">
@@ -740,7 +760,7 @@ function MovesBlock({ plan }: { plan: { movesHeading: string; moves: string[] } 
 }
 
 /** "Where are you training?" before Start: every listed gym, the chosen one marked with a word and a tick. */
-function WhereBlock({ gyms, chosen, onPick }: { gyms: readonly Location[]; chosen: string; onPick: (id: string) => void }) {
+function WhereBlock({ gyms, chosen, disabled, onPick }: { gyms: readonly Location[]; chosen: string; disabled: boolean; onPick: (id: string) => void }) {
   return (
     <section aria-label="Where you are training" className="flex flex-col gap-2">
       <h3 className="font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted">Where are you training?</h3>
@@ -753,8 +773,9 @@ function WhereBlock({ gyms, chosen, onPick }: { gyms: readonly Location[]; chose
               type="button"
               role="radio"
               aria-checked={selected}
+              disabled={disabled}
               onClick={() => onPick(g.id)}
-              className={`tap flex w-full items-center gap-2 rounded-sm border px-3 py-3 text-left text-body ${selected ? 'border-paper bg-navy-lift text-on-dark' : 'border-on-dark-faint bg-transparent text-on-dark-dim'}`}
+              className={`tap flex w-full items-center gap-2 rounded-sm border px-3 py-3 text-left text-body disabled:opacity-50 ${selected ? 'border-paper bg-navy-lift text-on-dark' : 'border-on-dark-faint bg-transparent text-on-dark-dim'}`}
             >
               <span className="shrink-0 font-mono text-small uppercase tracking-[0.22em]">{selected ? '✓' : '○'}</span>
               <span className="min-w-0 wrap-anywhere">{g.name}</span>

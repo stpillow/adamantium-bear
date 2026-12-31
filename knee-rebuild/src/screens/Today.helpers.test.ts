@@ -497,6 +497,10 @@ describe('the Start button at a gym', () => {
     expect(startWords('Session A', { status: 'in-progress' }, MARRIOTT, HOME)).toBe('Resume Session A at Marriott Downtown')
     expect(startWords('Session A', { status: 'abandoned' }, MARRIOTT, HOME)).toBe('Resume Session A at Marriott Downtown')
   })
+  it('a fresh start names its gym when asked, as it is with more than one listed', () => {
+    expect(startWords('Session A', null, HOME, HOME, true)).toBe('Start Session A at Planet Fitness')
+    expect(startWords('Session A', null, HOME, HOME, false)).toBe('Start Session A')
+  })
 })
 
 describe('an open session from another day at a gym', () => {

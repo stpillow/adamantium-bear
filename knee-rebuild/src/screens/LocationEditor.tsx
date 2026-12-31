@@ -6,7 +6,7 @@ import { Button } from '../components/Button.tsx'
 import { Choice, Note, Section } from '../components/FormParts.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useActiveLocation, useLocations, useProgramOverrides, useSettings } from '../db/hooks.ts'
-import { addExtra, addLocation, markOff, removeExtra, renameLocation, setActiveLocation, setDumbbellMax, setKit, setPresent } from '../db/repo.ts'
+import { addExtra, addLocation, markOff, removeExtra, renameLocation, setActiveLocation, setDumbbellMax, setKit, setPresent, writeGymChange } from '../db/repo.ts'
 import { usedEquipment, type Available } from '../rules/equipment.ts'
 import { extraTooLong } from '../rules/locations.ts'
 import { itemOutcome, notHereWrite, typedOutcome, type TypedOutcome } from '../rules/whereYouTrain.ts'
@@ -252,7 +252,12 @@ function EditLocation({
       {location.archived ? <p className="text-body text-on-dark">Archived: it has left the lists, and its sessions still point at it.</p> : null}
       {!isActive && !location.archived ? (
         <div className="flex flex-col gap-2">
-          <Button wide className="wrap-anywhere" onClick={() => void run('use', () => setActiveLocation(location.id))}>
+          <Button wide className="wrap-anywhere" onClick={() =>
+              void run('use', async () => {
+                await setActiveLocation(location.id)
+                writeGymChange(location.id, new Date().toISOString())
+              })
+            }>
             Use {location.name} here
           </Button>
           {problemFor('use') ? (

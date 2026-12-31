@@ -4,7 +4,7 @@ import { PROGRAM, availableAt } from '../app/session.ts'
 import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useActiveLocation, useLocations, useSettings } from '../db/hooks.ts'
-import { archiveLocation, setActiveLocation } from '../db/repo.ts'
+import { archiveLocation, setActiveLocation, writeGymChange } from '../db/repo.ts'
 import { equipmentChecklist } from '../rules/equipment.ts'
 import { locationOrHome } from '../rules/locations.ts'
 import { PLANET_FITNESS_LOCATION_ID } from '../schema/index.ts'
@@ -54,6 +54,7 @@ export function Locations() {
     setNotice(null)
     try {
       await setActiveLocation(row.id)
+      writeGymChange(row.id, new Date().toISOString())
       setNotice(`${row.name} is active. Today plans there until you change it.`)
     } catch (e: unknown) {
       setProblem(failedWords('The switch', e, `Today still plans at ${active.name}.`))

@@ -740,9 +740,13 @@ export function gymRows(locations: readonly Location[], activeId: string): GymRo
   return listedLocations(locations).map((l) => ({ id: l.id, name: l.name, active: l.id === activeId, mark: l.id === activeId ? '✓ Active' : 'Use here' }))
 }
 
-/** "Start Session A", "Resume Session A", and "Resume Session A at Marriott Downtown" when the session's gym is not the active one. */
-export function startWords(label: string, workout: Pick<Workout, 'status'> | null, gym: Pick<Location, 'id' | 'name'>, active: Pick<Location, 'id'>): string {
-  if (workout?.status !== 'in-progress' && workout?.status !== 'abandoned') return `Start ${label}`
+/**
+ * "Start Session A", "Resume Session A", and "Resume Session A at Marriott Downtown" when the
+ * session's gym is not the active one. A fresh start names its gym when `nameGym` asks (more than
+ * one gym is listed), so where it will run is never silent.
+ */
+export function startWords(label: string, workout: Pick<Workout, 'status'> | null, gym: Pick<Location, 'id' | 'name'>, active: Pick<Location, 'id'>, nameGym = false): string {
+  if (workout?.status !== 'in-progress' && workout?.status !== 'abandoned') return nameGym ? `Start ${label} at ${gym.name}` : `Start ${label}`
   return gym.id === active.id ? `Resume ${label}` : `Resume ${label} at ${gym.name}`
 }
 
