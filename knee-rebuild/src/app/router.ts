@@ -32,6 +32,8 @@ export type Route =
   | { name: 'preview'; date: string }
   /** Strava import (Nov 6): connect, then pick activities to log. The function's redirect lands here with `?result=`. */
   | { name: 'strava'; result?: string }
+  /** Import from Apple Health, in the iPhone app only: from More. */
+  | { name: 'health' }
   /** The KOOS questionnaire (Batch A): from Today's due line, Progress's section and the Gates offer. */
   | { name: 'koos' }
   /** The ACL-RSI questionnaire (Batch A): from gate 3's item row. */
@@ -92,6 +94,7 @@ export function parseHash(hash: string): Route {
     case 'more':
     case 'locations':
     case 'next-update':
+    case 'health':
     case 'koos':
     case 'acl-rsi':
       return { name: head }

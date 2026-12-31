@@ -1,15 +1,16 @@
 import type { History } from '../db/repo.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
-import { addDays, daysBetween, weekOf } from '../rules/calendar.ts'
+import { addDays, daysBetween, todayIn, weekOf } from '../rules/calendar.ts'
 import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord } from '../rules/history.ts'
 import { awaitingMorningCheck, consecutiveCleanDays, loadSeries, milesSeries, symmetryLeftOut, symmetrySeries, type LoadPoint, type MilesWeek, type SymmetryLeftOut, type SymmetryPoint } from '../rules/progress.ts'
 import { ACUTE_HIGH, ACUTE_LOW, acuteChronic, hrPair, trainingLoads, weeklyTrainingLoads, type AcuteChronic, type Band, type HrPair, type TrainingLoadEntry, type TrainingLoadWeek } from '../rules/trainingLoad.ts'
 import { KOOS_SUBSCALES, KOOS_SUBSCALE_WORDS, koosDue, koosSeries, koosSubscaleScore } from '../rules/koos.ts'
-import { latestReading, replacesToday, vo2Problem, vo2Series } from '../rules/vo2.ts'
+import { VO2_LOOKBACK_DAYS, latestReading, readingFromHealth, replacesToday, vo2Problem, vo2Series } from '../rules/vo2.ts'
 import { weekAdherence, type WeekAdherence } from '../rules/weekPlan.ts'
 import { downPeriodWords } from '../rules/downPeriod.ts'
 import { TAG_MIN_SAMPLE, anyTagged, tagCounts, type ReadingCounts } from '../rules/morningTags.ts'
 import { LOWER_BODY_PATTERNS } from '../rules/wholeKnee.ts'
+import { VO2_MAX, VO2_MIN } from '../schema/index.ts'
 import type { DownPeriod, Exercise, Gate, HrSettings, IsoDate, KoosEntry, MileageWeek, MorningCheck, MorningTag, Program, Run, SessionMove, SessionTemplate, SetLog, SetSide, Settings, Side, Vo2Reading, WeeklyTemplate, Workout } from '../schema/index.ts'
 import { runLabel, shortDateWords, workoutLabel } from './Today.helpers.ts'
 
@@ -1207,6 +1208,29 @@ export function vo2Entry(input: { value: number | null; readings: readonly Vo2Re
     replaces: stored ? `Today already has a reading (${stored.vo2}). Saving replaces it.` : null,
     saveLabel: problem ?? 'Save reading',
   }
+}
+
+/** The span to ask Apple Health for an estimate, ending now. */
+export function vo2HealthSpan(now: Date): { startDate: string; endDate: string } {
+  return { startDate: new Date(now.getTime() - VO2_LOOKBACK_DAYS * 86_400_000).toISOString(), endDate: now.toISOString() }
+}
+
+export interface Vo2HealthOffer {
+  words: string
+  /** What Keep would save; null when there is nothing to keep. */
+  reading: Vo2Reading | null
+}
+
+/** What Apple Health's newest estimate offers (PROGRAM-QUESTIONS 296): a reading to keep for its own day, or why not. */
+export function vo2HealthOffer(input: { found: { value: number; at: string } | null; timeZone: string; readings: readonly Vo2Reading[] }): Vo2HealthOffer {
+  const { found, timeZone, readings } = input
+  if (found === null) return { words: `Apple Health shows no VO2 max from the last ${VO2_LOOKBACK_DAYS} days. If the watch has one, check iPhone Settings, Privacy & Security, Health, Knee.`, reading: null }
+  const reading = readingFromHealth(found, todayIn(new Date(found.at), timeZone))
+  if (reading === null) return { words: `Apple Health has ${Math.round(found.value)}, outside what this app takes (${VO2_MIN} to ${VO2_MAX}).`, reading: null }
+  const when = axisDate(reading.date)
+  const stored = readings.find((r) => r.date === reading.date)
+  if (stored?.vo2 === reading.vo2) return { words: `Apple Health has ${reading.vo2}, from ${when}: already here.`, reading: null }
+  return { words: `Apple Health has ${reading.vo2}, from ${when}.${stored ? ` That day already has a reading (${stored.vo2}). Keeping this replaces it.` : ''}`, reading }
 }
 
 // ---------------------------------------------------------------------------------------------
