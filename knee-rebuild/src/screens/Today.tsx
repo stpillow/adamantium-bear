@@ -3,6 +3,7 @@ import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM, availableAt } from '../app/session.ts'
 import { useTimeZone } from '../app/timeZone.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { useToday } from '../app/today.ts'
 import { takeNotice } from './firstRun.ts'
 import { Button } from '../components/Button.tsx'
@@ -102,7 +103,7 @@ export function Today() {
     const body = view.body
     return (
       <Screen title="Today" lead={view.dateWords}>
-        <ModeLine line={modeLine(engine)} />
+        <ModeLine line={modeLine(engine, IS_IOS_APP)} />
         <ArrivedNotice />
         <GymBlock active={activeLocation} locations={locations} />
         <PhaseLine phaseNumber={view.phaseNumber} week={view.week} deload={view.deload} downPeriod={false} phaseName={view.phaseName} phaseHasSessions={view.phaseHasSessions} />
