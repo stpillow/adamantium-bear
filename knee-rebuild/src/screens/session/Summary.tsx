@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { navigate } from '../../app/router.ts'
 import { useTimeZone } from '../../app/timeZone.ts'
 import { useToday } from '../../app/today.ts'
@@ -96,6 +96,13 @@ export function Summary({
   checkLine: { text: string; action: SummaryCheckAction }
 }) {
   const [adding, setAdding] = useState(false)
+  // Finish was tapped far down the page: the Summary opens at its top and takes focus on its first
+  // line, as the morning check's result does. On mount only, so a later correction leaves the scroll.
+  const leadRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    leadRef.current?.focus({ preventScroll: true })
+  }, [])
   // The log lives on this phone alone: said here, at the end of a session, until an export is newer than it.
   const settings = useSettings()
   const today = useToday()
@@ -108,7 +115,9 @@ export function Summary({
   const countNote = complianceNote(compliance)
   return (
     <section aria-label="Summary" className="flex flex-col gap-6">
-      <p className="text-lead text-on-dark">{summaryLead(workout)}</p>
+      <p ref={leadRef} tabIndex={-1} className="text-lead text-on-dark">
+        {summaryLead(workout)}
+      </p>
       {counted ? (
         <div className="flex flex-col gap-1">
           <p className="text-body text-on-dark">{counted}</p>
