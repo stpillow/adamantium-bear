@@ -69,7 +69,7 @@ A per-account role, enforced in the rules layer, not hidden in the UI:
 1. **M-U1 Onboarding and de-hardcoding** — the wizard, timezone setting, seed-assumption sweep. Gating for everything; useful even solo. — built (Nov 9; PLAN.md's M-U1 block, PROGRAM-QUESTIONS 203 to 212).
 2. **M-U2 Accounts** — Neon, `api/auth.ts`, invite codes, roles, session cookie; the app works logged-out exactly as today until a code is entered. — built (Nov 9; PLAN.md's M-U2 block, PROGRAM-QUESTIONS 213 to 222, docs/accounts.md). "Logged-out as today" holds while accounts are off; once on, Strava needs a session.
 3. **M-U3 Tester mode** — the role enforcement and its guard tests. — built (Nov 10; PLAN.md's M-U3 block, PROGRAM-QUESTIONS 223 to 235). Release precondition added: previews protected, or the `AUTH_*` variables on Preview too, before any tester installs (235).
-4. **M-U4 Sync** — `/api/sync`, catch-up exchange, deletion on request, the privacy note.
+4. **M-U4 Sync** — `/api/sync`, catch-up exchange, deletion on request, the privacy note. — scoped Dec 31, waiting on Shawn's decisions ([docs/database-scope.md](database-scope.md)): it proposes dated copies of each log in place of section 2's rows.
 5. **M-U5 Admin screen** — invites, tester list, revocation, opt-in debug share.
 6. **M-U6 Release hardening** — GitHub Actions gate, release-notes convention, the waiver/privacy-note copy for Shawn's review.
 
