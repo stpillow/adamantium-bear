@@ -100,12 +100,12 @@ export function subjectWords(subject: CheckSubject | null, yesterday: IsoDate, t
   return `For yesterday's ${sessionName(subject.workout.templateId, templates)}${status}, ${when}.`
 }
 
-/** The form's state: the four taps, the pain change, the ticked flags, the tags and the note. */
+/** The form's state: the four knee answers (null until answered), the pain change, the ticked flags, the tags and the note. */
 export interface CheckForm {
-  stiffnessUnder30Min: boolean
-  worseThanYesterday: boolean
-  visibleSwelling: boolean
-  warmth: boolean
+  stiffnessUnder30Min: boolean | null
+  worseThanYesterday: boolean | null
+  visibleSwelling: boolean | null
+  warmth: boolean | null
   painChangePoints: number
   redFlags: string[]
   /** The fixed tags ticked (Batch D): none by default. */
@@ -113,9 +113,66 @@ export interface CheckForm {
   notes: string
 }
 
-/** Everything off: an untouched save reads hold, never clean (unknown is not clean). No tag is ticked. */
+export type KneeAnswer = 'stiffnessUnder30Min' | 'worseThanYesterday' | 'visibleSwelling' | 'warmth'
+
+/** A form with all four knee questions answered: the only kind that can be saved. */
+export type AnsweredForm = CheckForm & Record<KneeAnswer, boolean>
+
+/**
+ * Nothing is answered for him. An unanswered form is not saved, and a missing check still reads hold
+ * (rule 3). No tag is ticked.
+ */
 export function emptyForm(): CheckForm {
-  return { stiffnessUnder30Min: false, worseThanYesterday: false, visibleSwelling: false, warmth: false, painChangePoints: 0, redFlags: [], tags: [], notes: '' }
+  return { stiffnessUnder30Min: null, worseThanYesterday: null, visibleSwelling: null, warmth: null, painChangePoints: 0, redFlags: [], tags: [], notes: '' }
+}
+
+/** The form once all four knee questions are answered, else null. */
+export function answeredForm(form: CheckForm): AnsweredForm | null {
+  const { stiffnessUnder30Min, worseThanYesterday, visibleSwelling, warmth } = form
+  if (stiffnessUnder30Min === null || worseThanYesterday === null || visibleSwelling === null || warmth === null) return null
+  return { ...form, stiffnessUnder30Min, worseThanYesterday, visibleSwelling, warmth }
+}
+
+type AnswerOption = { value: boolean; label: string }
+
+export interface KneeQuestion {
+  key: KneeAnswer
+  label: string
+  /** The question in a few words, for the line that says what is missing. */
+  short: string
+  /** The good answer first, so a good morning is four taps down one side. */
+  options: [AnswerOption, AnswerOption]
+}
+
+/** The four knee questions, in the form's order. */
+export function kneeQuestions(late: boolean, mode: EngineMode): KneeQuestion[] {
+  const { worse } = formWords(late, mode)
+  const noYes = (): [AnswerOption, AnswerOption] => [
+    { value: false, label: 'No' },
+    { value: true, label: 'Yes' },
+  ]
+  return [
+    {
+      key: 'stiffnessUnder30Min',
+      label: 'Stiffness gone within 30 minutes',
+      short: 'stiffness',
+      options: [
+        { value: true, label: 'Yes, or none' },
+        { value: false, label: 'No, longer' },
+      ],
+    },
+    { key: 'worseThanYesterday', label: worse, short: worse.charAt(0).toLowerCase() + worse.slice(1), options: noYes() },
+    { key: 'visibleSwelling', label: 'Visible swelling', short: 'visible swelling', options: noYes() },
+    { key: 'warmth', label: 'Warmth', short: 'warmth', options: noYes() },
+  ]
+}
+
+/** What the Save button says, whether it can be pressed, and the line over it. */
+export function saveWords(input: { mode: EngineMode; late: boolean; form: CheckForm; catalog: readonly RedFlag[] }): { ready: boolean; label: string; line: string | null } {
+  const { mode, late, form } = input
+  const missing = kneeQuestions(late, mode).filter((q) => form[q.key] === null)
+  if (missing.length > 0) return { ready: false, label: 'Answer the knee questions first', line: `Not answered yet: ${missing.map((q) => q.short).join(', ')}.` }
+  return { ready: true, label: 'Save check', line: null }
 }
 
 /**
@@ -171,7 +228,7 @@ export function checkId(date: IsoDate): string {
 }
 
 /** The record for a morning: flags in the program's order, tags in the form's (unknown ids dropped, none left off), a blank note left off. */
-function recordFor(date: IsoDate, link: MorningCheck['appliesTo'], form: CheckForm, catalog: readonly RedFlag[]): MorningCheck {
+function recordFor(date: IsoDate, link: MorningCheck['appliesTo'], form: AnsweredForm, catalog: readonly RedFlag[]): MorningCheck {
   const notes = form.notes.trim()
   const tags = MORNING_TAGS.filter((tag) => form.tags.includes(tag))
   return {
@@ -190,7 +247,7 @@ function recordFor(date: IsoDate, link: MorningCheck['appliesTo'], form: CheckFo
 }
 
 /** This morning's record to save. Flags are stored in the program's order; a blank note is left off. */
-export function buildCheck(input: { today: IsoDate; link: MorningCheck['appliesTo']; form: CheckForm; catalog: readonly RedFlag[] }): MorningCheck {
+export function buildCheck(input: { today: IsoDate; link: MorningCheck['appliesTo']; form: AnsweredForm; catalog: readonly RedFlag[] }): MorningCheck {
   return recordFor(input.today, input.link, input.form, input.catalog)
 }
 
@@ -199,7 +256,7 @@ export function buildCheck(input: { today: IsoDate; link: MorningCheck['appliesT
  * check, and marked with the day it was saved, `today`. Only for a morning before today; the
  * schema refuses anything else.
  */
-export function buildLateCheck(input: { morning: IsoDate; today: IsoDate; link: MorningCheck['appliesTo']; form: CheckForm; catalog: readonly RedFlag[] }): MorningCheck {
+export function buildLateCheck(input: { morning: IsoDate; today: IsoDate; link: MorningCheck['appliesTo']; form: AnsweredForm; catalog: readonly RedFlag[] }): MorningCheck {
   return { ...recordFor(input.morning, input.link, input.form, input.catalog), loggedOn: input.today }
 }
 

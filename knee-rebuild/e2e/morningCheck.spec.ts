@@ -1,0 +1,41 @@
+import { expect, test, type Page } from './fixtures.ts'
+import { onboardAsShawn } from './firstRun.ts'
+import { answerFine } from './morning.ts'
+
+/*
+ * The morning check, on the built app: nothing is answered for him, and what he answers is what saves.
+ */
+
+/** Wednesday of week 1. */
+const WEDNESDAY_WEEK_1 = '2026-11-04T07:00:00-05:00'
+
+let errors: string[] = []
+
+test.beforeEach(async ({ page }) => {
+  errors = []
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console: ${m.text()}`)
+  })
+  await page.clock.install({ time: new Date(WEDNESDAY_WEEK_1) })
+})
+
+test.afterEach(() => {
+  expect(errors).toEqual([])
+})
+
+async function openCheck(page: Page): Promise<void> {
+  await page.goto('/')
+  await onboardAsShawn(page)
+  await page.goto('/#/morning')
+  await expect(page.getByRole('heading', { name: 'Morning check', level: 1 })).toBeVisible()
+}
+
+test('nothing saves until the four knee questions are answered', async ({ page }) => {
+  await openCheck(page)
+  await expect(page.getByRole('button', { name: 'Answer the knee questions first' })).toBeDisabled()
+  await answerFine(page)
+  await expect(page.getByRole('button', { name: 'Save check' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Save check' }).click()
+  await expect(page.getByRole('region', { name: 'Reading' })).toContainText('Clean')
+})

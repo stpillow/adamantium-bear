@@ -4,6 +4,7 @@ import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM, type Gym } from '../app/session.ts'
 import { useToday } from '../app/today.ts'
+import { Answer } from '../components/Answer.tsx'
 import { Button } from '../components/Button.tsx'
 import { ReadingWord, readingSentence } from '../components/ReadingWord.tsx'
 import { Screen } from '../components/Screen.tsx'
@@ -18,6 +19,7 @@ import { MORNING_TAGS, type IsoDate, type Location, type MorningCheck as CheckRe
 import {
   TAG_LABELS,
   afterSave,
+  answeredForm,
   buildCheck,
   buildLateCheck,
   type CheckForm,
@@ -30,6 +32,7 @@ import {
   formFromCheck,
   formIntros,
   formWords,
+  kneeQuestions,
   lateChanges,
   lateFormLine,
   lateRefusalWords,
@@ -38,6 +41,7 @@ import {
   nextTimeView,
   PAIN_CHANGE_MAX,
   PAIN_CHANGE_MIN,
+  saveWords,
   subjectFor,
   tagIntro,
   subjectWords,
@@ -64,8 +68,8 @@ interface LateSaved {
 }
 
 /**
- * The morning after a session: four taps, a pain change, the red-flag checklist, six optional tags
- * and a note. Saving shows the knee's reading in words and, for yesterday's lift, what changes next
+ * The morning after a session: four knee questions that start unanswered and must all be answered
+ * before anything saves, a pain change, the red-flag checklist, six optional tags and a note. Saving shows the knee's reading in words and, for yesterday's lift, what changes next
  * time. With `date` before today (Batch D), the same form for that past morning: offered only while
  * lateCheckFor allows it, saved only when that morning has no check, its red flags a note, never the
  * stop. Every decision here comes from src/rules; this screen renders and collects input.
@@ -182,8 +186,12 @@ function CheckFormScreen({
   const [error, setError] = useState<string | null>(null)
   const existing = initial ? existingCheckLine(mode, initial) : null
 
+  const words = saveWords({ mode, late: false, form, catalog: PROGRAM.redFlags })
+
   async function save() {
-    const check = buildCheck({ today, link: checkLink(history.workouts, history.runs, yesterday), form, catalog: PROGRAM.redFlags })
+    const answers = answeredForm(form)
+    if (answers === null) return
+    const check = buildCheck({ today, link: checkLink(history.workouts, history.runs, yesterday), form: answers, catalog: PROGRAM.redFlags })
     // Tester mode writes nothing to the settings: no red-flag state, nothing suspended (PROGRAM-QUESTIONS 228).
     const next = afterSave(mode, settings, check)
     setSaving(true)
@@ -227,8 +235,9 @@ function CheckFormScreen({
           {error}
         </p>
       ) : null}
-      <Button variant="primary" wide disabled={saving} onClick={() => void save()}>
-        {saving ? 'Saving…' : 'Save check'}
+      {words.line !== null ? <p className="text-small text-on-dark-dim">{words.line}</p> : null}
+      <Button variant="primary" wide disabled={saving || !words.ready} onClick={() => void save()}>
+        {saving ? 'Saving…' : words.label}
       </Button>
     </Screen>
   )
@@ -243,10 +252,9 @@ function CheckFields({ mode, form, setForm, late }: { mode: EngineMode; form: Ch
   return (
     <>
       <Section label={late ? 'Knee that morning' : 'Knee this morning'}>
-        <Tap label="Stiffness gone within 30 minutes" value={form.stiffnessUnder30Min} onChange={set('stiffnessUnder30Min')} />
-        <Tap label={words.worse} value={form.worseThanYesterday} onChange={set('worseThanYesterday')} />
-        <Tap label="Visible swelling" value={form.visibleSwelling} onChange={set('visibleSwelling')} />
-        <Tap label="Warmth" value={form.warmth} onChange={set('warmth')} />
+        {kneeQuestions(late, mode).map((q) => (
+          <Answer key={q.key} label={q.label} value={form[q.key]} options={q.options} onChange={set(q.key)} />
+        ))}
       </Section>
 
       <Section label="Pain">
@@ -317,13 +325,17 @@ function LateCheckScreen({ mode, morning, today, settings, history, onSaved }: {
 
   const subject = subjectFor(history.workouts, history.runs, sessionDay)
 
+  const words = saveWords({ mode, late: true, form, catalog: PROGRAM.redFlags })
+
   async function save() {
+    const answers = answeredForm(form)
+    if (answers === null) return
     const live = ask(today, history)
     if (!live.ok) {
       setError(`${lateRefusalWords(live.refusal, sessionDay)} Nothing was saved.`)
       return
     }
-    const check = buildLateCheck({ morning, today, link: checkLink(history.workouts, history.runs, sessionDay), form, catalog: PROGRAM.redFlags })
+    const check = buildLateCheck({ morning, today, link: checkLink(history.workouts, history.runs, sessionDay), form: answers, catalog: PROGRAM.redFlags })
     setSaving(true)
     setError(null)
     try {
@@ -346,8 +358,9 @@ function LateCheckScreen({ mode, morning, today, settings, history, onSaved }: {
           {error}
         </p>
       ) : null}
-      <Button variant="primary" wide disabled={saving} onClick={() => void save()}>
-        {saving ? 'Saving…' : 'Save check'}
+      {words.line !== null ? <p className="text-small text-on-dark-dim">{words.line}</p> : null}
+      <Button variant="primary" wide disabled={saving || !words.ready} onClick={() => void save()}>
+        {saving ? 'Saving…' : words.label}
       </Button>
     </Screen>
   )

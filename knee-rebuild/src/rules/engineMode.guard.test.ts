@@ -87,7 +87,7 @@ import { RICH_TODAY, RICH_TODAYS, richAclRsi, richHistory, richHome, richKoos, r
 import { aclRsiLead, aclRsiSavedLine } from '../screens/AclRsi.helpers.ts'
 import { gatesView } from '../screens/Gates.helpers.ts'
 import { changesView, coverageWeek, rackNote, templatesAsRun, usedByWords } from '../screens/LocationEditor.helpers.ts'
-import { afterSave, withTodaysFlags, checkResultView, existingCheckLine, formIntros, formWords, lateChanges, lateFormLine, lateResultView, nextTimeView, tagIntro } from '../screens/MorningCheck.helpers.ts'
+import { afterSave, withTodaysFlags, checkResultView, existingCheckLine, formIntros, formWords, kneeQuestions, saveWords, emptyForm, lateChanges, lateFormLine, lateResultView, nextTimeView, tagIntro } from '../screens/MorningCheck.helpers.ts'
 import { logLateNote, previewDayLine, previewSlotsFor, previewView } from '../screens/Preview.helpers.ts'
 import { phaseScreen, programControls } from '../screens/Program.helpers.ts'
 import { exerciseView, progressLead, progressView } from '../screens/Progress.helpers.ts'
@@ -437,6 +437,7 @@ function runTesterMode(): unknown[] {
     push(lateChanges(MODE, { check: lateCheckRecord, today: RICH_TODAY, settings, history: richHistory, program: PROGRAM }))
     for (const workout of richHistory.workouts) push(nextTimeView(MODE, { subject: { kind: 'workout', workout }, settings, history: richHistory, gym: { location: richHome, kit: settings.kit }, program: PROGRAM }))
     push(existingCheckLine(MODE, todaysCheck), formWords(false, MODE), formWords(true, MODE), formIntros(MODE, false, PROGRAM), formIntros(MODE, true, PROGRAM), tagIntro(MODE), lateFormLine(MODE))
+    push(kneeQuestions(false, MODE), kneeQuestions(true, MODE), saveWords({ mode: MODE, late: false, form: emptyForm(), catalog: PROGRAM.redFlags }))
 
     // Preview, the planner and the runner.
     for (const template of PROGRAM.templates) {
