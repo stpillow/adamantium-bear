@@ -184,3 +184,6 @@ export function clearAclRsiDraft(store: DraftStore, today: IsoDate): void {
     // Private browsing: nothing was stored.
   }
 }
+
+// A refused save or delete reads the same on both questionnaires (hardening rob-5).
+export { entryNotDeletedWords, questionnaireNotSavedWords } from './Koos.helpers.ts'

@@ -1,17 +1,21 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { mintAccount, revokeAccount, accountById, type Db } from './_accounts.ts'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { endSessions, mintAccount, revokeAccount, accountById, type Db } from './_accounts.ts'
 import {
   SESSION_MAX_AGE,
   accountsMode,
   checkSession,
   clientKey,
   cookie,
+  crossSite,
+  errorClass,
   generation,
   ipv6Prefix,
   isJson,
   json,
   readBody,
   readSession,
+  report,
+  reported,
   requireSession,
   sameOrigin,
   seal,
@@ -39,6 +43,71 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   await db.reset()
+})
+
+
+/** What the functions logged in a test: every console.error line, as its arguments. The line itself is kept off the test output. */
+let logged: unknown[][] = []
+beforeEach(() => {
+  logged = []
+  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    logged.push(args)
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('the one log line', () => {
+  const SECRET = 'connect ECONNREFUSED ep-secret-host.neon.tech postgres://user:pw@ep-secret-host/db kr_session=abc.def code 7K3MQ9X2T4HB8RD7'
+  const noneOfTheMessage = () => {
+    const text = JSON.stringify(logged)
+    for (const part of SECRET.split(/[\s:/@=.]+/).filter((p) => p.length > 2)) expect(text, part).not.toContain(part)
+  }
+
+  it('is a fixed label and the error’s class name, and no part of its message, stack or cause', () => {
+    const e = new Error(SECRET, { cause: new Error(SECRET) })
+    report('session', e)
+    expect(logged).toEqual([['kr', 'session', 'Error']])
+    noneOfTheMessage()
+    logged.length = 0
+    report('redeem', new DOMException(SECRET, 'TimeoutError'))
+    report('auth', new TypeError(SECRET))
+    expect(logged).toEqual([['kr', 'redeem', 'TimeoutError'], ['kr', 'auth', 'TypeError']])
+    noneOfTheMessage()
+  })
+
+  it('a name that isn’t plain letters is not repeated: an error can be given any name', () => {
+    const named = (name: unknown) => Object.assign(new Error(SECRET), { name })
+    for (const e of [named(SECRET), named('postgres://user:pw@host'), named('a b'), named(''), named('x'.repeat(41)), named(7), SECRET, { message: SECRET }, null, undefined, 42]) {
+      expect(errorClass(e)).toBe('unknown')
+    }
+    expect(errorClass(named('NeonDbError'))).toBe('NeonDbError')
+    logged.length = 0
+    report('strava', named(SECRET))
+    report('strava', SECRET)
+    expect(logged).toEqual([['kr', 'strava', 'unknown'], ['kr', 'strava', 'unknown']])
+    noneOfTheMessage()
+  })
+
+  it('reported() logs the line and throws the same error on, for the function’s plain 500 to answer', async () => {
+    const e = new RangeError(SECRET)
+    await expect(Promise.reject(e).catch(reported('auth'))).rejects.toBe(e)
+    expect(logged).toEqual([['kr', 'auth', 'RangeError']])
+    noneOfTheMessage()
+  })
+
+  it('a database failure in the gate is logged once, with nothing of the error', async () => {
+    const failing = () => Promise.reject(new Error(SECRET))
+    expect(await checkSession(req({ cookie: `kr_session=${await sealSession('a', ENV, NOW)}` }), ENV, failing, NOW)).toEqual({ kind: 'unavailable' })
+    expect(logged).toEqual([['kr', 'session', 'Error']])
+    noneOfTheMessage()
+    // Nothing is logged for what is expected: no cookie, a junk one, a stale one.
+    logged.length = 0
+    await checkSession(req({}), ENV, failing, NOW)
+    await checkSession(req({ cookie: 'kr_session=junk' }), ENV, failing, NOW)
+    expect(logged).toEqual([])
+  })
 })
 
 describe('the switch', () => {
@@ -101,6 +170,18 @@ describe('requests', () => {
     expect(sameOrigin(req({ 'sec-fetch-site': 'cross-site' }))).toBe(false)
     expect(sameOrigin(req({}))).toBe(false)
   })
+  it('cross-site: what the browser says (Sec-Fetch-Site) first, else an Origin that isn’t this request’s; a request with neither is not called cross-site', () => {
+    expect(crossSite(req({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' }))).toBe(true)
+    expect(crossSite(req({ 'sec-fetch-site': 'same-site' }))).toBe(true)
+    expect(crossSite(req({ 'sec-fetch-site': 'none' }))).toBe(true)
+    expect(crossSite(req({ origin: 'https://evil.example' }))).toBe(true)
+    expect(crossSite(req({ origin: 'null' }))).toBe(true)
+    expect(crossSite(req({ 'sec-fetch-site': 'same-origin' }))).toBe(false)
+    // The browser's word stands even where the platform's idea of this request's origin differs (an alias).
+    expect(crossSite(req({ 'sec-fetch-site': 'same-origin', origin: 'https://alias.example' }))).toBe(false)
+    expect(crossSite(req({ origin: ORIGIN }))).toBe(false)
+    expect(crossSite(req({}))).toBe(false)
+  })
   it('JSON content type, with parameters, and nothing that only starts like it', () => {
     expect(isJson(req({ 'content-type': 'application/json' }))).toBe(true)
     expect(isJson(req({ 'content-type': 'Application/JSON; charset=utf-8' }))).toBe(true)
@@ -138,13 +219,13 @@ describe('the session cookie', () => {
   const header = async (sub: string, iat = NOW, env = ENV) => `kr_session=${await sealSession(sub, env, iat)}`
 
   it('is Strict, HttpOnly, Secure, on /api, for 400 days', async () => {
-    const c = await sessionCookie('a', ENV, NOW)
+    const c = await sessionCookie('a', ENV, NOW, 0)
     expect(c).toMatch(/^kr_session=[\w-]+\.[\w-]+; Path=\/api; HttpOnly; Secure; SameSite=Strict; Max-Age=34560000$/)
     expect(c).not.toContain('"sub"')
   })
 
   it('reads back within its life and generation only', async () => {
-    expect(await readSession(await header('a'), ENV, NOW)).toEqual({ k: 's', sub: 'a', iat: NOW, gen: 1 })
+    expect(await readSession(await header('a'), ENV, NOW)).toEqual({ k: 's', sub: 'a', iat: NOW, gen: 1, ep: 0 })
     expect(await readSession(await header('a'), ENV, NOW + SESSION_MAX_AGE)).not.toBeNull()
     expect(await readSession(await header('a'), ENV, NOW + SESSION_MAX_AGE + 1)).toBeNull()
     expect(await readSession(await header('a', NOW + 301), ENV, NOW)).toBeNull()
@@ -160,7 +241,7 @@ describe('the session cookie', () => {
     const tampered = `${good.slice(0, at)}${good[at] === 'A' ? 'B' : 'A'}${good.slice(at + 1)}`
     expect(tampered).not.toBe(good)
     expect(await readSession(`kr_session=${tampered}`, ENV, NOW)).toBeNull()
-    for (const bad of [{ k: 'strava-state', sub: 'a', iat: NOW, gen: 1 }, { k: 's', sub: 7, iat: NOW, gen: 1 }, { k: 's', sub: 'a', iat: '1', gen: 1 }, { k: 's', sub: 'a', iat: NOW, gen: 1.5 }, { k: 's', sub: '', iat: NOW, gen: 1 }, 'a', null]) {
+    for (const bad of [{ k: 'strava-state', sub: 'a', iat: NOW, gen: 1 }, { k: 's', sub: 7, iat: NOW, gen: 1 }, { k: 's', sub: 'a', iat: '1', gen: 1 }, { k: 's', sub: 'a', iat: NOW, gen: 1.5 }, { k: 's', sub: '', iat: NOW, gen: 1 }, { k: 's', sub: 'a', iat: NOW, gen: 1, ep: 1.5 }, { k: 's', sub: 'a', iat: NOW, gen: 1, ep: '1' }, { k: 's', sub: 'a', iat: NOW, gen: 1, ep: -1 }, 'a', null]) {
       expect(await readSession(`kr_session=${await seal(bad, ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')}`, ENV, NOW), JSON.stringify(bad)).toBeNull()
     }
     // Strava's sealing (no context) under the same key never passes as a session.
@@ -213,6 +294,29 @@ describe('the gate', () => {
       if (r.ok) continue
       expect(r.response.status).toBe(401)
       expect(await r.response.json()).toEqual({ error: 'Sign in on this phone first: Settings, Account.', account: 'required' })
+      expect(r.response.headers.getSetCookie()).toEqual([])
+    }
+  })
+
+  it('honours a session only at its account’s current epoch; one sealed before epochs counts as epoch 0 (PROGRAM-QUESTIONS 216)', async () => {
+    await mintAccount(db, { id: 'a', name: 'Alex', role: 'tester', hash: 'a'.repeat(64), at: NOW - 100 })
+    // A cookie sealed before epochs existed carries no `ep` at all.
+    const legacy = await seal({ k: 's', sub: 'a', iat: NOW, gen: 1 }, ENV.AUTH_COOKIE_KEY!, 'kr-session-v1')
+    const sealedAt = [await sealSession('a', ENV, NOW, 0), await sealSession('a', ENV, NOW, 1)]
+    const at = (ep?: number) => ({ cookie: `kr_session=${ep === undefined ? legacy : sealedAt[ep]}` })
+    expect((await requireSession(req(at()), ENV, getDb, NOW)).ok).toBe(true)
+    expect((await requireSession(req(at(0)), ENV, getDb, NOW)).ok).toBe(true)
+    expect((await requireSession(req(at(1)), ENV, getDb, NOW)).ok).toBe(false)
+    expect(await endSessions(db, 'a')).toBe(true)
+    const current = await requireSession(req(at(1)), ENV, getDb, NOW)
+    expect(current.ok && current.session.ep).toBe(1)
+    for (const old of [at(), at(0)]) {
+      const r = await requireSession(req(old), ENV, getDb, NOW)
+      expect(r.ok).toBe(false)
+      if (r.ok) continue
+      expect(r.response.status).toBe(401)
+      expect(await r.response.json()).toEqual({ error: 'Sign in on this phone first: Settings, Account.', account: 'required' })
+      // Readable, so left in place like a revoked account's: a redeem by another account still sees whose context this was.
       expect(r.response.headers.getSetCookie()).toEqual([])
     }
   })

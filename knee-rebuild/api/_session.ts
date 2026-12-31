@@ -1,8 +1,9 @@
 /*
  * What the two functions share (M-U2): sealed cookies, JSON answers, the accounts switch, the session
  * cookie and the /api gate. Shared server code: the underscore keeps Vercel from deploying it as a
- * function. Imports inside api/ end in `.js`. Nothing here logs, and no answer ever carries a secret
- * or an error's own message (a database error can name its host).
+ * function. Imports inside api/ end in `.js`. No answer ever carries a secret or an error's own
+ * message (a database error can name its host), and the only thing logged is `report`'s one line of
+ * fixed words for an error nothing expected.
  *
  * The sealing (AES-GCM, key = SHA-256 of the secret) moved here unchanged from api/strava.ts; an
  * optional context separates what each key seals, and with none the key is exactly the old one, so a
@@ -77,6 +78,38 @@ export function redirect(to: string, cookies: readonly string[] = []): Response 
 }
 
 // ---------------------------------------------------------------------------------------------
+// The one log line
+
+/** Where an unexpected error was caught: a fixed vocabulary, so the line can carry nothing else. */
+export type ReportSite = 'auth' | 'strava' | 'session' | 'redeem' | 'strava-callback'
+
+/** An error's class name when it is plain letters ("TypeError", "NeonDbError", "TimeoutError"), else 'unknown': an error can be given any name. */
+export function errorClass(e: unknown): string {
+  const name = typeof e === 'object' && e !== null ? (e as { name?: unknown }).name : undefined
+  return typeof name === 'string' && /^[A-Za-z]{1,40}$/.test(name) ? name : 'unknown'
+}
+
+/**
+ * The one line the functions log, to Vercel's own function log, for an error nothing expected (a
+ * database call that failed, or whatever reached a function's last catch): `kr`, where, and the error's
+ * class name. Never its text, its stack, its cause, or anything from the request: a database error can
+ * name its host, and a request carries cookies and codes (PROGRAM-QUESTIONS 219). Without it, the first
+ * production switch-on shows a status code and nothing to tell a module that failed to load from a
+ * database that refused. What Strava does wrong is answered in words, not logged.
+ */
+export function report(site: ReportSite, e: unknown): void {
+  console.error('kr', site, errorClass(e))
+}
+
+/** For a function's last catch: logs the line and throws the same error on, for the plain 500 that follows. */
+export function reported(site: ReportSite): (e: unknown) => never {
+  return (e) => {
+    report(site, e)
+    throw e
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // The switch
 
 export interface AuthEnv {
@@ -120,6 +153,21 @@ export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin')
   if (origin !== null) return origin === new URL(request.url).origin
   return request.headers.get('sec-fetch-site') === 'same-origin'
+}
+
+/**
+ * Whether a request demonstrably comes from another site: the browser says so (Sec-Fetch-Site, which a
+ * page can't set or remove), or, from a browser that sends no fetch metadata, its Origin isn't this
+ * request's own. Looser than `sameOrigin` on purpose, for the one route that must keep working exactly
+ * as it did with accounts off (Strava's disconnect; PROGRAM-QUESTIONS 218): a request with neither
+ * header is let through, and the browser's "same-origin" stands even if the platform's idea of this
+ * request's origin differs.
+ */
+export function crossSite(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site')
+  if (site !== null) return site !== 'same-origin'
+  const origin = request.headers.get('origin')
+  return origin !== null && origin !== new URL(request.url).origin
 }
 
 /** `application/json`, with or without parameters; a cross-site page can't send it without a preflight. */
@@ -202,16 +250,18 @@ export interface SessionPayload {
   /** Epoch seconds. */
   iat: number
   gen: number
+  /** The account's session epoch when this was sealed. Absent on a cookie sealed before epochs, which counts as 0. */
+  ep?: number
 }
 
-/** The sealed value of a fresh session (a test can set `iat`). */
-export async function sealSession(sub: string, env: AuthEnv, iat: number): Promise<string> {
-  const payload: SessionPayload = { k: 's', sub, iat, gen: generation(env) ?? 0 }
+/** The sealed value of a fresh session at the account's epoch (a test can set `iat`). */
+export async function sealSession(sub: string, env: AuthEnv, iat: number, ep = 0): Promise<string> {
+  const payload: SessionPayload = { k: 's', sub, iat, gen: generation(env) ?? 0, ep }
   return seal(payload, env.AUTH_COOKIE_KEY ?? '', SESSION_CONTEXT)
 }
 
-export async function sessionCookie(sub: string, env: AuthEnv, now: number): Promise<string> {
-  return cookie(SESSION_COOKIE, await sealSession(sub, env, now), SESSION_MAX_AGE, 'Strict')
+export async function sessionCookie(sub: string, env: AuthEnv, now: number, ep: number): Promise<string> {
+  return cookie(SESSION_COOKIE, await sealSession(sub, env, now, ep), SESSION_MAX_AGE, 'Strict')
 }
 
 export const clearSessionCookie = (): string => cookie(SESSION_COOKIE, '', 0, 'Strict')
@@ -223,6 +273,7 @@ const isWhole = (n: unknown): n is number => typeof n === 'number' && Number.isI
 async function unsealSession(header: string | null, env: AuthEnv): Promise<SessionPayload | null> {
   const p = await unseal<Partial<SessionPayload>>(readCookie(header, SESSION_COOKIE), env.AUTH_COOKIE_KEY ?? '', SESSION_CONTEXT)
   if (!p || typeof p !== 'object' || p.k !== 's' || typeof p.sub !== 'string' || p.sub === '' || !isWhole(p.iat) || !isWhole(p.gen)) return null
+  if (p.ep !== undefined && (!isWhole(p.ep) || p.ep < 0)) return null
   return p as SessionPayload
 }
 
@@ -272,9 +323,10 @@ export type SessionCheck =
 /**
  * Who this request is signed in as. A missing, unreadable or stale-generation cookie is answered
  * without the database (scanners never wake it); otherwise the account is read on every request, so
- * revoking it takes effect at once, and its last-seen time is written at most hourly. Only an
- * unreadable cookie is cleared: one that reads but is stale, or names a revoked or unknown account,
- * stays, so a redeem by another account on this context still sees whose it was and forgets that
+ * revoking it takes effect at once, and its last-seen time is written at most hourly. A session
+ * sealed at an epoch the account has moved on from (a recode, or `npm run accounts -- sign-out`) is
+ * over. Only an unreadable cookie is cleared: one that reads but is stale, from an earlier epoch, or
+ * names a revoked or unknown account, stays, so a redeem by another account on this context still sees whose it was and forgets that
  * account's Strava cookie (`sessionSub`; Settings always asks `me` before a redeem).
  */
 export async function checkSession(request: Request, env: AuthEnv, getDb: () => Promise<Db>, now: number): Promise<SessionCheck> {
@@ -286,10 +338,11 @@ export async function checkSession(request: Request, env: AuthEnv, getDb: () => 
   try {
     const db = await getDb()
     const row = await accountById(db, session.sub)
-    if (!row || row.revoked) return { kind: 'none', clear: false }
+    if (!row || row.revoked || (session.ep ?? 0) !== row.session_epoch) return { kind: 'none', clear: false }
     if (row.last_seen === null || now - row.last_seen >= 3600) await touchLastSeen(db, row.id, now)
     return { kind: 'ok', account: { id: row.id, name: row.display_name, role: row.role }, session }
-  } catch {
+  } catch (e: unknown) {
+    report('session', e)
     return { kind: 'unavailable' }
   }
 }

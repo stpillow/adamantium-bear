@@ -1,7 +1,7 @@
 import type { Slot } from '../../schema/index.ts'
 import { exerciseById } from '../../program/program.ts'
 import type { Step } from '../../rules/runOrder.ts'
-import { cuesWrittenFor } from '../SessionRunner.helpers.ts'
+import { cuesWrittenFor, slotRowName } from '../SessionRunner.helpers.ts'
 
 export interface SlotStatus {
   word: string
@@ -80,7 +80,7 @@ export function SlotList({
               {header ? <p className="pt-3 font-mono text-label uppercase tracking-[0.22em] text-on-dark-muted">{header}</p> : null}
               <button
                 type="button"
-                aria-label={`Slot ${plan.slot.label}: ${runs.name}${status.word ? `, ${status.word}` : ''}`}
+                aria-label={slotRowName(plan.slot.label, runs.name, plan.slot.prescriptionText, status.word, cue)}
                 aria-current={plan.slot.id === currentSlotId ? 'step' : undefined}
                 onClick={() => onPick(plan.slot.id)}
                 className="tap flex w-full flex-col gap-1 border-b border-on-dark-faint py-3 text-left"

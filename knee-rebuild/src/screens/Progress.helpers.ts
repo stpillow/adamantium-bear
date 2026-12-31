@@ -1210,6 +1210,22 @@ export function vo2Entry(input: { value: number | null; readings: readonly Vo2Re
   }
 }
 
+/** A rejected write, in words (the run logger's `errorWords`). */
+function vo2RefusalWords(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  return text.trim().length > 0 ? text.trim() : 'no reason was given'
+}
+
+/** A reading's save the phone refused (storage full, the database closed): said under the field, where the typed number stays. */
+export function vo2NotSavedWords(error: unknown): string {
+  return `The reading did not save (${vo2RefusalWords(error)}). Nothing was written; tap Save again.`
+}
+
+/** A reading's delete the phone refused: the row is still listed, and the sentence says why. */
+export function vo2NotDeletedWords(error: unknown): string {
+  return `The reading was not deleted (${vo2RefusalWords(error)}). It is still on this phone; tap Delete again.`
+}
+
 /** The span to ask Apple Health for an estimate, ending now. */
 export function vo2HealthSpan(now: Date): { startDate: string; endDate: string } {
   return { startDate: new Date(now.getTime() - VO2_LOOKBACK_DAYS * 86_400_000).toISOString(), endDate: now.toISOString() }

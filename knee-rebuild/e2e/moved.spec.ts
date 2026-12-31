@@ -18,6 +18,8 @@ const OLD = 'https://knee-rebuild.vercel.app'
 const TUESDAY_WEEK_1 = '2026-11-03T09:00:00-05:00'
 
 test.use({ serviceWorkers: 'block' })
+/** What src/App.tsx logs when the worker can't register. */
+const NO_WORKER = 'The service worker did not register, so the app is not kept for offline use:'
 
 let errors: string[] = []
 
@@ -25,7 +27,8 @@ test.beforeEach(async ({ page, context, baseURL }) => {
   errors = []
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(`console: ${m.text()}`)
+    // Blocking the worker (above) is this spec's own doing, and the app says so once in the console (M-H1): that line is expected here, any other error is not.
+    if (m.type() === 'error' && !m.text().startsWith(NO_WORKER)) errors.push(`console: ${m.text()}`)
   })
   await page.clock.install({ time: new Date(TUESDAY_WEEK_1) })
   // Registered after the fixture's own route, so it runs first; the account check falls back to it.

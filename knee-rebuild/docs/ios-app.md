@@ -47,7 +47,8 @@ To update later, in `knee-rebuild/`: `git pull`, `npm ci`, `npm run ios:sync`, t
 
 - **The rest alert** (`src/rules/restAlert.ts` decides when; `src/app/restAlert.ts` asks iOS). It sounds when the timer would read "Go", with the phone locked or another app in front. The first rest asks for permission. The next set or a new rest setting moves it; Skip, Finish, End, Reset and an import take it away. There is none after the session's last set. With the app open there is no banner: the timer is on screen. A Focus can silence it unless Knee is allowed in that Focus.
 - **Apple Health, read on a tap** (`src/app/health.ts` reads; `src/rules/healthImport.ts` decides; PROGRAM-QUESTIONS 293 to 296). More, Import from Apple Health lists the runs, elliptical and rowing workouts from the days a run can be logged for; Log it opens the run logger with the day, miles, time and heart rate filled in, and max pain and effort still to rate. Progress, VO2 max, Check Apple Health offers the watch's newest estimate. Nothing is written to Health, and nothing is saved without a tap. iOS never tells an app that a read was refused: it looks like an empty Health.
-- **Export** writes the file and opens iOS's share sheet through plugins (`src/app/shareFile.ts`).
+- **Export** writes the file and opens iOS's share sheet through plugins (`src/app/shareFile.ts`), from Settings and from the screen that shows when the app has stopped. There is no download link in the app: a web view has nowhere to download to.
+- **Words that are the app's own**: Settings says nothing about what a browser has promised to keep, and the screen for code that did not start says nothing about fetching or a connection (PROGRAM-QUESTIONS 266).
 - **No server.** It never calls `/api`. Settings has no Account section and More has no Strava import; both wait for M-N1 and M-N2.
 - **No service worker and no update prompt.** An update is a new install.
 
@@ -55,7 +56,9 @@ To update later, in `knee-rebuild/`: `git pull`, `npm ci`, `npm run ios:sync`, t
 
 - `vite build --mode ios` writes `dist-ios/`; `cap sync ios` copies it into `ios/App/App/public` (not committed) and links the plugins. `ios/` is the Xcode project and is committed.
 - `IS_IOS_APP` (`src/app/shell.ts`) is fixed at build time. The web build ships none of Capacitor; `e2e/ios.spec.ts` checks that.
-- The page carries its own content security policy (`vite.config.ts`), since Vercel's header never reaches a bundled app.
+- The page carries its own content security policy (`vite.config.ts`), since Vercel's header never reaches a bundled app. Its sources are the header's, directive for directive, with no inline styles; `e2e/ios.spec.ts` fails when the two part.
+- `npm run ios:sync` asks Capacitor's CLI for its version first: on a Node older than 24 it stops there, before the build. The rest of the project is pinned to Node 22 (docs/ci.md), so on the Mac run `nvm use 24` for the two iPhone scripts.
+- Nothing in `src/` uses a regular expression lookbehind, which WebKit before iOS 16.4 cannot read (`scripts/oldWebKit.test.ts`); the floor stays iOS 16.0.
 - `e2e/ios.spec.ts` runs the iPhone build in Chromium through Capacitor's real iOS bridge script, with a stand-in for the Swift side.
 
 ## To check on the phone
@@ -68,6 +71,7 @@ Each of these is **unverified** until done:
 - [ ] The alert sounds with another app in front, and with the ring switch on silent it at least shows and vibrates
 - [ ] With notifications turned off for Knee, the runner says so under the timer
 - [ ] Export JSON opens the share sheet, and the file saved to Files imports again
+- [ ] Every screen looks as it does in the web app (the app's content security policy lost its allowance for inline styles on Dec 31; a screen with a missing colour or layout would be the sign)
 - [ ] The log is still there after force-quitting the app, and after a second Run from Xcode
 - [ ] More, Import from Apple Health: iOS asks to read workouts, distance and heart rate, and a recent watch run shows with the miles and time the Fitness app gives it
 - [ ] Log it: average and max heart rate match the Fitness app's within a beat or two; after saving, the run reads "Looks already logged"

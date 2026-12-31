@@ -286,6 +286,27 @@ test('a step’s own Back steps back through history, so the back gesture after 
   await expect(page).not.toHaveURL(/#\/welcome/)
 })
 
+test('each step reached by Next starts at its top with its title focused, though the screen under it stays mounted', async ({ page }) => {
+  await page.clock.install({ time: new Date(TUESDAY_WEEK_1) })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Set up this phone' }).click()
+  await page.getByRole('radio', { name: /^Right knee/ }).click()
+  await page.getByRole('button', { name: /^Next: / }).click()
+  await page.getByRole('button', { name: /^Next: / }).click()
+  await page.getByLabel('What you will call it on Today').fill('Planet Fitness')
+  await page.getByRole('radiogroup', { name: 'Heaviest dumbbell' }).getByRole('radio', { name: /80 lb$/ }).click()
+  await page.getByRole('button', { name: /^Next: / }).click()
+
+  // "What it has" is the long step: its Next sits well below the fold.
+  await expect(page.getByRole('heading', { name: 'What it has', level: 1 })).toBeFocused()
+  await page.getByRole('button', { name: /^Next: / }).scrollIntoViewIfNeeded()
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
+  await page.getByRole('button', { name: /^Next: / }).click()
+
+  await expect(page.getByRole('heading', { name: 'Time zone', level: 1 })).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
 test('Back on a step opened by a link replaces it in place', async ({ page }) => {
   await page.clock.install({ time: new Date(TUESDAY_WEEK_1) })
   await page.goto('/')

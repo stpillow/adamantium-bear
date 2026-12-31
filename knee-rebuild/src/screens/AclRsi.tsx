@@ -22,6 +22,8 @@ import {
   anchorWords,
   buildAclRsiEntry,
   emptyAclRsiAnswers,
+  entryNotDeletedWords,
+  questionnaireNotSavedWords,
   withAclRsiAnswer,
   type AclRsiAnswers,
 } from './AclRsi.helpers.ts'
@@ -60,6 +62,8 @@ function AclRsiBody({ today, entries }: { today: IsoDate; entries: readonly AclR
   })
   const [saving, setSaving] = useState(false)
   const [savedLine, setSavedLine] = useState<string | null>(null)
+  // A write the phone refused, in words, beside the control that asked for it.
+  const [problem, setProblem] = useState<{ at: 'save' | 'entries'; text: string } | null>(null)
   const { mode } = useEngineMode()
   const blocker = aclRsiBlocker(answers)
   const replaces = aclRsiReplaceLine(entries, today)
@@ -69,13 +73,26 @@ function AclRsiBody({ today, entries }: { today: IsoDate; entries: readonly AclR
     const entry = buildAclRsiEntry(answers, today)
     if (!entry || saving) return
     setSaving(true)
+    setProblem(null)
     try {
       await saveAclRsiEntry(entry)
       clearAclRsiDraft(window.localStorage, today)
       setAnswers(emptyAclRsiAnswers())
       setSavedLine(aclRsiSavedLine(mode))
+    } catch (e) {
+      // The draft is cleared only after a save that worked: the answers stay on the form.
+      setProblem({ at: 'save', text: questionnaireNotSavedWords(e) })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const remove = async (date: IsoDate) => {
+    setProblem(null)
+    try {
+      await deleteAclRsiEntry(date)
+    } catch (e) {
+      setProblem({ at: 'entries', text: entryNotDeletedWords(e) })
     }
   }
 
@@ -117,6 +134,11 @@ function AclRsiBody({ today, entries }: { today: IsoDate; entries: readonly AclR
             {savedLine}
           </p>
         ) : null}
+        {problem?.at === 'save' ? (
+          <p role="alert" className="text-body text-on-dark">
+            {problem.text}
+          </p>
+        ) : null}
         <Button wide onClick={() => navigate({ name: 'gates' })}>
           Back to Gates
         </Button>
@@ -129,12 +151,17 @@ function AclRsiBody({ today, entries }: { today: IsoDate; entries: readonly AclR
             {rows.map((row) => (
               <li key={row.date} className="flex items-center justify-between gap-3 border-t border-on-dark-faint py-1 first:border-t-0">
                 <span className="text-small text-on-dark-dim">{row.words}</span>
-                <Button variant="quiet" className="shrink-0 px-0!" onClick={() => void deleteAclRsiEntry(row.date)}>
+                <Button variant="quiet" className="shrink-0 px-0!" onClick={() => void remove(row.date)}>
                   Delete
                 </Button>
               </li>
             ))}
           </ul>
+          {problem?.at === 'entries' ? (
+            <p role="alert" className="text-body text-on-dark">
+              {problem.text}
+            </p>
+          ) : null}
         </section>
       ) : null}
     </Screen>

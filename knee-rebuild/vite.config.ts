@@ -7,11 +7,12 @@ import { defineConfig } from 'vitest/config'
 /**
  * The web app's policy is a Vercel header, which a bundled app never sees, so the page carries it.
  * `capacitor://localhost` is the page's own address in the iPhone app, named beside 'self' so
- * nothing rests on how WebKit reads 'self' for a scheme that isn't http.
+ * nothing rests on how WebKit reads 'self' for a scheme that isn't http. The sources are vercel.json's,
+ * directive for directive; e2e/ios.spec.ts fails when the two part.
  */
 function iosContentSecurityPolicy(): Plugin {
   const own = "'self' capacitor://localhost"
-  const content = `default-src ${own}; script-src ${own}; style-src ${own} 'unsafe-inline'; img-src ${own} data:; font-src ${own}; connect-src ${own}; base-uri 'self'; form-action 'self'`
+  const content = `default-src ${own}; script-src ${own}; style-src ${own}; img-src ${own} data:; font-src ${own}; connect-src ${own}; object-src 'none'; base-uri 'self'; form-action 'self'`
   return {
     name: 'knee-ios-csp',
     transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }],
