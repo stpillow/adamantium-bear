@@ -110,3 +110,12 @@ test('a Strava activity for a run already logged is added to it, not logged twic
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(weekRows(page)).toHaveCount(1)
 })
+
+test('a run saved with no time offers to add it', async ({ page }) => {
+  await logRun(page)
+  await page.getByRole('button', { name: 'Add the time' }).click()
+  await page.getByRole('textbox', { name: 'Minutes' }).fill('30')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(weekRows(page)).toContainText('30 minutes')
+  await expect(page.getByText(/no time/)).toHaveCount(0)
+})

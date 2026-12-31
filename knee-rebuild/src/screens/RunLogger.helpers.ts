@@ -750,3 +750,13 @@ export function attachedForm(run: Run, form: RunForm): RunForm {
     notes: own.notes || form.notes,
   }
 }
+
+/** Under the Seconds stepper: a run saves without a time, and then counts toward no training load. A swap's Save waits instead. */
+export function noTimeWords(form: Pick<ResolvedForm, 'swap' | 'minutes'>): string | null {
+  return !form.swap && form.minutes === 0 ? 'No time set. The run still saves, but it won’t count toward training load.' : null
+}
+
+/** The same, on the saved screen. */
+export function savedNoTimeWords(run: Pick<Run, 'minutes'>): string | null {
+  return run.minutes === 0 ? 'Saved with no time, so it doesn’t count toward training load.' : null
+}

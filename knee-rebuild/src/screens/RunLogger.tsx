@@ -50,6 +50,7 @@ import {
   newRunId,
   moreFilled,
   noSuggestionWords,
+  noTimeWords,
   notSavedWords,
   painRequiredWords,
   openForm,
@@ -62,6 +63,7 @@ import {
   runRow,
   runRowMore,
   sameDayWords,
+  savedNoTimeWords,
   saveLine,
   saveWords,
   stravaProblem,
@@ -208,6 +210,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
 
   if (saved) {
     const hrLine = hrLoadWords(saved, hrSettings ?? null)
+    const noTime = savedNoTimeWords(saved)
     // The run just saved may not be in the live history yet; the offer reads it either way (Batch D).
     const late = lateCheckOffer({ date: saved.date, today, startDate: settings.startDate, history: { ...history, runs: [...history.runs.filter((r) => r.id !== saved.id), saved] } })
     return (
@@ -217,7 +220,13 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
         <p role="status" className="text-body text-on-dark">
           {weekLine(view.summary, null)}
         </p>
+        {noTime ? <p className="text-body text-on-dark">{noTime}</p> : null}
         <div className="flex flex-col gap-3">
+          {noTime ? (
+            <Button wide onClick={() => startEdit(saved)}>
+              Add the time
+            </Button>
+          ) : null}
           {late ? (
             <Button wide onClick={() => navigate({ name: 'morning', date: late.morning })}>
               {late.label}
@@ -242,6 +251,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
   // program.md's rower cue, verbatim, when the rower swap is the morning's call here or the type picked (design section 7).
   const cue = rowerCueFor(view, ROWER_CUE)
   const editing = entry.editing !== null
+  const untimed = noTimeWords(resolved)
   // Stated, never blocked: two runs in a day are legitimate.
   const sameDay = editing || view.dateLost ? [] : sameDayRuns(history.runs, view.date)
   const alreadyWords = sameDayWords(sameDay, view.date, today)
@@ -392,6 +402,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
         </p>
         <Stepper label="Minutes" step={MINUTES_STEP} min={0} max={MINUTES_MAX} value={splitTime(resolved.minutes).minutes} onChange={(m) => set({ minutes: joinTime(m, splitTime(resolved.minutes).seconds) })} />
         <Stepper label="Seconds" step={1} min={0} max={SECONDS_MAX} value={splitTime(resolved.minutes).seconds} onChange={(s) => set({ minutes: joinTime(splitTime(resolved.minutes).minutes, s) })} />
+        {untimed ? <Note>{untimed}</Note> : null}
       </Section>
 
       <Section label="Effort">

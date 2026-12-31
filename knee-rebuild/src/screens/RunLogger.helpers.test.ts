@@ -28,6 +28,8 @@ import {
   attachWords,
   attachedForm,
   sameDayWords,
+  noTimeWords,
+  savedNoTimeWords,
   hrLoadWords,
   hrProblem,
   hrProblemWords,
@@ -883,5 +885,19 @@ describe('attachedForm', () => {
   it('keeps the run’s note, and takes the activity’s only where the run has none', () => {
     expect(attachedForm({ ...stored, notes: 'mine' }, typed).notes).toBe('mine')
     expect(attachedForm(stored, typed).notes).toBe('Morning Run')
+  })
+})
+
+describe('a run with no time', () => {
+  it('says it still saves, and counts toward no training load', () => {
+    expect(noTimeWords({ swap: false, minutes: 0 })).toBe('No time set. The run still saves, but it won’t count toward training load.')
+    expect(noTimeWords({ swap: false, minutes: 0.5 })).toBeNull()
+  })
+  it('says nothing for a swap, which has its own sentence', () => {
+    expect(noTimeWords({ swap: true, minutes: 0 })).toBeNull()
+  })
+  it('says it again once saved', () => {
+    expect(savedNoTimeWords({ minutes: 0 })).toBe('Saved with no time, so it doesn’t count toward training load.')
+    expect(savedNoTimeWords({ minutes: 30 })).toBeNull()
   })
 })
