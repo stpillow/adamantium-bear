@@ -27,6 +27,7 @@ import {
   shortCite,
   toggleWords,
 } from './Evidence.helpers.ts'
+import { shortDate } from './LocationEditor.helpers.ts'
 import { GateCitation, Takeaway } from './program/Evidence.tsx'
 import { Grade, START } from '../schema/evidence.ts'
 
@@ -175,7 +176,29 @@ describe('the Program screen’s Evidence view', () => {
     expect(view.sections.filter((s) => s.count === 0).map((s) => s.id)).toEqual([])
     expect(view.sections.find((s) => s.id === 'single-leg')?.heading).toBe('Single-leg')
     expect(view.patternsNote).toBeNull()
-    expect(view.footer).toEqual([ATTRIBUTION, 'Curated by hand on Nov 9 from searches saved with the app.', 'Studies open in the browser; the app itself never contacts these sites.'])
+    // The date is the list's own: it moves whenever the list is curated again.
+    expect(view.footer).toEqual([ATTRIBUTION, `Curated by hand on ${shortDate(evidence.curatedOn)} from searches saved with the app.`, 'Studies open in the browser; the app itself never contacts these sites.'])
+    expect(view.footer[1]).toMatch(/^Curated by hand on [A-Z][a-z]{2} \d{1,2} from searches saved with the app\.$/)
+  })
+
+  it('the measures Progress shows never reach this view: for every phase it is the view of a list without them (Nov 17; PROGRAM-QUESTIONS 278)', () => {
+    const progressTopics = ['training-load', 'session-rpe', 'koos']
+    const cited = new Set(raw.gateRationales.flatMap((r) => r.entryIds))
+    const entries = raw.entries
+      .map((e) => ({ ...e, appRules: e.appRules.filter((r) => !progressTopics.includes(r)) }))
+      .filter((e) => e.phases.length + e.patterns.length + e.appRules.length > 0 || cited.has(e.id))
+    // The 20 papers placed on Nov 17's decision carry nothing else, so they go; the three retagged ones stay where they were.
+    expect(raw.entries.length - entries.length).toBe(20)
+    const without = parseEvidence({ ...raw, entries, ruleCritiques: [] })
+    if (without.kind !== 'ok') throw new Error(without.error)
+    for (const phase of [1, 2, 3, 4]) {
+      const patterns = phasePatterns(settingsIn({ currentPhase: phase }))
+      const view = evidenceView(phase, patterns)
+      expect(view, `phase ${phase}`).toEqual(evidenceView(phase, patterns, without))
+      if (view.kind !== 'ok') throw new Error(view.words)
+      const rules = view.sections.find((s) => s.id === 'rules')
+      expect(rules?.groups.map((g) => g.id), `phase ${phase}`).toEqual(['rule-pain-monitoring', 'rule-criteria-progression', 'rule-deload', 'rule-warm-up'])
+    }
   })
 
   it('phase 4 has no patterns, and says so', () => {

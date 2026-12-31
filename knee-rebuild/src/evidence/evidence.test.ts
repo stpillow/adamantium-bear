@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import raw from '../../data/evidence.json'
 import { program } from '../program/program.ts'
 import { Pattern } from '../schema/enums.ts'
-import { entriesForPattern, entriesForPhase, entriesForRule, getEvidence, parseEvidence, rationaleFor, sortEntries } from './evidence.ts'
+import { critiquesFor, entriesForPattern, entriesForPhase, entriesForRule, getEvidence, parseEvidence, rationaleFor, sortEntries, studiesFor } from './evidence.ts'
 
 const loaded = getEvidence()
 const evidence = loaded.kind === 'ok' ? loaded.evidence : null
@@ -86,5 +86,68 @@ describe('lookups', () => {
     expect(r?.why).toMatch(/app scores the full 12-item form/)
     expect(r?.why).toMatch(/return-to-sport lines sat in the 60s/)
     expect(r?.entries.map((e) => e.id)).toContain('mcpherson-2019-acl-rsi-second-injury')
+  })
+})
+
+describe('a rule’s published critiques and its other studies (Nov 17 decision 3; PROGRAM-QUESTIONS 277, 278)', () => {
+  it('critiquesFor: the sentence and the entries that dispute the method, best grade first, then newest', () => {
+    const critiques = critiquesFor(evidence, 'training-load')
+    expect(critiques?.says).toBe(evidence.ruleCritiques[0]?.says)
+    expect(critiques?.entries.map((e) => [e.id, e.grade])).toEqual([
+      ['dalen-lorentsen-2021-acwr-trial', 'moderate'],
+      ['ding-2026-acwr-meta-analysis', 'very low'],
+      ['impellizzeri-2021-acwr-chronic-load', 'very low'],
+      ['nakaoka-2021-acwr-runners', 'very low'],
+      ['impellizzeri-2020-acwr-pitfalls', 'very low'],
+      ['wang-2020-acwr-lessons', 'very low'],
+      ['lolli-2019-mathematical-coupling', 'very low'],
+    ])
+  })
+
+  it('a rule with no row has no critiques: null, never an empty block', () => {
+    for (const rule of ['koos', 'session-rpe', 'deload', 'pain-monitoring'] as const) expect(critiquesFor(evidence, rule), rule).toBeNull()
+  })
+
+  it('studiesFor: the rule’s entries that are not its critiques', () => {
+    expect(studiesFor(evidence, 'training-load').map((e) => e.id)).toEqual([
+      'griffin-2020-acwr-review',
+      'buckthorpe-2019-late-stage-rehab',
+      'murray-2017-ewma-vs-rolling',
+      'williams-2017-better-ratio-letter',
+      'gabbett-2016-training-injury-paradox',
+      'hulin-2014-acute-workload-spikes',
+    ])
+    expect(studiesFor(evidence, 'session-rpe').map((e) => e.id)).toEqual([
+      'mclaren-2018-internal-external-load',
+      'haddad-2017-session-rpe-review',
+      'hulin-2014-acute-workload-spikes',
+      'day-2004-session-rpe-resistance',
+      'foster-2001-session-rpe',
+    ])
+    expect(studiesFor(evidence, 'koos').map((e) => e.id)).toEqual([
+      'frobell-2010-kanon-trial',
+      'piussi-2022-pro-cutoffs',
+      'losciale-2020-hop-association',
+      'collins-2016-koos-measurement',
+      'roos-2003-koos-overview',
+      'roos-1998-koos-development',
+    ])
+    // A rule with no critiques row: every one of its entries is a study.
+    expect(studiesFor(evidence, 'deload')).toEqual(entriesForRule(evidence, 'deload'))
+  })
+
+  it('every entry of a rule is reached exactly once through its critiques plus its studies', () => {
+    for (const rule of ['training-load', 'session-rpe', 'koos', 'deload', 'warm-up'] as const) {
+      const reached = [...(critiquesFor(evidence, rule)?.entries ?? []), ...studiesFor(evidence, rule)].map((e) => e.id)
+      expect(new Set(reached).size, rule).toBe(reached.length)
+      expect([...reached].sort(), rule).toEqual(entriesForRule(evidence, rule).map((e) => e.id).sort())
+    }
+  })
+
+  it('a list without the row still parses, and then has no critiques', () => {
+    const without = parseEvidence({ ...raw, ruleCritiques: [] })
+    if (without.kind !== 'ok') throw new Error(without.error)
+    expect(critiquesFor(without.evidence, 'training-load')).toBeNull()
+    expect(studiesFor(without.evidence, 'training-load')).toHaveLength(13)
   })
 })

@@ -43,13 +43,19 @@ const DESIGN_WORDS: Readonly<Record<Design, string>> = {
 }
 export const designWords = (d: Design) => DESIGN_WORDS[d]
 
-const RULE_HEADINGS: Readonly<Record<AppRule, string>> = {
+/**
+ * The rules the Program screen's Evidence view lists, in its order. The measures Progress shows
+ * (the load comparison, session RPE, KOOS) are not rules of the program: they get no heading here
+ * and show on Progress, beside what they are about (PROGRAM-QUESTIONS 278).
+ */
+type ProgramRule = Extract<AppRule, 'pain-monitoring' | 'criteria-progression' | 'deload' | 'warm-up'>
+const RULE_HEADINGS: Readonly<Record<ProgramRule, string>> = {
   'pain-monitoring': 'Pain monitoring (clean, hold, back-off)',
   'criteria-progression': 'Gates, not dates',
   deload: 'Deload weeks',
   'warm-up': 'Warm-up',
 }
-const RULE_ORDER: readonly AppRule[] = ['pain-monitoring', 'criteria-progression', 'deload', 'warm-up']
+const RULE_ORDER: readonly ProgramRule[] = ['pain-monitoring', 'criteria-progression', 'deload', 'warm-up']
 
 export const populationWords = (e: Pick<EvidenceEntry, 'population'>) => `Studied: ${e.population.replace(/\.$/, '')}.`
 

@@ -4,9 +4,10 @@ import type { Pattern } from '../schema/enums.ts'
 
 /*
  * The curated citation list (data/evidence.json, Batch F), validated without throwing and only when
- * first asked for: the Program screen's Evidence view and the Gates screen's "Why this test" read it.
- * It is bundled at build time, so it works offline; nothing here fetches. Read only by
- * src/screens/Evidence.helpers.ts; never by src/rules or any engine input (evidence.guard.test.ts).
+ * first asked for: the Program screen's Evidence view, the Gates screen's "Why this test" and, since
+ * Nov 17, Progress's studies and published critiques read it. It is bundled at build time, so it
+ * works offline; nothing here fetches. Read only by src/screens/Evidence.helpers.ts; never by
+ * src/rules or any engine input (evidence.guard.test.ts).
  */
 
 export type Loaded = { kind: 'ok'; evidence: Evidence } | { kind: 'error'; error: string }
@@ -40,4 +41,20 @@ export function rationaleFor(evidence: Evidence, itemId: string): { why: string;
   if (!r) return null
   const entries = sortEntries(evidence.entries.filter((e) => r.entryIds.includes(e.id)))
   return entries.length === 0 ? null : { why: r.why, entries }
+}
+
+/**
+ * A rule's published critiques (PROGRAM-QUESTIONS 277): the sentence that says its method is
+ * contested and the entries that dispute it, best grade first; null where none is listed.
+ */
+export function critiquesFor(evidence: Evidence, rule: AppRule): { says: string; entries: EvidenceEntry[] } | null {
+  const row = evidence.ruleCritiques.find((r) => r.rule === rule)
+  if (!row) return null
+  return { says: row.says, entries: sortEntries(evidence.entries.filter((e) => row.entryIds.includes(e.id))) }
+}
+
+/** A rule's other studies: every entry that carries the rule and isn't listed as one of its critiques. */
+export function studiesFor(evidence: Evidence, rule: AppRule): EvidenceEntry[] {
+  const critiques = new Set(evidence.ruleCritiques.find((r) => r.rule === rule)?.entryIds ?? [])
+  return entriesForRule(evidence, rule).filter((e) => !critiques.has(e.id))
 }
