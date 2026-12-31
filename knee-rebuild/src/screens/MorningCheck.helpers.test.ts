@@ -4,6 +4,7 @@ import type { History } from '../db/repo.ts'
 import type { Prescription } from '../rules/prescription.ts'
 import { MORNING_TAGS, type Exercise, type MorningCheck, type Run, type Settings, type Slot, type Workout } from '../schema/index.ts'
 import { MorningCheck as MorningCheckSchema } from '../schema/index.ts'
+import { morningReading } from '../rules/reading.ts'
 import { NO_RED_FLAG } from '../rules/redFlags.ts'
 import { PROGRAM, planSession } from '../app/session.ts'
 import { RICH_TODAY, richHistory, richHome, richSettings } from '../testing/richHistory.fixture.test.ts'
@@ -14,10 +15,17 @@ import {
   withTodaysFlags,
   TAG_INTRO,
   TAG_LABELS,
+  answeredForm,
+  afterWrongTap,
   appliesTo,
   buildCheck,
   buildLateCheck,
   formWords,
+  kneeQuestions,
+  saveWords,
+  stopCheckOffer,
+  wrongTapView,
+  type AnsweredForm,
   lateFlagWords,
   lateOfferLabel,
   lateReachWords,
@@ -28,6 +36,8 @@ import {
   weekLateFlagWords,
   checkId,
   dateWords,
+  dayMovedWords,
+  draftWords,
   emptyForm,
   errorWords,
   exerciseSentences,
@@ -62,6 +72,7 @@ const check = (over: Partial<MorningCheck> = {}): MorningCheck => ({
 const settings = (over: Partial<Settings> = {}): Settings => ({
   injuredSide: 'right', startDate: '2026-11-02', dumbbellMax: 80, restTimerSeconds: 60, painPerSet: false, currentPhase: 1, phaseEnteredWeek: 1, redFlag: { active: false, items: [] }, activeLocationId: 'planet-fitness', kit: ['ankle-strap', 'mini-band'], ...over,
 })
+const fine = (): AnsweredForm => ({ ...emptyForm(), stiffnessUnder30Min: true, worseThanYesterday: false, visibleSwelling: false, warmth: false })
 const catalog = [
   { id: 'swelling-48h', text: 'Swelling that is not gone in 48 hours' },
   { id: 'giving-way', text: 'The knee giving way' },
@@ -130,8 +141,18 @@ describe('appliesTo and words', () => {
 })
 
 describe('the form', () => {
-  it('starts with everything off, so an untouched save cannot read clean', () => {
-    expect(emptyForm()).toEqual({ stiffnessUnder30Min: false, worseThanYesterday: false, visibleSwelling: false, warmth: false, painChangePoints: 0, redFlags: [], tags: [], notes: '' })
+  it('starts with the four knee questions unanswered, so an untouched form cannot be saved', () => {
+    expect(emptyForm()).toEqual({ stiffnessUnder30Min: null, worseThanYesterday: null, visibleSwelling: null, warmth: null, painChangePoints: 0, redFlags: [], tags: [], notes: '' })
+    expect(answeredForm(emptyForm())).toBeNull()
+  })
+  it('is answered only once all four knee questions are', () => {
+    for (const key of ['stiffnessUnder30Min', 'worseThanYesterday', 'visibleSwelling', 'warmth'] as const) {
+      expect(answeredForm({ ...fine(), [key]: null }), key).toBeNull()
+    }
+    expect(answeredForm(fine())).toEqual(fine())
+  })
+  it('opens a saved check already answered', () => {
+    expect(answeredForm(formFromCheck(check()))).not.toBeNull()
   })
   it('prefills from a saved check', () => {
     const saved = check({ worseThanYesterday: true, painChangePoints: -1, redFlags: ['locking'], notes: 'tight' })
@@ -145,9 +166,131 @@ describe('the form', () => {
   })
 })
 
+describe('the four knee questions', () => {
+  it('asks all four, in order, with the good answer first', () => {
+    const asked = kneeQuestions(false, 'full')
+    expect(asked.map((q) => q.key)).toEqual(['stiffnessUnder30Min', 'worseThanYesterday', 'visibleSwelling', 'warmth'])
+    expect(asked.map((q) => q.label)).toEqual(['Stiffness gone within 30 minutes', 'Worse than yesterday', 'Visible swelling', 'Warmth'])
+    expect(kneeQuestions(true, 'full')[1]?.label).toBe('Worse than the day before')
+  })
+  it('the first option of every question is the good answer', () => {
+    const form = { ...emptyForm() }
+    for (const q of kneeQuestions(false, 'full')) form[q.key] = q.options[0].value
+    const answers = answeredForm(form)
+    expect(answers).not.toBeNull()
+    expect(morningReading(buildCheck({ today: '2026-11-04', link: null, form: answers as AnsweredForm, catalog })).result).toBe('clean')
+  })
+  it('a stiff morning is still recorded', () => {
+    const reading = morningReading(buildCheck({ today: '2026-11-04', link: null, form: { ...fine(), stiffnessUnder30Min: false }, catalog }))
+    expect(reading.result).toBe('hold')
+    expect(reading.reasons).toContain('stiffness lasted past 30 minutes')
+  })
+  it('says what Save is waiting for, in either mode', () => {
+    for (const mode of ['full', 'tester'] as const) {
+      const words = (form: ReturnType<typeof emptyForm>, late = false) => saveWords({ mode, late, form, catalog })
+      expect(words(emptyForm())).toEqual({ ready: false, label: 'Answer the knee questions first', line: 'Not answered yet: stiffness, worse than yesterday, visible swelling, warmth.' })
+      expect(words({ ...fine(), warmth: null }).line).toBe('Not answered yet: warmth.')
+      expect(words({ ...fine(), worseThanYesterday: null }, true).line).toBe('Not answered yet: worse than the day before.')
+      expect(words(fine()).ready).toBe(true)
+      expect(words(fine()).label).toBe('Save check')
+    }
+  })
+})
+
+describe('a ticked red flag, before Save', () => {
+  const flagged = { ...fine(), redFlags: ['locking'] }
+  it('says Save will stop the program, naming the one flag or counting several', () => {
+    expect(saveWords({ mode: 'full', late: false, form: flagged, catalog })).toEqual({ ready: true, label: 'Save and stop: 1 red flag', line: 'Ticked: Locking or catching. Saving stops the program: call the ortho or PT. If it was a wrong tap, untick it.' })
+    expect(saveWords({ mode: 'full', late: false, form: { ...fine(), redFlags: ['locking', 'giving-way', 'made-up'] }, catalog })).toEqual({ ready: true, label: 'Save and stop: 2 red flags', line: '2 red flags ticked. Saving stops the program: call the ortho or PT. If one was a wrong tap, untick it.' })
+    expect(saveWords({ mode: 'full', late: false, form: { ...fine(), redFlags: ['made-up'] }, catalog }).label).toBe('Save check')
+  })
+  it('does not make the call wait on the knee questions', () => {
+    expect(saveWords({ mode: 'full', late: false, form: { ...flagged, stiffnessUnder30Min: null, warmth: null }, catalog })).toEqual({ ready: false, label: 'Answer the knee questions first', line: 'Red flag ticked: call the ortho or PT now. To save it, answer: stiffness, warmth.' })
+  })
+  it('calls a past morning’s flag a note', () => {
+    expect(saveWords({ mode: 'full', late: true, form: flagged, catalog })).toEqual({ ready: true, label: 'Save check', line: 'A red flag on a past morning is saved as a note, not a stop.' })
+    expect(saveWords({ mode: 'full', late: true, form: { ...flagged, warmth: null }, catalog }).line).toBe('Not answered yet: warmth.')
+  })
+  it('adds nothing in tester mode', () => {
+    expect(saveWords({ mode: 'tester', late: false, form: flagged, catalog }).label).toBe('Save check')
+    expect(saveWords({ mode: 'tester', late: false, form: { ...flagged, warmth: null }, catalog }).line).toBe('Not answered yet: warmth.')
+  })
+})
+
+describe('the line over Save is always there', () => {
+  const line = (mode: 'full' | 'tester', late: boolean, redFlags: string[] = []) => saveWords({ mode, late, form: { ...fine(), redFlags }, catalog }).line
+  it('says no red flag is ticked, on this morning’s check or a past one', () => {
+    expect(line('full', false)).toBe('No red flag ticked.')
+    expect(line('full', true)).toBe('No red flag ticked.')
+    expect(line('full', false, ['made-up'])).toBe('No red flag ticked.')
+  })
+  it('counts a tester’s ticks as their own note', () => {
+    expect(line('tester', false)).toBe('Nothing ticked on the red-flag list.')
+    expect(line('tester', false, ['locking'])).toBe('Ticked on the red-flag list: 1. Kept as your own note.')
+    expect(line('tester', true, ['locking', 'giving-way'])).toBe('Ticked on the red-flag list: 2. Kept as your own note.')
+  })
+})
+
+describe('clearing a wrong tap', () => {
+  const today = '2026-11-04'
+  const stopped = settings({ redFlag: { active: true, since: today, items: ['locking', 'giving-way'] } })
+  it('offers it only for a stop from today with today’s check unflagged', () => {
+    expect(wrongTapView('full', { settings: stopped, checks: [check()], today })).toEqual({
+      line: 'Today’s check has no red flag ticked now, but the stop from earlier today is still on.',
+      ask: 'If it happened at all, even once, leave the stop on and call the ortho or PT. If it was only a wrong tap, clear it here.',
+    })
+    expect(wrongTapView('full', { settings: stopped, checks: [check({ redFlags: ['locking'] })], today })).toBeNull()
+    expect(wrongTapView('full', { settings: settings(), checks: [check()], today })).toBeNull()
+    expect(wrongTapView('tester', { settings: stopped, checks: [check()], today })).toBeNull()
+  })
+  it('clears the stop with a note naming what was ticked', () => {
+    expect(afterWrongTap('full', stopped, [check()], today, catalog).redFlag).toEqual({ active: false, items: [], clearedOn: today, clearNote: 'Ticked by mistake on this morning’s check: Locking or catching; The knee giving way' })
+    expect(afterWrongTap('full', stopped, [check({ redFlags: ['locking'] })], today, catalog)).toBe(stopped)
+    expect(afterWrongTap('tester', stopped, [check()], today, catalog)).toBe(stopped)
+  })
+  it('points Today’s stop to this morning’s check only on the day it began', () => {
+    expect(stopCheckOffer('full', stopped, today)).toBe('Ticked by mistake? Untick it on this morning’s check, then save.')
+    expect(stopCheckOffer('full', stopped, '2026-11-05')).toBeNull()
+    expect(stopCheckOffer('full', settings(), today)).toBeNull()
+    expect(stopCheckOffer('tester', stopped, today)).toBeNull()
+  })
+})
+
+describe('the line over restored answers', () => {
+  it('says nothing is saved yet, or that the saved check stays', () => {
+    expect(draftWords(false)).toBe('Your unsaved answers are back. Nothing is saved until you tap Save.')
+    expect(draftWords(true)).toBe('Your unsaved changes are back. The saved check stays until you save again.')
+  })
+})
+
+describe('the day changing under an open check', () => {
+  const at = { openedOn: '2026-11-03', today: '2026-11-04', saved: false, draft: null, offered: false }
+  const draft = { ...emptyForm(), warmth: false }
+  const flagged = { ...draft, redFlags: ['locking'] }
+  const unsaved = 'A new day: this check is for Wednesday Nov 4. Your answers for Tuesday Nov 3 were not saved'
+
+  it('says nothing on the same day, or with nothing saved or typed', () => {
+    expect(dayMovedWords('full', { ...at, today: '2026-11-03', saved: true })).toBeNull()
+    expect(dayMovedWords('full', at)).toBeNull()
+  })
+  it('says the saved check stands', () => {
+    const words = 'A new day: this check is for Wednesday Nov 4. The check for Tuesday Nov 3 is saved as it was.'
+    expect(dayMovedWords('full', { ...at, saved: true })).toBe(words)
+    expect(dayMovedWords('full', { ...at, saved: true, draft })).toBe(words)
+  })
+  it('says unsaved answers were not saved, and where they wait', () => {
+    expect(dayMovedWords('full', { ...at, draft, offered: true })).toBe(`${unsaved}; they wait in that morning’s check.`)
+    expect(dayMovedWords('full', { ...at, draft })).toBe(`${unsaved}.`)
+  })
+  it('asks again for an unsaved red flag, in full mode', () => {
+    expect(dayMovedWords('full', { ...at, draft: flagged })).toBe(`${unsaved}. A red flag was ticked in them: if it is still happening, tick it here.`)
+    expect(dayMovedWords('tester', { ...at, draft: flagged })).toBe(`${unsaved}.`)
+  })
+})
+
 describe('buildCheck', () => {
   it('keys the check on the date, links the subject, orders flags as the program lists them, drops a blank note', () => {
-    const form = { ...emptyForm(), stiffnessUnder30Min: true, painChangePoints: 2, redFlags: ['locking', 'swelling-48h'], notes: '   ' }
+    const form = { ...fine(), painChangePoints: 2, redFlags: ['locking', 'swelling-48h'], notes: '   ' }
     const built = buildCheck({ today: '2026-11-04', link: { kind: 'workout', id: 'w1' }, form, catalog })
     expect(built).toEqual({
       id: 'mc-2026-11-04',
@@ -163,12 +306,12 @@ describe('buildCheck', () => {
     expect(checkId('2026-11-04')).toBe('mc-2026-11-04')
   })
   it('keeps a trimmed note and a null subject', () => {
-    const built = buildCheck({ today: '2026-11-04', link: null, form: { ...emptyForm(), notes: '  stairs fine  ' }, catalog })
+    const built = buildCheck({ today: '2026-11-04', link: null, form: { ...fine(), notes: '  stairs fine  ' }, catalog })
     expect(built.appliesTo).toBeNull()
     expect(built.notes).toBe('stairs fine')
   })
   it('ignores a ticked id that is not in the catalog', () => {
-    expect(buildCheck({ today: '2026-11-04', link: null, form: { ...emptyForm(), redFlags: ['made-up'] }, catalog }).redFlags).toEqual([])
+    expect(buildCheck({ today: '2026-11-04', link: null, form: { ...fine(), redFlags: ['made-up'] }, catalog }).redFlags).toEqual([])
   })
 })
 
@@ -265,16 +408,16 @@ describe('tags on the form (Batch D, PROGRAM-QUESTIONS 177)', () => {
     expect(TAG_INTRO).toBe('Optional. Tap any that fit; none is fine. Tags change no reading.')
   })
   it('stores tags in the catalog’s order, drops unknown ids, and leaves the field off when none is ticked', () => {
-    const built = buildCheck({ today: '2026-11-04', link: null, form: { ...emptyForm(), tags: ['nsaid', 'made-up', 'poor-sleep'] }, catalog })
+    const built = buildCheck({ today: '2026-11-04', link: null, form: { ...fine(), tags: ['nsaid', 'made-up', 'poor-sleep'] }, catalog })
     expect(built.tags).toEqual(['poor-sleep', 'nsaid'])
     expect(MorningCheckSchema.safeParse(built).success).toBe(true)
-    expect('tags' in buildCheck({ today: '2026-11-04', link: null, form: emptyForm(), catalog })).toBe(false)
-    expect('tags' in buildCheck({ today: '2026-11-04', link: null, form: { ...emptyForm(), tags: ['made-up'] }, catalog })).toBe(false)
+    expect('tags' in buildCheck({ today: '2026-11-04', link: null, form: fine(), catalog })).toBe(false)
+    expect('tags' in buildCheck({ today: '2026-11-04', link: null, form: { ...fine(), tags: ['made-up'] }, catalog })).toBe(false)
   })
 })
 
 describe('a morning check for a past day (Batch D, PROGRAM-QUESTIONS 174, 175)', () => {
-  const form = { ...emptyForm(), stiffnessUnder30Min: true, tags: ['long-sitting'] }
+  const form = { ...fine(), stiffnessUnder30Min: true, tags: ['long-sitting'] }
   it('builds a record dated the morning it describes, keyed on it, marked with the day it was saved', () => {
     const late = buildLateCheck({ morning: '2026-11-18', today: '2026-11-20', link: { kind: 'workout', id: '2026-11-17-p1-a' }, form, catalog })
     expect(late).toEqual({

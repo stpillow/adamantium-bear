@@ -1,16 +1,18 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { checkLink } from '../rules/morningLink.ts'
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM, type Gym } from '../app/session.ts'
 import { useToday } from '../app/today.ts'
+import { Answer } from '../components/Answer.tsx'
 import { Button } from '../components/Button.tsx'
 import { ReadingWord, readingSentence } from '../components/ReadingWord.tsx'
+import { SaveBar } from '../components/SaveBar.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
 import { useActiveLocation, useHistory, useSettings } from '../db/hooks.ts'
-import { addLateMorningCheck, addMorningCheck, saveSettings, type History } from '../db/repo.ts'
+import { addLateMorningCheck, addMorningCheck, foldSettings, saveSettings, type History } from '../db/repo.ts'
 import { addDays } from '../rules/calendar.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
 import { lateCheckFor, type LateCheckOffer } from '../rules/lateCheck.ts'
@@ -18,11 +20,15 @@ import { MORNING_TAGS, type IsoDate, type Location, type MorningCheck as CheckRe
 import {
   TAG_LABELS,
   afterSave,
+  afterWrongTap,
+  answeredForm,
   buildCheck,
   buildLateCheck,
   type CheckForm,
   type CheckSubject,
   dateWords,
+  dayMovedWords,
+  draftWords,
   emptyForm,
   errorWords,
   checkResultView,
@@ -30,7 +36,9 @@ import {
   formFromCheck,
   formIntros,
   formWords,
+  kneeQuestions,
   lateChanges,
+  lateCheckOffer,
   lateFormLine,
   lateRefusalWords,
   lateResultView,
@@ -38,13 +46,17 @@ import {
   nextTimeView,
   PAIN_CHANGE_MAX,
   PAIN_CHANGE_MIN,
+  sameForm,
+  saveWords,
   subjectFor,
   tagIntro,
   subjectWords,
   tagSectionLabel,
   toggleFlag,
   withCheck,
+  wrongTapView,
 } from './MorningCheck.helpers.ts'
+import { clearCheckDraft, dropOldCheckDrafts, readCheckDraft, writeCheckDraft } from './MorningCheck.drafts.ts'
 
 const TITLE = 'Morning check'
 
@@ -64,8 +76,8 @@ interface LateSaved {
 }
 
 /**
- * The morning after a session: four taps, a pain change, the red-flag checklist, six optional tags
- * and a note. Saving shows the knee's reading in words and, for yesterday's lift, what changes next
+ * The morning after a session: four knee questions that start unanswered and must all be answered
+ * before anything saves, a pain change, the red-flag checklist, six optional tags and a note. Saving shows the knee's reading in words and, for yesterday's lift, what changes next
  * time. With `date` before today (Batch D), the same form for that past morning: offered only while
  * lateCheckFor allows it, saved only when that morning has no check, its red flags a note, never the
  * stop. Every decision here comes from src/rules; this screen renders and collects input.
@@ -80,6 +92,8 @@ export function MorningCheck({ date }: { date?: string } = {}) {
   const [saved, setSaved] = useState<Saved | null>(null)
   const [lateSaved, setLateSaved] = useState<LateSaved | null>(null)
   const [view, setView] = useState<'form' | 'result'>('form')
+  // The day the screen opened on, to say so when it changes underneath.
+  const [openedOn] = useState<IsoDate>(today)
 
   if (settings === undefined || history === undefined || activeLocation === undefined || (settings !== null && activeLocation === null)) {
     return (
@@ -101,8 +115,22 @@ export function MorningCheck({ date }: { date?: string } = {}) {
   // The result stays first: the live history refreshes after a save, and a past morning's offer
   // then reads "already saved"; the screen must not remount to that refusal.
   if (view === 'result' && lateSaved) return <LateResult mode={mode} saved={lateSaved} />
-  if (view === 'result' && saved) {
-    return <Result mode={mode} saved={saved} location={activeLocation} onChange={() => setView('form')} />
+  // A result from an earlier day never stands in for today's check.
+  const current = saved !== null && saved.check.date === today ? saved : null
+  if (view === 'result' && current) {
+    return (
+      <Result
+        mode={mode}
+        saved={current}
+        location={activeLocation}
+        today={today}
+        onReleased={(next) => setSaved((s) => (s ? { ...s, settings: next } : s))}
+        onChange={() => {
+          setView('form')
+          window.scrollTo(0, 0)
+        }}
+      />
+    )
   }
 
   if (date !== undefined && date !== today) {
@@ -123,12 +151,26 @@ export function MorningCheck({ date }: { date?: string } = {}) {
 
   const yesterday = addDays(today, -1)
   const subject = subjectFor(history.workouts, history.runs, yesterday)
-  const existing = saved?.check ?? history.morningChecks.find((c) => c.date === today) ?? null
-  // No key on the form: the live history refreshes the moment its own first write lands, and a
-  // remount then would wipe the form and the sentence about a second write (the red-flag state)
-  // that failed. The form reads `initial` once, on mount, so it keeps its state across that refresh.
+  const existing = current?.check ?? history.morningChecks.find((c) => c.date === today) ?? null
+
+  let notice: DayNotice | undefined
+  if (today !== openedOn && existing === null) {
+    const draft = readCheckDraft(window.localStorage, openedOn)
+    const checked = history.morningChecks.some((c) => c.date === openedOn)
+    // The offer takes the session's day, the day before the morning it describes.
+    const offer = lateCheckOffer({ date: addDays(openedOn, -1), today, startDate: settings.startDate, history })
+    const words = dayMovedWords(mode, { openedOn, today, saved: checked, draft, offered: offer !== null })
+    if (words !== null) notice = { words, offer: draft !== null ? offer : null }
+  }
+
+  // Keyed on the date alone: the live history refreshes the moment the form's own first write lands,
+  // and a remount then would wipe the form and the sentence about a second write (the red-flag state)
+  // that failed. Only a new day remounts it, and then a fresh form is what is wanted. The form reads
+  // `initial` once, on mount, so it keeps its state across that refresh.
   return (
     <CheckFormScreen
+      key={today}
+      notice={notice}
       mode={mode}
       initial={existing}
       today={today}
@@ -144,14 +186,21 @@ export function MorningCheck({ date }: { date?: string } = {}) {
   )
 }
 
+/** What the form says after the day changed under it, with the way to the old morning's late check. */
+interface DayNotice {
+  words: string
+  offer: { morning: IsoDate; label: string } | null
+}
+
 /** A short mono label over a group, the way the components label their own states. */
 function Label({ children }: { children: ReactNode }) {
   return <h2 className="font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted">{children}</h2>
 }
 
-function Section({ label, children }: { label: string; children: ReactNode }) {
+/** `ruled` draws a line above, so the groups under it read as separate ones. */
+function Section({ label, ruled = false, children }: { label: string; ruled?: boolean; children: ReactNode }) {
   return (
-    <section aria-label={label} className="flex flex-col gap-3">
+    <section aria-label={label} className={`flex flex-col gap-3 ${ruled ? 'border-t border-on-dark-faint pt-4' : ''}`}>
       <Label>{label}</Label>
       {children}
     </section>
@@ -166,8 +215,10 @@ function CheckFormScreen({
   subject,
   settings,
   history,
+  notice,
   onSaved,
 }: {
+  notice?: DayNotice
   mode: EngineMode
   initial: CheckRecord | null
   today: IsoDate
@@ -177,13 +228,18 @@ function CheckFormScreen({
   history: History
   onSaved: (saved: Saved) => void
 }) {
-  const [form, setForm] = useState<CheckForm>(() => (initial ? formFromCheck(initial) : emptyForm()))
+  const [opening] = useState<CheckForm>(() => (initial ? formFromCheck(initial) : emptyForm()))
+  const [form, setForm, discard] = useDraftedForm(today, today, opening)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const existing = initial ? existingCheckLine(mode, initial) : null
 
+  const words = saveWords({ mode, late: false, form, catalog: PROGRAM.redFlags })
+
   async function save() {
-    const check = buildCheck({ today, link: checkLink(history.workouts, history.runs, yesterday), form, catalog: PROGRAM.redFlags })
+    const answers = answeredForm(form)
+    if (answers === null) return
+    const check = buildCheck({ today, link: checkLink(history.workouts, history.runs, yesterday), form: answers, catalog: PROGRAM.redFlags })
     // Tester mode writes nothing to the settings: no red-flag state, nothing suspended (PROGRAM-QUESTIONS 228).
     const next = afterSave(mode, settings, check)
     setSaving(true)
@@ -205,11 +261,13 @@ function CheckFormScreen({
       }
     }
     setSaving(false)
+    clearCheckDraft(window.localStorage, today)
     onSaved({ check, subject, settings: next, history: withCheck(history, check) })
   }
 
   return (
     <Screen title={TITLE} lead={subjectWords(subject, yesterday, PROGRAM.templates)}>
+      {notice ? <DayMoved notice={notice} /> : null}
       {existing?.kind === 'reading' ? (
         <p className="flex flex-wrap items-center gap-2 text-small text-on-dark-dim">
           <span>Already checked in this morning:</span>
@@ -220,17 +278,128 @@ function CheckFormScreen({
         <p className="text-small text-on-dark-dim">{existing.line}</p>
       ) : null}
 
+      {/* He may have unticked, saved and left: the offer waits here too, while nothing is ticked. */}
+      <WrongTap mode={mode} view={form.redFlags.length > 0 ? null : wrongTapView(mode, { settings, checks: history.morningChecks, today })} today={today} onReleased={() => undefined} />
+
+      <Restored discard={discard} alreadySaved={initial !== null} />
+
       <CheckFields mode={mode} form={form} setForm={setForm} late={false} />
 
-      {error ? (
-        <p role="alert" className="text-body text-on-dark">
-          {error}
+      <SaveBar line={words.line} label={saving ? 'Saving…' : words.label} disabled={saving || !words.ready} error={error} onPress={() => void save()} />
+    </Screen>
+  )
+}
+
+function DayMoved({ notice }: { notice: DayNotice }) {
+  const { words, offer } = notice
+  return (
+    <div className="flex flex-col gap-3">
+      <p role="status" className="text-body text-on-dark">
+        {words}
+      </p>
+      {offer ? <Button onClick={() => navigate({ name: 'morning', date: offer.morning })}>{offer.label}</Button> : null}
+    </div>
+  )
+}
+
+/**
+ * One morning's form, kept as a draft while unsaved (MorningCheck.drafts.ts). The third value is
+ * null unless the form opened with a draft back; calling it returns to how the form would have opened.
+ */
+function useDraftedForm(morning: IsoDate, today: IsoDate, opening: CheckForm) {
+  const [form, setForm] = useState<CheckForm>(() => {
+    dropOldCheckDrafts(window.localStorage, today)
+    return readCheckDraft(window.localStorage, morning) ?? opening
+  })
+  const [restored, setRestored] = useState(() => !sameForm(form, opening))
+  useEffect(() => {
+    writeCheckDraft(window.localStorage, morning, form, opening)
+  }, [morning, form, opening])
+  const discard = restored
+    ? () => {
+        setForm(opening)
+        setRestored(false)
+      }
+    : null
+  return [form, setForm, discard] as const
+}
+
+/** Says the unsaved answers are back, with the way to drop them. */
+function Restored({ discard, alreadySaved }: { discard: (() => void) | null; alreadySaved: boolean }) {
+  if (discard === null) return null
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p className="text-body text-on-dark">{draftWords(alreadySaved)}</p>
+      <Button variant="quiet" onClick={discard}>
+        Discard them
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * The way back from a wrong red-flag tap, the day it was made: two taps, inline, and a note kept.
+ * The rule is asked again on the stored rows as it writes (foldSettings), so a screen gone stale
+ * clears nothing.
+ */
+function WrongTap({ mode, view, today, onReleased }: { mode: EngineMode; view: { line: string; ask: string } | null; today: IsoDate; onReleased: (next: Settings) => void }) {
+  const [step, setStep] = useState<'idle' | 'confirm' | 'writing' | 'done'>('idle')
+  const [problem, setProblem] = useState<string | null>(null)
+
+  async function release() {
+    setStep('writing')
+    setProblem(null)
+    const kept: { next: Settings | null } = { next: null }
+    try {
+      const cleared = await foldSettings(today, (stored, checks) => {
+        kept.next = afterWrongTap(mode, stored, checks, today, PROGRAM.redFlags)
+        return kept.next
+      })
+      if (!cleared || kept.next === null) {
+        setStep('idle')
+        setProblem('The stop is still on: something changed since this screen opened. Settings clears it, with a note.')
+        return
+      }
+      setStep('done')
+      onReleased(kept.next)
+    } catch (e) {
+      setStep('confirm')
+      setProblem(`The stop is still on: it could not be cleared (${errorWords(e)}). Try again.`)
+    }
+  }
+
+  // Before the null view: the line stays once the stop, and so the offer, is gone.
+  if (step === 'done') {
+    return (
+      <p role="status" className="text-body text-on-dark">
+        The stop is cleared. A note is kept that it was a wrong tap.
+      </p>
+    )
+  }
+  if (view === null) return null
+  return (
+    <Section label="Wrong tap?">
+      <p className="text-body text-on-dark">{view.line}</p>
+      <p className="text-body text-on-dark-dim">{view.ask}</p>
+      {step === 'idle' ? (
+        <Button onClick={() => setStep('confirm')}>It was a wrong tap</Button>
+      ) : (
+        <>
+          <p className="text-body text-on-dark">Clear the stop? Progression starts again.</p>
+          <Button variant="primary" wide disabled={step === 'writing'} onClick={() => void release()}>
+            Yes, clear the stop
+          </Button>
+          <Button wide disabled={step === 'writing'} onClick={() => setStep('idle')}>
+            Keep the stop
+          </Button>
+        </>
+      )}
+      {problem ? (
+        <p role="alert" className="text-body text-on-dark wrap-anywhere">
+          {problem}
         </p>
       ) : null}
-      <Button variant="primary" wide disabled={saving} onClick={() => void save()}>
-        {saving ? 'Saving…' : 'Save check'}
-      </Button>
-    </Screen>
+    </Section>
   )
 }
 
@@ -243,10 +412,9 @@ function CheckFields({ mode, form, setForm, late }: { mode: EngineMode; form: Ch
   return (
     <>
       <Section label={late ? 'Knee that morning' : 'Knee this morning'}>
-        <Tap label="Stiffness gone within 30 minutes" value={form.stiffnessUnder30Min} onChange={set('stiffnessUnder30Min')} />
-        <Tap label={words.worse} value={form.worseThanYesterday} onChange={set('worseThanYesterday')} />
-        <Tap label="Visible swelling" value={form.visibleSwelling} onChange={set('visibleSwelling')} />
-        <Tap label="Warmth" value={form.warmth} onChange={set('warmth')} />
+        {kneeQuestions(late, mode).map((q) => (
+          <Answer key={q.key} label={q.label} value={form[q.key]} options={q.options} onChange={set(q.key)} />
+        ))}
       </Section>
 
       <Section label="Pain">
@@ -254,7 +422,7 @@ function CheckFields({ mode, form, setForm, late }: { mode: EngineMode; form: Ch
         <p className="text-small text-on-dark-muted">{words.painNote}</p>
       </Section>
 
-      <Section label={intros.flagSection}>
+      <Section label={intros.flagSection} ruled>
         <p className="text-small text-on-dark-muted">{intros.flagIntro}</p>
         {intros.lateFlagIntro ? <p className="text-small text-on-dark">{intros.lateFlagIntro}</p> : null}
         {PROGRAM.redFlags.map((flag) => (
@@ -263,7 +431,7 @@ function CheckFields({ mode, form, setForm, late }: { mode: EngineMode; form: Ch
         {intros.notFlags ? <p className="text-small text-on-dark-dim">{intros.notFlags}</p> : null}
       </Section>
 
-      <Section label={tagSectionLabel(late)}>
+      <Section label={tagSectionLabel(late)} ruled>
         <p className="text-small text-on-dark-muted">{tagIntro(mode)}</p>
         {MORNING_TAGS.map((tag) => (
           <Tap key={tag} label={TAG_LABELS[tag]} value={form.tags.includes(tag)} onChange={() => set('tags')(toggleFlag(form.tags, tag))} yes="Tagged" no="No" />
@@ -287,6 +455,24 @@ function CheckFields({ mode, form, setForm, late }: { mode: EngineMode; form: Ch
 }
 
 /**
+ * The result's opening words. The result takes the form's place on a page scrolled down to Save, so
+ * it goes to the top and takes focus there, and a screen reader hears "Saved." and the session named.
+ * Focus, not role=status: a status that arrives together with its text is not reliably announced.
+ */
+function ResultLead({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    ref.current?.focus({ preventScroll: true })
+  }, [])
+  return (
+    <span ref={ref} tabIndex={-1}>
+      {children}
+    </span>
+  )
+}
+
+/**
  * A past morning's check (Batch D, PROGRAM-QUESTIONS 174): the offer is fixed when the screen opens,
  * so midnight passing under an open form doesn't wipe the answers; Save asks again with the live
  * date and history, and refuses in words, keeping the form, when the morning has left the window or
@@ -296,7 +482,8 @@ function LateCheckScreen({ mode, morning, today, settings, history, onSaved }: {
   const sessionDay = addDays(morning, -1)
   const ask = (on: IsoDate, h: History): LateCheckOffer => lateCheckFor({ sessionDay, today: on, startDate: settings.startDate, workouts: h.workouts, runs: h.runs, checks: h.morningChecks })
   const [offer] = useState<LateCheckOffer>(() => ask(today, history))
-  const [form, setForm] = useState<CheckForm>(emptyForm)
+  const [opening] = useState<CheckForm>(emptyForm)
+  const [form, setForm, discard] = useDraftedForm(morning, today, opening)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -317,13 +504,17 @@ function LateCheckScreen({ mode, morning, today, settings, history, onSaved }: {
 
   const subject = subjectFor(history.workouts, history.runs, sessionDay)
 
+  const words = saveWords({ mode, late: true, form, catalog: PROGRAM.redFlags })
+
   async function save() {
+    const answers = answeredForm(form)
+    if (answers === null) return
     const live = ask(today, history)
     if (!live.ok) {
       setError(`${lateRefusalWords(live.refusal, sessionDay)} Nothing was saved.`)
       return
     }
-    const check = buildLateCheck({ morning, today, link: checkLink(history.workouts, history.runs, sessionDay), form, catalog: PROGRAM.redFlags })
+    const check = buildLateCheck({ morning, today, link: checkLink(history.workouts, history.runs, sessionDay), form: answers, catalog: PROGRAM.redFlags })
     setSaving(true)
     setError(null)
     try {
@@ -334,21 +525,16 @@ function LateCheckScreen({ mode, morning, today, settings, history, onSaved }: {
       return
     }
     setSaving(false)
+    clearCheckDraft(window.localStorage, morning)
     onSaved({ check, sessionDay, changes: lateChanges(mode, { check, today, settings, history, program: PROGRAM }) })
   }
 
   return (
     <Screen title={TITLE} lead={lateSubjectWords(subject, sessionDay, PROGRAM.templates)}>
       <p className="text-body text-on-dark-dim">{lateFormLine(mode)}</p>
+      <Restored discard={discard} alreadySaved={false} />
       <CheckFields mode={mode} form={form} setForm={setForm} late />
-      {error ? (
-        <p role="alert" className="text-body text-on-dark">
-          {error}
-        </p>
-      ) : null}
-      <Button variant="primary" wide disabled={saving} onClick={() => void save()}>
-        {saving ? 'Saving…' : 'Save check'}
-      </Button>
+      <SaveBar line={words.line} label={saving ? 'Saving…' : words.label} disabled={saving || !words.ready} error={error} onPress={() => void save()} />
     </Screen>
   )
 }
@@ -365,9 +551,9 @@ function LateResult({ mode, saved }: { mode: EngineMode; saved: LateSaved }) {
     <Screen
       title={TITLE}
       lead={
-        <>
+        <ResultLead>
           <span className="text-green-bright">Saved.</span> The check for {dateWords(check.date)}’s morning, after {dateWords(sessionDay)}, logged late.
-        </>
+        </ResultLead>
       }
     >
       {view.kind === 'full' ? (
@@ -438,16 +624,30 @@ function WrittenResult({ logged, ownFlag }: { logged: string[]; ownFlag: string 
   )
 }
 
-function Result({ mode, saved, location, onChange }: { mode: EngineMode; saved: Saved; location: Location; onChange: () => void }) {
+function Result({
+  mode,
+  saved,
+  location,
+  today,
+  onReleased,
+  onChange,
+}: {
+  mode: EngineMode
+  saved: Saved
+  location: Location
+  today: IsoDate
+  onReleased: (next: Settings) => void
+  onChange: () => void
+}) {
   const { check, subject, settings, history } = saved
   const view = checkResultView(mode, saved, PROGRAM)
   return (
     <Screen
       title={TITLE}
       lead={
-        <>
+        <ResultLead>
           <span className="text-green-bright">Saved.</span> {subjectWords(subject, addDays(check.date, -1), PROGRAM.templates)}
-        </>
+        </ResultLead>
       }
     >
       {view.kind === 'full' ? (
@@ -476,6 +676,8 @@ function Result({ mode, saved, location, onChange }: { mode: EngineMode; saved: 
               <Button onClick={() => navigate({ name: 'settings' })}>Open Settings</Button>
             </Section>
           ) : null}
+
+          <WrongTap mode={mode} view={wrongTapView(mode, { settings, checks: history.morningChecks, today })} today={today} onReleased={onReleased} />
 
           <Section label="Next time">
             <NextTime subject={subject} settings={settings} history={history} gym={{ location, kit: settings.kit }} />

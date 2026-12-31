@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { onboardAsShawn } from './firstRun.ts'
+import { answerFine } from './morning.ts'
 
 /*
  * Tester mode on the built app (M-U3; PROGRAM-QUESTIONS 223 to 233). The app's own /api/auth is
@@ -102,7 +103,7 @@ test('a tester gets the program as written: no load, reading, verdict or stop an
   await openOn(page, WEDNESDAY_WEEK_1, '/#/morning')
   await expect(page.getByRole('heading', { name: 'Morning check', level: 1 })).toBeVisible()
   await expect(page.getByText('Tick any that describe this morning. This app gives no medical advice and decides nothing from these; what you tick is kept as your own note.')).toBeVisible()
-  await page.getByRole('switch', { name: /Stiffness gone within 30 minutes/ }).click()
+  await answerFine(page)
   await page.getByRole('switch', { name: /^Locking or catching/ }).click()
   expect(await screenText(page)).not.toMatch(/ortho or PT|reads back off/i)
   await page.getByRole('button', { name: 'Save check' }).click()

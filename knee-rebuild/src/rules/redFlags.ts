@@ -47,6 +47,28 @@ export function clearRedFlag(state: RedFlagState, note: string, date: IsoDate): 
   return { active: false, items: [], clearedOn: date, clearNote: note.trim() }
 }
 
+/** The stop that is on began today. */
+export function stoppedToday(state: RedFlagState, today: IsoDate): boolean {
+  return state.active && state.since === today
+}
+
+/**
+ * A wrong tap on today's check can be cleared the same day: the stop began today, a check for today
+ * was saved on its own morning, and no such check has a flag now. Since `afterMorningCheck` adds only
+ * from checks saved on their own morning, a stop that began today holds only today's items. A partial
+ * untick releases nothing, and a stop from an earlier day is cleared in Settings.
+ */
+export function wrongTapOpen(state: RedFlagState, checks: readonly MorningCheck[], today: IsoDate): boolean {
+  if (!stoppedToday(state, today)) return false
+  const todays = checks.filter((c) => c.date === today && !isLateCheck(c))
+  return todays.length > 0 && todays.every((c) => c.redFlags.length === 0)
+}
+
+/** Clears a wrong tap, with its note (clearRedFlag); the same object when `wrongTapOpen` says no. */
+export function releaseWrongTap(state: RedFlagState, checks: readonly MorningCheck[], today: IsoDate, note: string): RedFlagState {
+  return wrongTapOpen(state, checks, today) ? clearRedFlag(state, note, today) : state
+}
+
 export function progressionSuspended(state: RedFlagState): boolean {
   return state.active
 }
