@@ -1368,7 +1368,7 @@ exports[`full mode, pinned before tester mode > Gates > plain 2026-12-12 gates 1
   },
   "items": [
     {
-      "detail": "5 of 12 readings in the last 14 days read back-off, hold, hold, back-off, back-off. Back off on Tuesday Dec 1 (Session A). Hold on Thursday Dec 3 (Session B). Hold on Thursday Dec 3 (Run: easy). Back off on Saturday Dec 5 (Session C). Back off on Friday Dec 11 (Run: long).",
+      "detail": "5 of 12 readings in the last 14 days read back-off, hold, hold, back-off, back-off. Back off on Tuesday Dec 1 (Session A). Thursday Dec 3’s Session B has no morning check, so it reads hold at best; it can still be logged late from Week. Thursday Dec 3’s Run: easy has no morning check, so it reads hold at best; it can still be logged late from Week. Back off on Saturday Dec 5 (Session C). Back off on Friday Dec 11 (Run: long).",
       "item": {
         "evaluator": "clean-weeks",
         "id": "g1-clean-weeks",
