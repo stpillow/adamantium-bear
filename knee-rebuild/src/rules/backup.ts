@@ -607,3 +607,13 @@ export function exportNudge(lastExportedAt: IsoDateTime | undefined, today: IsoD
   const days = daysBetween(firstLogged, today)
   return days > EXPORT_NUDGE_DAYS ? { kind: 'never-exported', days } : null
 }
+
+/**
+ * Whether anything carrying a time stamp was logged after the last export was written, compared as
+ * instants. Never exported: all of it was. A stamp that is missing says nothing either way.
+ */
+export function loggedAfterExport(lastExportedAt: IsoDateTime | undefined, stamps: readonly (string | undefined)[]): boolean {
+  if (lastExportedAt === undefined) return true
+  const exported = Date.parse(lastExportedAt)
+  return stamps.some((stamp) => stamp !== undefined && Date.parse(stamp) > exported)
+}

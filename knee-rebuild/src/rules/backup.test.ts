@@ -17,6 +17,7 @@ import {
   importStamp,
   loggedRange,
   downPeriodsOnImport,
+  loggedAfterExport,
   lostOnImport,
   migrateForward,
   parseBackup,
@@ -738,5 +739,24 @@ describe('the time zone through an import (M-U1, PROGRAM-QUESTIONS 206)', () => 
     const phone = { ...tables(), timeZoneSettings: [LA] }
     const file = { ...tables(), timeZoneSettings: [] }
     expect(lostOnImport(phone, { ...file, timeZoneSettings: timeZoneOnImport(phone.timeZoneSettings, file.timeZoneSettings) })).toEqual([])
+  })
+})
+
+describe('what was logged after the last export', () => {
+  const EXPORTED = '2026-11-20T12:00:00.000Z'
+  it('never exported: all of it', () => {
+    expect(loggedAfterExport(undefined, [])).toBe(true)
+  })
+  it('a stamp after the export', () => {
+    expect(loggedAfterExport(EXPORTED, ['2026-11-20T12:00:01.000Z'])).toBe(true)
+    expect(loggedAfterExport(EXPORTED, [undefined, '2026-11-21T01:00:00.000Z'])).toBe(true)
+  })
+  it('a stamp before or at the export, or none', () => {
+    expect(loggedAfterExport(EXPORTED, ['2026-11-20T11:59:59.000Z'])).toBe(false)
+    expect(loggedAfterExport(EXPORTED, [EXPORTED])).toBe(false)
+    expect(loggedAfterExport(EXPORTED, [undefined, undefined])).toBe(false)
+  })
+  it('compares instants, not text', () => {
+    expect(loggedAfterExport(EXPORTED, ['2026-11-20T07:30:00-05:00'])).toBe(true)
   })
 })
