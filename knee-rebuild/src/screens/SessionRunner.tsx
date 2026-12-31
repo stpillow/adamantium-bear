@@ -18,10 +18,11 @@ import { sessionPhaseWeek } from '../rules/compliance.ts'
 import { effectiveSlot } from '../rules/effectiveSlot.ts'
 import { gymLocked, listedLocations, locationIdOf } from '../rules/locations.ts'
 import { loggedPain, painRewriteAllowed, type Draft } from '../rules/prefill.ts'
-import { firstOpenStepOf, nextStep, openStepForSide, restAfter, type Step } from '../rules/runOrder.ts'
+import { firstOpenStepOf, nextStep, isLastOpenOf, openStepForSide, restAfter, type Step } from '../rules/runOrder.ts'
 import { asksForRack, notHereSlots, skipTakesBack, swapOffer, type SwapOffer } from '../rules/runnerGym.ts'
 import { warmUpParts } from '../rules/warmUp.ts'
 import type { IsoDate, Location, SessionTemplate, SetLog, SetSide, Settings, StopReason, Workout } from '../schema/index.ts'
+import { painWrittenWords } from './session/DoneBar.helpers.ts'
 import { ActiveCard } from './session/ActiveCard.tsx'
 import { DoneBar } from './session/DoneBar.tsx'
 import { EndPanel, FinishPanel } from './session/EndPanels.tsx'
@@ -220,6 +221,8 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
   const [cooling, setCooling] = useState(false)
   /** A write that failed, in a sentence, where it was asked for: under the gym line, or in whatever the card's place shows (the card, Finish, End). */
   const [error, setError] = useState<{ at: 'gym' | 'session'; text: string } | null>(null)
+  /** What a changed per-exercise pain rating was written to, said on the slot it was made on. */
+  const [painNote, setPainNote] = useState<{ slotId: string; text: string } | null>(null)
   const [skippedRest, setSkippedRest] = useState<number | null>(skippedBefore)
   const [showWarmUp, setShowWarmUp] = useState(false)
   const topRef = useRef<HTMLDivElement | null>(null)
@@ -342,6 +345,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
       () => {
         setFocusSlot(null)
         setPinnedKey(null)
+        setPainNote(null)
       },
     )
   }
@@ -380,14 +384,19 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
   }
 
   function setExercisePain(slotId: string, exerciseId: string, value: number) {
+    setPainNote(null)
     setPainPicked((p) => ({ ...p, [painKey(slotId, exerciseId)]: value }))
     if (settings.painPerSet) return
     const own = slotSetsOf(slotId).filter((s) => s.exerciseId === exerciseId)
     // Only sets logged per exercise (unrated, or one shared value) take the new rating; a climb logged per set stays.
     if (own.length === 0 || !painRewriteAllowed(own)) return
-    void write(async () => {
-      for (const s of own) await upsertSet({ ...s, painDuring: value })
-    })
+    // No confirm: rewriting is what one rating per exercise means. The card says it happened.
+    void write(
+      async () => {
+        for (const s of own) await upsertSet({ ...s, painDuring: value })
+      },
+      () => setPainNote({ slotId, text: painWrittenWords(value, own.length) }),
+    )
   }
 
   /** Skip: leave a slot with nothing here and go on in the run order; Finish names it. */
@@ -640,6 +649,8 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
         late,
       })
     : null
+  const lastOpen = activeStep !== null && isLastOpenOf(steps, activeStep, done, stopped)
+  const activePainNote = painNote !== null && painNote.slotId === activePlan?.slot.id ? painNote.text : null
 
   return (
     <Screen title={`Session ${template.letter}`} lead={lead}>
@@ -741,6 +752,8 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
             rackLb={location.dumbbellMaxLb}
             exercisePain={exercisePain(activePlan.slot.id, editing?.exerciseId ?? activeExerciseId ?? activePlan.exercise.id)}
             onExercisePain={(v) => setExercisePain(activePlan.slot.id, editing?.exerciseId ?? activeExerciseId ?? activePlan.exercise.id, v)}
+            lastOpen={lastOpen}
+            painNote={activePainNote}
             swapped={chosen[activePlan.slot.id] !== undefined}
             choices={swapChoices(exerciseById(activePlan.slot.exerciseId), activePlan.substitutions, available, ITEMS, heldOff(activePlan.slot.id))}
             backToName={nameOf(engineBySlot.get(activePlan.slot.id) ?? activePlan.slot.exerciseId)}
@@ -763,12 +776,12 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
               <h2 className="font-sans text-h3 font-semibold text-on-dark wrap-anywhere">{finished.heading}</h2>
               <p className="text-body text-on-dark-dim wrap-anywhere">{finished.line}</p>
               {sessionError ? (
-                <p role="alert" className="text-body text-on-dark">
+                <p className="text-body text-on-dark">
                   {sessionError}
                 </p>
               ) : null}
             </section>
-            <DoneBar timer={timer} line={idleBar.line} label={idleBar.label} disabled={busy} onPress={idleBar.onPress} />
+            <DoneBar timer={timer} error={sessionError} line={idleBar.line} label={idleBar.label} disabled={busy} onPress={idleBar.onPress} />
           </>
         )}
       </div>
@@ -797,7 +810,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
           End without finishing
         </Button>
       </div>
-      <div aria-hidden="true" className="h-56" />
+      <div aria-hidden="true" className="h-72" />
     </Screen>
   )
 }

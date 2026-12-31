@@ -108,3 +108,9 @@ export function restAfter(steps: readonly Step[], key: string, done: ReadonlySet
 export function openStepForSide(steps: readonly Step[], slotId: string, side: SetSide, done: ReadonlySet<string>, stopped: ReadonlySet<string>): Step | null {
   return steps.find((s) => s.slotId === slotId && s.side === side && open(s, done, stopped)) ?? null
 }
+
+/** Whether a step is the only one still open on its slot: the exercise's last set. */
+export function isLastOpenOf(steps: readonly Step[], step: Step, done: ReadonlySet<string>, stopped: ReadonlySet<string>): boolean {
+  const left = steps.filter((s) => s.slotId === step.slotId && open(s, done, stopped))
+  return left.length === 1 && left[0]?.key === step.key
+}

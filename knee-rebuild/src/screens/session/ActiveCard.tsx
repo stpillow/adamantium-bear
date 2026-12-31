@@ -32,6 +32,7 @@ import {
   type SwapChoice,
 } from '../SessionRunner.helpers.ts'
 import { DoneBar } from './DoneBar.tsx'
+import { asksPainAgain, painAgainLabel } from './DoneBar.helpers.ts'
 import { GymNotes, type GymAction, type RackAsk } from './GymNotes.tsx'
 import { liftWords } from './Correction.helpers.ts'
 import { StopEditor } from './StopEditor.tsx'
@@ -59,6 +60,10 @@ export interface ActiveCardProps {
   /** Pain for the exercise on the card when pain is logged once per exercise. */
   exercisePain: number | null
   onExercisePain: (value: number) => void
+  /** The step is the only one still open on this slot. */
+  lastOpen: boolean
+  /** What a changed rating was just written to, or null. */
+  painNote: string | null
   swapped: boolean
   /** Swap's list (`swapChoices`): the slot's own exercise, then its substitutions, each here or not. */
   choices: SwapChoice[]
@@ -100,6 +105,7 @@ export function ActiveCard(props: ActiveCardProps) {
   const [confirmRemove, setConfirmRemove] = useState(false)
   /** The count done before stopping, its own field: the set's prefilled count is never logged by a stop. */
   const [stopCount, setStopCount] = useState(0)
+  const [painOpen, setPainOpen] = useState(false)
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
 
   const doneRows = [...slotSets].sort((a, b) => a.setNumber - b.setNumber || sideOrder(a.side, injuredSide) - sideOrder(b.side, injuredSide))
@@ -157,8 +163,46 @@ export function ActiveCard(props: ActiveCardProps) {
         ariaLabel={props.painPerSet ? 'Pain this set' : 'Pain this exercise'}
       />
       {pain === null && step && !editing ? <p className="text-small text-on-dark">{model.painLine}</p> : null}
+      {props.painNote !== null ? (
+        <p role="status" className="text-small text-on-dark-dim">
+          {props.painNote}
+        </p>
+      ) : null}
     </>
   )
+
+  const asksPain = asksPainAgain({
+    painPerSet: props.painPerSet,
+    editing: editing !== null,
+    stopping: panel === 'stop',
+    lastOpen: props.lastOpen,
+    loggedOfExercise: slotSets.filter((s) => s.exerciseId === exercise.id).length,
+    pain,
+  })
+  const check =
+    asksPain && pain !== null ? (
+      painOpen ? (
+        <div className="flex flex-col gap-2">
+          <ScalePicker
+            label="Pain, this exercise"
+            ariaLabel="Pain this exercise, from the Done bar"
+            value={pain}
+            options={PAIN_SCALE}
+            onChange={(v) => {
+              props.onExercisePain(v)
+              setPainOpen(false)
+            }}
+          />
+          <Button variant="quiet" onClick={() => setPainOpen(false)}>
+            Keep it
+          </Button>
+        </div>
+      ) : (
+        <Button variant="quiet" aria-expanded={false} onClick={() => setPainOpen(true)}>
+          {painAgainLabel(pain)}
+        </Button>
+      )
+    ) : null
 
   return (
     <>
@@ -429,12 +473,12 @@ export function ActiveCard(props: ActiveCardProps) {
         ) : null}
 
         {props.error ? (
-          <p role="alert" className="text-body text-on-dark">
+          <p className="text-body text-on-dark">
             {props.error}
           </p>
         ) : null}
       </section>
-      <DoneBar timer={props.timer} line={panel === 'stop' && step && draft && !editing ? STOP_BAR_LINE : draftLine} label={barLabel} disabled={props.busy || barDisabled} onPress={barPress} />
+      <DoneBar timer={props.timer} check={check} error={props.error} line={panel === 'stop' && step && draft && !editing ? STOP_BAR_LINE : draftLine} label={barLabel} disabled={props.busy || barDisabled} onPress={barPress} />
     </>
   )
 }

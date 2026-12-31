@@ -48,6 +48,8 @@ RPE prefills from the slot's target, else the last RPE logged for that exercise,
 
 Height, range stop and stage are words with a "Change" that opens the control (**fix**: five open steppers do not fit). Range stop offers only the engine's ladder (to 45°, to 30°), never 1° steps (**fix**).
 
+On an exercise's last open set the bar asks whether the rating is still its worst; Done answers yes.
+
 ## 8. Rest timer
 
 No timer state: the start is the `loggedAt` of the newest set when that set ends a round, fed to `RestTimer` with `settings.restTimerSeconds`. Lock, reload or app switch cannot stretch it. "Skip rest" hides it. "Go" hides five minutes after the rest ends.
