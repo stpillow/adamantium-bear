@@ -15,6 +15,8 @@ import {
   CUE_COUNT_FROM,
   SUBSTITUTION_ORDER_NOTE,
   addSections,
+  addedHereWords,
+  catalogSections,
   cueCountWords,
   editedDetail,
   editorView,
@@ -233,6 +235,31 @@ describe('unaddedCueWords', () => {
     expect(unaddedCueWords('')).toBeNull()
     expect(unaddedCueWords('  \n\t ')).toBeNull()
     expect(unaddedCueWords('\u200b')).toBeNull()
+  })
+})
+
+describe('the catalog while it is open: what was added stays in its place', () => {
+  const slot = seedSlot('p1-a', 'p1a-1')
+  const wallSit = program.exercises.find((e) => e.name === 'Wall sit')!.id
+  const before = { cues: slot.cues, substitutionIds: slot.substitutionIds }
+  const after = { cues: slot.cues, substitutionIds: [...slot.substitutionIds, wallSit] }
+  const shape = (sections: ReturnType<typeof addSections>) => [sections.same, ...sections.others].map((g) => [g.heading, g.exercises.map((e) => e.name)])
+
+  it('is addSections while nothing was added', () => {
+    expect(catalogSections(slot, before, program.exercises, [])).toEqual(addSections(slot, before, program.exercises))
+  })
+
+  it('keeps the headings, names and order it had before the add', () => {
+    expect(shape(catalogSections(slot, after, program.exercises, [wallSit]))).toEqual(shape(addSections(slot, before, program.exercises)))
+  })
+
+  it('leaves out what is on the list and was not added this visit', () => {
+    expect(shape(catalogSections(slot, after, program.exercises, [])).flatMap((g) => g[1])).not.toContain('Wall sit')
+  })
+
+  it('says where the added one stands now, and nothing once it is off the list', () => {
+    expect(addedHereWords('Wall sit', ['a', 'b', 'c', wallSit], wallSit)).toBe('Added Wall sit. It is number 4 in the order.')
+    expect(addedHereWords('Wall sit', ['a'], wallSit)).toBeNull()
   })
 })
 

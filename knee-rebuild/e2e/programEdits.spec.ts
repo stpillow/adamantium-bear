@@ -55,3 +55,59 @@ test('Remove on an added exercise says so, and Put it back restores it with its 
   await expect(putBack).toHaveCount(0)
   await expect(row).toContainText('4 ×')
 })
+
+/** No CSS scroll anchoring, as on an iPhone before iOS 27: only what the app does keeps a tap's place. */
+async function withoutScrollAnchoring(page: Page): Promise<void> {
+  await page.addStyleTag({ content: 'html, body, * { overflow-anchor: none !important; }' })
+}
+
+/** Where an element sits on screen now: its top, in CSS px from the top of the viewport. */
+async function topOf(locator: Locator): Promise<number> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('not on the page')
+  return box.y
+}
+
+/** Puts an element's center at `y` px from the top of the viewport, where a thumb taps. */
+async function scrollTo(page: Page, locator: Locator, y: number): Promise<void> {
+  await locator.scrollIntoViewIfNeeded()
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('not on the page')
+  await page.mouse.wheel(0, box.y + box.height / 2 - y)
+  await expect(async () => expect(Math.abs((await topOf(locator)) + box.height / 2 - y)).toBeLessThan(4)).toPass()
+}
+
+const LEG_PRESS = 'Leg press, both legs'
+
+/** Phase 1 A's first slot, the leg press: its list item. */
+function legPressSlot(page: Page): Locator {
+  return page.getByRole('region', { name: 'Session A' }).getByRole('listitem').filter({ has: page.getByRole('heading', { name: LEG_PRESS, level: 3 }) })
+}
+
+const editLegPress = (page: Page) => page.getByRole('button', { name: `Edit cues and substitutions for ${LEG_PRESS}, slot 1` })
+
+for (const anchoring of [false, true]) {
+  test(`adding a substitution answers where it was tapped, with Undo${anchoring ? ', with scroll anchoring' : ''}`, async ({ page }) => {
+    if (!anchoring) await withoutScrollAnchoring(page)
+    const slot = legPressSlot(page)
+    await editLegPress(page).click()
+    await slot.getByRole('button', { name: 'Add a substitution' }).click()
+    await slot.getByRole('button', { name: /^Show the other \d+ exercises$/ }).click()
+    const add = slot.getByRole('button', { name: 'Add Wall sit', exact: true })
+    await scrollTo(page, add, 560)
+    const before = await topOf(add)
+    await add.click()
+
+    const words = slot.getByText('Added Wall sit. It is number 4 in the order.')
+    await expect(words).toBeInViewport()
+    expect(Math.abs((await topOf(words)) - before)).toBeLessThan(40)
+    const undo = slot.getByRole('button', { name: 'Undo adding Wall sit' })
+    await expect(undo).toBeInViewport()
+    await expect(slot.getByRole('listitem').filter({ has: page.getByText('Added Wall sit. It is number 4 in the order.') }).last().locator('xpath=preceding-sibling::li[1]')).toContainText('Leg extension')
+    await expect(slot.getByRole('button', { name: 'Add Leg extension' })).toBeVisible()
+
+    await undo.click()
+    await expect(add).toBeVisible()
+    await expect(slot.getByRole('button', { name: /^Remove (?!cue)/ })).toHaveCount(3)
+  })
+}

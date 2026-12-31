@@ -238,6 +238,17 @@ export function addSections(slot: Slot, edit: SlotEdit, catalog: readonly Exerci
   }
 }
 
+/** Add's offer while the catalog is open: `addSections`, with what was added this visit still in its place, so nothing below a tapped row moves up. */
+export function catalogSections(slot: Slot, edit: SlotEdit, catalog: readonly Exercise[], addedHere: readonly string[]): ReturnType<typeof addSections> {
+  return addSections(slot, { ...edit, substitutionIds: edit.substitutionIds.filter((id) => !addedHere.includes(id)) }, catalog)
+}
+
+/** "Added Wall sit. It is number 4 in the order."; null when it is not on the list. */
+export function addedHereWords(name: string, substitutionIds: readonly string[], id: string): string | null {
+  const at = substitutionIds.indexOf(id)
+  return at < 0 ? null : `Added ${name}. It is number ${at + 1} in the order.`
+}
+
 /**
  * program.md's chart images by the path the file names them by, with each file's own width and
  * height (a test reads them from the PNGs), set on the image so the browser holds its place while
