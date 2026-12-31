@@ -164,7 +164,6 @@ export function Today() {
         phaseName={view.phaseName}
         phaseHasSessions={view.phaseHasSessions}
       />
-      {view.downPeriod ? <DownPeriodBlock view={view.downPeriod} today={today} openToday={view.body.kind === 'lift' && view.body.workout?.status === 'in-progress' ? view.body.label : null} /> : null}
       <MorningBlock prompt={prompt} />
       {view.body.kind === 'before-start' ? (
         <BeforeStartBlock line={view.body.line} />
@@ -176,6 +175,7 @@ export function Today() {
         <OffBlock label={view.body.label} />
       )}
       {view.body.kind === 'run' || view.body.kind === 'off' || view.body.kind === 'before-start' ? <NextLiftLink today={today} settings={settings} history={history} /> : null}
+      {view.downPeriod ? <DownPeriodBlock view={view.downPeriod} today={today} openToday={view.body.kind === 'lift' && view.body.workout?.status === 'in-progress' ? view.body.label : null} /> : null}
       <LateFlagsBlock notes={view.lateFlags} offerCheck={prompt?.kind !== 'due'} />
       <OpenWorkoutsBlock open={view.open} active={activeLocation} locations={locations} />
       <YesterdayBlock lines={view.yesterday} note={yesterdayNote({ today, settings, history, program: PROGRAM })} />
@@ -481,13 +481,16 @@ function DownPeriodBlock({ view, today, openToday }: { view: DownPeriodView; tod
     <section aria-label="Down period" className="flex flex-col gap-3">
       {view.kind === 'offer' ? (
         <>
-          <p className="text-body text-on-dark-dim">Not feeling 100%? Ill or run down, not the knee.</p>
           {open !== 'declare' ? (
-            <Button wide onClick={() => { setOpen('declare'); setProblem(null); setDone(null) }}>
-              Pause progression
-            </Button>
+            <div className={CONTROL_ROW}>
+              <span className="min-w-0 text-body text-on-dark-dim">Not feeling 100%? Ill or run down, not the knee.</span>
+              <Button variant="quiet" className="shrink-0" onClick={() => { setOpen('declare'); setProblem(null); setDone(null) }}>
+                Pause progression
+              </Button>
+            </div>
           ) : (
             <div className="flex flex-col gap-3 rounded-sm border border-on-dark-faint p-3">
+              <p className="text-body text-on-dark-dim">Not feeling 100%? Ill or run down, not the knee.</p>
               <Stepper label="Days" value={days} min={view.minDays} max={view.maxDays} onChange={setDays} />
               <p className="text-body text-on-dark-dim">{declareWords(today, days).line}</p>
               <label htmlFor={noteId} className="text-body text-on-dark-dim">
@@ -573,8 +576,9 @@ function BeforeStartBlock({ line }: { line: string }) {
     <section aria-label="Scheduled session" className={SECTION}>
       <h2 className={HEADING}>{line}</h2>
       <p className="text-body text-on-dark-dim">Nothing is scheduled before then.</p>
-      <Button variant="primary" wide disabled>
-        Start
+      <p className="text-body text-on-dark-dim">To begin sooner, change the start date in Settings.</p>
+      <Button variant="quiet" onClick={() => navigate({ name: 'settings' })}>
+        Settings
       </Button>
     </section>
   )
@@ -717,11 +721,6 @@ function LiftBlock({
             <p className="text-body text-on-dark-dim">{label} was left early today; what was logged is kept. Resume to carry on in the same session.</p>
           ) : null}
           {plan ? <MovesBlock plan={plan} /> : null}
-          {workout === null ? (
-            <Button variant="quiet" onClick={() => navigate({ name: 'preview', date: today })}>
-              See the session first
-            </Button>
-          ) : null}
           {workout === null && listed.length > 1 ? <WhereBlock gyms={listed} chosen={gym.id} disabled={busy} onPick={(id) => void pick(id)} /> : null}
           {workout?.status !== 'in-progress' && plan ? <TimeWindow minutes={minutes} onChange={setMinutes} lines={plan.window} /> : null}
           <Button variant="primary" wide className="wrap-anywhere" disabled={busy} onClick={() => void start()}>
@@ -731,6 +730,11 @@ function LiftBlock({
             <p role="alert" className="text-body text-on-dark">
               {error}
             </p>
+          ) : null}
+          {workout === null ? (
+            <Button variant="quiet" onClick={() => navigate({ name: 'preview', date: today })}>
+              See the session
+            </Button>
           ) : null}
         </>
       )}
