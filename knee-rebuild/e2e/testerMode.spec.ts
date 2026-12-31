@@ -135,7 +135,29 @@ test('a tester gets the program as written: no load, reading, verdict or stop an
   const load = page.getByRole('region', { name: 'Weekly training load' })
   await expect(load.getByText('The acute:chronic workload ratio behind this warning is contested in published research', { exact: false })).toBeVisible()
   await expect(load.getByRole('heading', { name: 'Published critiques', level: 3 })).toBeVisible()
-  await expect(load.getByRole('list', { name: 'Published critiques' }).getByRole('listitem')).toHaveCount(7)
+  const loadPapers = load.getByRole('list', { name: 'Published critiques' })
+  await expect(loadPapers.getByRole('listitem')).toHaveCount(9)
+  // KOOS the same (PROGRAM-QUESTIONS 278c): its sentence and its seven critiques, whoever is signed in.
+  const koos = page.getByRole('region', { name: 'KOOS' })
+  await expect(koos.getByText('The KOOS is contested in published research', { exact: false })).toBeVisible()
+  const koosPapers = koos.getByRole('list', { name: 'Published critiques' })
+  await expect(koosPapers.getByRole('listitem')).toHaveCount(7)
+  // And nothing on a tester's Progress is the engine's. The papers' own words are exempt (PROGRAM-QUESTIONS 277a):
+  // a study's finding under its citation is not a reading of this tester's logs, so the two open lists come out
+  // of the text first, with the disclaimer three sections carry (load, VO2 max, KOOS): it names the thing a
+  // tester's screen never does, in order to say so.
+  let progressWords = await screenText(page)
+  for (const list of [loadPapers, koosPapers]) {
+    const words = (await list.innerText()).replace(/\s+/g, ' ')
+    expect(progressWords).toContain(words)
+    progressWords = progressWords.replace(words, '')
+  }
+  const DISCLAIMER = 'nothing here changes a prescription'
+  expect(progressWords.split(DISCLAIMER).length - 1).toBe(3)
+  progressWords = progressWords.split(DISCLAIMER).join('')
+  // Each match with the words around it, so a failure says which line it is.
+  const found = [...progressWords.matchAll(new RegExp(READING_WORDS.source, 'gi'))].map((m) => progressWords.slice(Math.max(0, m.index - 60), m.index + 60))
+  expect(found).toEqual([])
 
   await page.goto('/#/run')
   await expect(page.getByRole('region', { name: 'As written' })).toBeVisible()

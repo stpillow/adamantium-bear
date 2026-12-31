@@ -449,8 +449,11 @@ function Vo2FromHealth({ health, readings }: { health: NonNullable<typeof appleH
  * 7. KOOS (Batch A): the five subscale trends in words and numbers, in the style of the VO2 and
  * training-load sections. The scores show HERE ONLY, never on the Gates screen (Shawn, Nov 8),
  * and they inform and change nothing; the form itself is its own screen, a tap away. The due
- * words surface here too, the same line Today carries. The studies behind the questionnaire sit
- * behind a tap above the form's button (Nov 17; PROGRAM-QUESTIONS 278); no critique of it is listed.
+ * words surface here too, the same line Today carries. Like the load warning, the scores never
+ * stand alone (Nov 17; PROGRAM-QUESTIONS 278c): above them, in every state, a sentence says the
+ * questionnaire is contested in print, and the section ends with those published critiques, open,
+ * and the studies behind it behind a tap. The form's button sits above that list, so the open
+ * papers never push it down the page.
  */
 export function KoosSection({ koos }: { koos: KoosView }) {
   return (
@@ -460,6 +463,7 @@ export function KoosSection({ koos }: { koos: KoosView }) {
         The knee in its own words, 42 questions over the last week, scored 0 to 100 per subscale (100 = no problems). It informs; nothing here changes a prescription or a gate.
       </p>
       {koos.due ? <p className="text-body text-on-dark">{koos.due}</p> : null}
+      <RuleCaveat topic="koos" />
       {koos.rows.length > 0 ? (
         <ul className="flex flex-col">
           {koos.rows.map((row) => (
@@ -472,10 +476,10 @@ export function KoosSection({ koos }: { koos: KoosView }) {
       ) : (
         <p className="text-body text-on-dark-dim">{koos.empty}</p>
       )}
-      <RuleEvidence topic="koos" />
       <Button wide onClick={() => navigate({ name: 'koos' })}>
         Open the KOOS form
       </Button>
+      <RuleEvidence topic="koos" />
     </section>
   )
 }

@@ -5,10 +5,12 @@ import { onboardAsShawn } from './firstRun.ts'
  * Progress on the built app: the published critiques of the load warning's method (Shawn's Nov 17
  * decision 3, "yes published critiques should always show"; PROGRAM-QUESTIONS 277 to 279). On a
  * phone that has logged nothing, with nothing tapped, the warning's line is followed by the
- * sentence that its method is contested, and the section ends with the seven papers that dispute
- * it, open. The other studies, and KOOS's, wait behind a tap. The unit tests render the section in
- * every state the warning has (src/screens/Evidence.helpers.test.ts); this is the real screen, the
- * tap, the 44 px links and the network: the page never leaves its own origin.
+ * sentence that its method is contested, and the section ends with the nine papers that dispute
+ * it, open. KOOS carries the same two pieces since the Dec 31 review (278c): its sentence above
+ * the scores, and seven critiques open under the form's button. The other studies of each wait
+ * behind a tap. The unit tests render both sections in every state they have
+ * (src/screens/Evidence.helpers.test.ts); this is the real screen, the tap, the 44 px links and
+ * the network: the page never leaves its own origin.
  */
 
 /** Tuesday of week 1: a fresh phone, nothing logged. */
@@ -21,9 +23,23 @@ const CRITIQUES = [
   'Ding et al., 2026, Meta-analysis: Very low certainty (GRADE).',
   'Impellizzeri et al., 2021, Cohort study: Very low certainty (GRADE).',
   'Nakaoka et al., 2021, Cohort study: Very low certainty (GRADE).',
-  'Impellizzeri et al., 2020, Expert consensus or opinion: Very low certainty (GRADE).',
+  // Three by the same first author in the same year: each takes a letter, so none reads like another.
+  'Impellizzeri et al., 2020a, Expert consensus or opinion: Very low certainty (GRADE).',
+  'Impellizzeri et al., 2020b, Expert consensus or opinion: Very low certainty (GRADE).',
+  'Impellizzeri et al., 2020c, Expert consensus or opinion: Very low certainty (GRADE).',
   'Wang et al., 2020, Narrative review: Very low certainty (GRADE).',
   'Lolli et al., 2019, Expert consensus or opinion: Very low certainty (GRADE).',
+]
+const KOOS_SAYS =
+  'The KOOS is contested in published research: its developers and a review report it reliable and valid, while the papers listed below dispute its five-part structure, the relevance of its items after ACL injury, or how it separates high scorers.'
+const KOOS_CRITIQUES = [
+  'Searle et al., 2026, Cohort study: Very low certainty (GRADE).',
+  'Quintana et al., 2024, Cross-sectional study: Very low certainty (GRADE).',
+  'Hansen et al., 2022, Systematic review: Very low certainty (GRADE).',
+  'Marmura et al., 2022, Cross-sectional study: Very low certainty (GRADE).',
+  'van Meer et al., 2013, Cohort study: Very low certainty (GRADE).',
+  'Hambly et al., 2010, Cross-sectional study: Very low certainty (GRADE).',
+  'Comins et al., 2008, Cross-sectional study: Very low certainty (GRADE).',
 ]
 
 let errors: string[] = []
@@ -67,13 +83,18 @@ test('the load warning never stands alone: its critiques are open with nothing t
 
   await expect(load.getByText(INDIRECT)).toBeVisible()
   const papers = load.getByRole('list', { name: 'Published critiques' }).getByRole('listitem')
-  await expect(papers).toHaveCount(7)
+  await expect(papers).toHaveCount(9)
   for (const [i, line] of CRITIQUES.entries()) await expect(papers.nth(i).getByText(line)).toBeVisible()
   // Who was studied sits under each grade, and a takeaway read from less than the paper says so.
   await expect(papers.nth(0).getByText(/^Studied: 482 elite youth footballers/)).toBeVisible()
   await expect(papers.nth(0).getByText(/\(abstract only\)/)).toBeVisible()
-  await expect(papers.nth(6).getByText('(title only: the record has no abstract)')).toBeVisible()
+  await expect(papers.nth(8).getByText('(title only: the record has no abstract)')).toBeVisible()
   await expect(papers.nth(1).getByText(/\((?:abstract|title) only/)).toHaveCount(0)
+  // The lettered three carry the letter into their links' names, so each link says which paper it opens.
+  for (const [i, letter] of [[4, 'a'], [5, 'b'], [6, 'c']] as const) {
+    await expect(papers.nth(i).getByRole('link', { name: `PubMed: Impellizzeri et al., 2020${letter}, opens in the browser` })).toHaveCount(1)
+  }
+  await expect(load.getByRole('link', { name: /^PubMed: Impellizzeri et al\., 2020[a-c]?, opens in the browser$/ })).toHaveCount(3)
 
   // A link is a plain anchor that opens the browser, 44 px tall; the page itself fetches nothing from it.
   const pubmed = papers.nth(0).getByRole('link', { name: 'PubMed: Dalen-Lorentsen et al., 2021, opens in the browser' })
@@ -103,28 +124,48 @@ test('the load warning never stands alone: its critiques are open with nothing t
   // A study carried by both groups shows once, with the comparison.
   await expect(load.getByText('Hulin et al., 2014', { exact: false })).toHaveCount(1)
   await expect(comparison.getByText('Hulin et al., 2014', { exact: false })).toHaveCount(1)
-  await expect(papers).toHaveCount(7)
+  await expect(papers).toHaveCount(9)
   await hide.click()
   await expect(load.getByRole('button', { name: 'Show 10 studies' })).toHaveAttribute('aria-expanded', 'false')
   await expect(comparison).toHaveCount(0)
   await expect(sessionRpe).toHaveCount(0)
-  await expect(papers).toHaveCount(7)
+  await expect(papers).toHaveCount(9)
 
-  // KOOS: no caveat, six studies behind a tap, above the form's button.
+  // KOOS, the same two pieces: its sentence above the scores' place, then the form's button, then seven critiques, open.
   const koos = page.getByRole('region', { name: 'KOOS' })
+  const koosSays = koos.getByText(KOOS_SAYS)
+  const koosEmpty = koos.getByText('No questionnaire entries yet.', { exact: false })
+  const koosForm = koos.getByRole('button', { name: 'Open the KOOS form' })
+  const koosHeading = koos.getByRole('heading', { name: 'Published critiques', level: 3 })
+  for (const part of [koosSays, koosEmpty, koosForm, koosHeading]) await expect(part).toBeVisible()
+  expect(await top(koosEmpty)).toBeGreaterThan(await top(koosSays))
+  expect(await top(koosForm)).toBeGreaterThan(await top(koosEmpty))
+  expect(await top(koosHeading)).toBeGreaterThan(await top(koosForm))
+  await expect(koos.getByText(INDIRECT)).toBeVisible()
+  const koosPapers = koos.getByRole('list', { name: 'Published critiques' }).getByRole('listitem')
+  await expect(koosPapers).toHaveCount(7)
+  for (const [i, line] of KOOS_CRITIQUES.entries()) await expect(koosPapers.nth(i).getByText(line)).toBeVisible()
+  // The one read in full carries no mark; the others say abstract only.
+  await expect(koosPapers.nth(1).getByText(/\((?:abstract|title) only/)).toHaveCount(0)
+  await expect(koosPapers.nth(0).getByText('(abstract only)')).toBeVisible()
+  const koosLink = koosPapers.nth(0).getByRole('link', { name: 'PubMed: Searle et al., 2026, opens in the browser' })
+  await expect(koosLink).toHaveAttribute('href', /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$/)
+  expect((await koosLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  // Its other studies wait behind a tap, under the critiques.
   await expect(koos.getByRole('heading', { name: 'Studies behind KOOS', level: 3 })).toBeVisible()
-  await expect(koos.getByText('contested', { exact: false })).toHaveCount(0)
   const koosStudies = koos.getByRole('list', { name: 'Studies behind KOOS' }).getByRole('listitem')
   await expect(koosStudies).toHaveCount(0)
-  await expect(koos.getByRole('heading', { name: 'Published critiques' })).toHaveCount(0)
   const koosShow = koos.getByRole('button', { name: 'Show 6 studies' })
   await expect(koosShow).toHaveAttribute('aria-expanded', 'false')
-  expect(await top(koos.getByRole('button', { name: 'Open the KOOS form' }))).toBeGreaterThan(await top(koosShow))
+  expect(await top(koosShow)).toBeGreaterThan(await top(koosHeading))
   await koosShow.click()
   await expect(koosStudies).toHaveCount(6)
   await expect(koos.getByText('Frobell et al., 2010, Randomized trial: Moderate certainty (GRADE).')).toBeVisible()
   await expect(koos.getByText('Citations found through Europe PMC and PubMed (US National Library of Medicine).')).toBeVisible()
-  await expect(koos.getByRole('button', { name: 'Open the KOOS form' })).toBeVisible()
+  await expect(koosPapers).toHaveCount(7)
+  // The load section's papers are its own: neither list borrows from the other.
+  await expect(koos.getByText('acute:chronic', { exact: false })).toHaveCount(0)
+  await expect(load.getByText('The KOOS is contested', { exact: false })).toHaveCount(0)
 
   // Nothing on the page is wider than the phone.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
@@ -161,6 +202,6 @@ test('with a run logged the warning changes its words and the critiques stay exa
   await expect(says).toBeVisible()
   expect(await top(says)).toBeGreaterThan(await top(load.getByText('No comparison yet:', { exact: false })))
   expect(await top(load.getByRole('img').first())).toBeGreaterThan(await top(says))
-  await expect(papers).toHaveCount(7)
+  await expect(papers).toHaveCount(9)
   expect(await critiques()).toBe(before)
 })

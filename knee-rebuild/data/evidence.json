@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "curatedOn": "2026-12-25",
+  "curatedOn": "2026-12-31",
   "searches": [
     {
       "id": "epmc-pain-monitoring",
@@ -1429,6 +1429,30 @@
       "purpose": "koos (measurement properties)",
       "savedOn": "2026-12-25",
       "hitsOnSave": 1
+    },
+    {
+      "id": "epmc-n17-training-load-commentary",
+      "source": "europepmc",
+      "query": "AUTH:\"Impellizzeri FM\" AND TITLE:\"training load\" AND TITLE:\"injury\" AND (TITLE:\"part 1\" OR TITLE:\"part 2\") AND PUB_YEAR:2020",
+      "purpose": "training-load (critiques: the two-part commentaries)",
+      "savedOn": "2026-12-31",
+      "hitsOnSave": 3
+    },
+    {
+      "id": "epmc-n17-koos-critiques",
+      "source": "europepmc",
+      "query": "(TITLE:\"Knee injury and Osteoarthritis Outcome Score\" OR TITLE:\"KOOS\") AND (TITLE:\"Rasch\" OR TITLE:\"structural validity\" OR TITLE:\"content validity\" OR TITLE:\"ceiling effects\")",
+      "purpose": "koos (critiques: structure, content validity, ceiling effects)",
+      "savedOn": "2026-12-31",
+      "hitsOnSave": 11
+    },
+    {
+      "id": "epmc-n17-koos-against-ikdc",
+      "source": "europepmc",
+      "query": "(TITLE:\"KOOS\" OR TITLE:\"Knee injury and Osteoarthritis Outcome Score\") AND (TITLE:\"IKDC\" OR TITLE:\"International Knee Documentation Committee\") AND TITLE:\"anterior cruciate ligament\"",
+      "purpose": "koos (critiques: compared with the IKDC form after ACL injury)",
+      "savedOn": "2026-12-31",
+      "hitsOnSave": 6
     }
   ],
   "entries": [
@@ -4373,7 +4397,7 @@
       "grade": "very low",
       "gradeBasis": "Measurement-reliability study, so it starts at low. Down one level for indirectness: healthy young adults lifting, not knee rehab. A single small study (19 people) would also qualify for imprecision, but very low is the floor.",
       "population": "19 young adults (9 men, 10 women) lifting at three intensities, each twice",
-      "takeaway": "In 19 young adults, a single effort rating given 30 minutes after a lifting session was repeatable across two visits and rose with the load lifted, even when fewer repetitions were done.",
+      "takeaway": "In 19 young adults who did each of three lifting intensities twice, one effort rating given 30 minutes after the session was repeatable, and the heaviest session was rated hardest despite fewer repetitions.",
       "read": "abstract-only",
       "openAccess": false,
       "phases": [],
@@ -4432,7 +4456,7 @@
       "grade": "very low",
       "gradeBasis": "Observational cohort, so it starts at low. Down one level for indirectness: uninjured elite cricket fast bowlers and an injury-incidence outcome, not knee rehab. A single small study (28 bowlers) would also qualify for imprecision, but very low is the floor.",
       "population": "28 elite cricket fast bowlers followed over 43 player-seasons in 6 years",
-      "takeaway": "In 28 elite cricket fast bowlers followed for six years, a week of workload well above the four-week average, as balls bowled or as session RPE times duration, went with a higher injury risk the next week.",
+      "takeaway": "In 28 elite cricket fast bowlers (43 player-seasons over six years), a week of workload well above the four-week average, as balls bowled or as session RPE times duration, went with a higher injury risk the next week.",
       "read": "abstract-only",
       "openAccess": false,
       "phases": [],
@@ -4521,8 +4545,8 @@
       "imprecise": false,
       "grade": "very low",
       "gradeBasis": "Published letter (expert opinion), so it starts at very low, which is the floor. It is also indirect: it concerns how the ratio is calculated, not an outcome in knee rehab.",
-      "population": "no participants (a letter about how the ratio is calculated)",
-      "takeaway": "This letter’s title asks whether there is a better way to determine the acute:chronic workload ratio; it was written in reply to a 2016 letter about training load error.",
+      "population": "not known: only the title of this letter was read",
+      "takeaway": "This letter’s title asks whether there is a better way to determine the acute:chronic workload ratio.",
       "read": "title-only",
       "openAccess": false,
       "phases": [],
@@ -4672,7 +4696,7 @@
       "grade": "very low",
       "gradeBasis": "Systematic review of cohort studies with no GRADE rating reported (quality was scored on the Newcastle-Ottawa Scale), so it starts at low. Down one level for indirectness: uninjured team-sport athletes and injury incidence, not knee rehab. Result: very low.",
       "population": "team-sport athletes in 22 cohort studies",
-      "takeaway": "Across 22 team-sport studies, this review found the ratio associated with non-contact injury, judged the exponentially weighted version the more suitable calculation, and supported using it only as one part of a wider monitoring system.",
+      "takeaway": "Across 22 team-sport studies, this review found the ratio associated with non-contact injury, judged the exponentially weighted version the more suitable calculation, and supported using it as part of a wider monitoring system.",
       "read": "abstract-only",
       "openAccess": false,
       "phases": [],
@@ -4871,6 +4895,273 @@
       ],
       "verifiedOn": "2026-12-25",
       "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "comins-2008-koos-rasch",
+      "authors": "Comins J, Brodersen J, Krogsgaard M, Beyer N.",
+      "title": "Rasch analysis of the Knee injury and Osteoarthritis Outcome Score (KOOS): a statistical re-evaluation.",
+      "journal": "Scandinavian journal of medicine & science in sports",
+      "year": 2008,
+      "pmid": "18028282",
+      "doi": "10.1111/j.1600-0838.2007.00724.x",
+      "design": "cross-sectional",
+      "assessedAs": "observational",
+      "indirect": true,
+      "imprecise": false,
+      "grade": "very low",
+      "gradeBasis": "Cross-sectional measurement study (a Rasch analysis of questionnaires completed at one visit), so it starts at low. Down one level for indirectness: a post-surgical ACL population, not a non-operative multi-ligament sprain. Result: very low.",
+      "population": "200 patients tested 20 weeks after ACL reconstruction and rehabilitation",
+      "takeaway": "In 200 patients 20 weeks after ACL reconstruction, a Rasch analysis found only the sport and quality-of-life subscales behaved as single measurement scales, and the authors judged the KOOS’s measurement properties insufficient for these patients.",
+      "read": "abstract-only",
+      "openAccess": false,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "koos"
+      ],
+      "foundBy": [
+        "epmc-n17-koos-critiques"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "hambly-2010-ikdc-or-koos",
+      "authors": "Hambly K, Griva K.",
+      "title": "IKDC or KOOS: which one captures symptoms and disabilities most important to patients who have undergone initial anterior cruciate ligament reconstruction?",
+      "journal": "The American journal of sports medicine",
+      "year": 2010,
+      "pmid": "20351201",
+      "doi": "10.1177/0363546509359678",
+      "design": "cross-sectional",
+      "assessedAs": "observational",
+      "indirect": true,
+      "imprecise": false,
+      "grade": "very low",
+      "gradeBasis": "Cross-sectional survey, so it starts at low. Down one level for indirectness: a post-surgical ACL population drawn from an internet forum, not a non-operative multi-ligament sprain. Result: very low.",
+      "population": "126 members of an internet knee forum who had a first ACL reconstruction",
+      "takeaway": "Among 126 people after ACL reconstruction, fewer KOOS items than IKDC items described problems most of them had, though the items of the KOOS sport and quality-of-life subscales were rated highly important.",
+      "read": "abstract-only",
+      "openAccess": false,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "koos"
+      ],
+      "foundBy": [
+        "epmc-n17-koos-against-ikdc"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "van-meer-2013-koos-or-ikdc",
+      "authors": "van Meer BL, Meuffels DE, Vissers MM, Bierma-Zeinstra SM, Verhaar JA, Terwee CB, Reijman M.",
+      "title": "Knee injury and Osteoarthritis Outcome Score or International Knee Documentation Committee Subjective Knee Form: which questionnaire is most useful to monitor patients with an anterior cruciate ligament rupture in the short term?",
+      "journal": "Arthroscopy : the journal of arthroscopic & related surgery : official publication of the Arthroscopy Association of North America and the International Arthroscopy Association",
+      "year": 2013,
+      "pmid": "23402944",
+      "doi": "10.1016/j.arthro.2012.12.015",
+      "design": "cohort",
+      "assessedAs": "observational",
+      "indirect": true,
+      "imprecise": true,
+      "grade": "very low",
+      "gradeBasis": "Measurement-properties cohort (questionnaires at entry and a year later), so it starts at low. Down one level for indirectness: recent ACL ruptures and reconstructions, not a non-operative multi-ligament sprain. A single small study (45 to 100 people per property) would also qualify for imprecision, but very low is the floor.",
+      "population": "patients with a recent ACL rupture or awaiting ACL reconstruction, followed for a year (45 to 100 per property tested)",
+      "takeaway": "In patients with a recent ACL rupture or reconstruction, every KOOS subscale was reliable on retest, but pain and daily living were judged not relevant, none responded adequately to change, and the IKDC form was found more useful.",
+      "read": "abstract-only",
+      "openAccess": false,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "koos"
+      ],
+      "foundBy": [
+        "epmc-n17-koos-against-ikdc"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "hansen-2022-proms-content-validity",
+      "authors": "Hansen CF, Jensen J, Odgaard A, Siersma V, Comins JD, Brodersen J, Krogsgaard MR.",
+      "title": "Four of five frequently used orthopedic PROMs possess inadequate content validity: a COSMIN evaluation of the mHHS, HAGOS, IKDC-SKF, KOOS and KNEES-ACL.",
+      "journal": "Knee surgery, sports traumatology, arthroscopy : official journal of the ESSKA",
+      "year": 2022,
+      "pmid": "34618175",
+      "doi": "10.1007/s00167-021-06761-y",
+      "design": "systematic-review",
+      "assessedAs": "observational",
+      "indirect": true,
+      "imprecise": false,
+      "grade": "very low",
+      "gradeBasis": "A structured appraisal, with the COSMIN checklist, of each questionnaire’s development study and of the content-validity studies a literature search found, with no GRADE rating reported, so it starts at low. Down one level for indirectness: it rates questionnaires for hip and knee patients in general, not an outcome in a knee like his. Result: very low.",
+      "population": "the development studies of five questionnaires and the later content-validity studies of the KOOS a search found",
+      "takeaway": "Rating five questionnaires with the COSMIN checklist, the authors judged the KOOS’s development inadequate and several of its items irrelevant to people with an ACL injury, and advised against using it as an outcome for them.",
+      "read": "abstract-only",
+      "openAccess": false,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "koos"
+      ],
+      "foundBy": [
+        "epmc-n17-koos-critiques"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "marmura-2022-koos-structural-validity",
+      "authors": "Marmura H, et al.",
+      "title": "The Knee Injury and Osteoarthritis Outcome Score Does Not Have Adequate Structural Validity for Use With Young, Active Patients With ACL Tears.",
+      "journal": "Clinical orthopaedics and related research",
+      "year": 2022,
+      "pmid": "35238805",
+      "pmcid": "PMC9191602",
+      "doi": "10.1097/corr.0000000000002158",
+      "design": "cross-sectional",
+      "assessedAs": "observational",
+      "indirect": true,
+      "imprecise": false,
+      "grade": "very low",
+      "gradeBasis": "Cross-sectional secondary analysis of a randomized trial’s baseline questionnaires, so it starts at low. Down one level for indirectness: patients aged 14 to 25 before ACL reconstruction, not a non-operative multi-ligament sprain. Result: very low.",
+      "population": "605 patients aged 14 to 25 with an ACL-deficient knee, at entry to a reconstruction trial",
+      "takeaway": "In 605 young, active patients before ACL reconstruction, the KOOS’s five subscales did not group as designed in either factor analysis, so the authors question how its subscale scores can be interpreted in this group.",
+      "read": "abstract-only",
+      "openAccess": false,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "koos"
+      ],
+      "foundBy": [
+        "epmc-n17-koos-critiques"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "quintana-2024-koos-structural-validity",
+      "authors": "Quintana DT, Casanova MP, Cady AC, Baker RT.",
+      "title": "Assessing the Structural Validity of the Knee Injury and Osteoarthritis Outcome Score Scale.",
+      "journal": "Healthcare (Basel, Switzerland)",
+      "year": 2024,
+      "pmid": "38391790",
+      "pmcid": "PMC10888409",
+      "doi": "10.3390/healthcare12040414",
+      "design": "cross-sectional",
+      "assessedAs": "observational",
+      "indirect": true,
+      "imprecise": false,
+      "grade": "very low",
+      "gradeBasis": "Cross-sectional analysis of a patient-reported outcome database, so it starts at low. Down one level for indirectness: a mixed population having knee replacement, arthroscopy or no operation (mean age 54), not a non-operative multi-ligament sprain. Result: very low.",
+      "population": "4,001 patients aged 12 to 89 seen for knee pain or dysfunction (knee replacement, arthroscopy or no operation)",
+      "takeaway": "In 4,001 knee patients from a multi-site database, the full KOOS’s five-part structure failed confirmatory testing with its pain, symptom and function scores closely correlated, while a 12-item, four-part short form fit.",
+      "read": "full-text",
+      "openAccess": true,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "koos"
+      ],
+      "foundBy": [
+        "epmc-n17-koos-critiques"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "searle-2026-koos-ceiling-effects",
+      "authors": "Searle HKC, Khatri C, Robinson J, O'Leary S, Hage W, Spalding T, Haddad F, Harrison C, Metcalfe A, Rodrigues JN.",
+      "title": "Responsiveness and ceiling effects of Knee Injury and Osteoarthritis Outcome Score following anterior cruciate ligament reconstruction: Evidence from the UK National Ligament Registry.",
+      "journal": "Knee surgery, sports traumatology, arthroscopy : official journal of the ESSKA",
+      "year": 2026,
+      "pmid": "42529838",
+      "doi": "10.1002/ksa.70556",
+      "design": "cohort",
+      "assessedAs": "observational",
+      "indirect": true,
+      "imprecise": false,
+      "grade": "very low",
+      "gradeBasis": "Registry cohort, so it starts at low. Down one level for indirectness: a post-surgical ACL population, not a non-operative multi-ligament sprain. Result: very low.",
+      "population": "14,660 patients having ACL reconstruction in the UK National Ligament Registry, 2012 to 2024",
+      "takeaway": "In 14,660 registry patients after ACL reconstruction, KOOS scores rose sharply in the first year, but from 12 months a quarter to nearly half scored 90 or above on its combined scores, which limits separating those doing well.",
+      "read": "abstract-only",
+      "openAccess": false,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "koos"
+      ],
+      "foundBy": [
+        "epmc-n17-koos-critiques"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "impellizzeri-2020-training-load-part-1",
+      "authors": "Impellizzeri FM, Ward P, Coutts AJ, Bornn L, McCall A.",
+      "title": "Training Load and Injury Part 1: The Devil Is in the Detail-Challenges to Applying the Current Research in the Training Load and Injury Field.",
+      "journal": "The Journal of orthopaedic and sports physical therapy",
+      "year": 2020,
+      "pmid": "32741326",
+      "doi": "10.2519/jospt.2020.9675",
+      "design": "expert-opinion",
+      "assessedAs": "opinion",
+      "indirect": true,
+      "imprecise": false,
+      "grade": "very low",
+      "gradeBasis": "Clinical commentary (expert opinion), so it starts at very low, which is the floor. It is also indirect: it concerns training-load and injury research in athletes, not an outcome in knee rehab.",
+      "population": "no participants (a commentary on training-load and injury research in athletes)",
+      "takeaway": "This commentary suggests workload metrics such as averages and their ratio caught on because they are simple and seem supported, and argues that questionable research practices and overinterpreted results undermine trust in that research.",
+      "read": "abstract-only",
+      "openAccess": false,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "training-load"
+      ],
+      "foundBy": [
+        "epmc-training-load-2",
+        "epmc-n17-training-load-causal",
+        "epmc-n17-training-load-commentary"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
+    },
+    {
+      "id": "impellizzeri-2020-training-load-part-2",
+      "authors": "Impellizzeri FM, McCall A, Ward P, Bornn L, Coutts AJ.",
+      "title": "Training Load and Its Role in Injury Prevention, Part 2: Conceptual and Methodologic Pitfalls.",
+      "journal": "Journal of athletic training",
+      "year": 2020,
+      "pmid": "32991699",
+      "pmcid": "PMC7534938",
+      "doi": "10.4085/1062-6050-501-19",
+      "design": "expert-opinion",
+      "assessedAs": "opinion",
+      "indirect": true,
+      "imprecise": false,
+      "grade": "very low",
+      "gradeBasis": "Clinical commentary (expert opinion), so it starts at very low, which is the floor. It is also indirect: it concerns the methods of training-load and injury studies in athletes, not an outcome in knee rehab.",
+      "population": "no participants (a commentary on the methods of training-load and injury studies in athletes)",
+      "takeaway": "This commentary lists conceptual and methodological flaws in training-load and injury studies, including the use of ratios, and concludes they cannot show how to use acute load, chronic load or their ratio to lower injury risk.",
+      "read": "abstract-only",
+      "openAccess": false,
+      "phases": [],
+      "patterns": [],
+      "appRules": [
+        "training-load"
+      ],
+      "foundBy": [
+        "epmc-training-load-2",
+        "epmc-n17-training-load-commentary"
+      ],
+      "verifiedOn": "2026-12-31",
+      "verifiedAgainst": "europepmc"
     }
   ],
   "gateRationales": [
@@ -5060,7 +5351,22 @@
         "ding-2026-acwr-meta-analysis",
         "wang-2020-acwr-lessons",
         "dalen-lorentsen-2021-acwr-trial",
-        "nakaoka-2021-acwr-runners"
+        "nakaoka-2021-acwr-runners",
+        "impellizzeri-2020-training-load-part-1",
+        "impellizzeri-2020-training-load-part-2"
+      ]
+    },
+    {
+      "rule": "koos",
+      "says": "The KOOS is contested in published research: its developers and a review report it reliable and valid, while the papers listed below dispute its five-part structure, the relevance of its items after ACL injury, or how it separates high scorers.",
+      "entryIds": [
+        "comins-2008-koos-rasch",
+        "hambly-2010-ikdc-or-koos",
+        "van-meer-2013-koos-or-ikdc",
+        "hansen-2022-proms-content-validity",
+        "marmura-2022-koos-structural-validity",
+        "quintana-2024-koos-structural-validity",
+        "searle-2026-koos-ceiling-effects"
       ]
     }
   ],
@@ -5131,23 +5437,15 @@
     },
     {
       "pmid": "31672929",
-      "why": "Coyne 2019, a case study on mathematical coupling in the workload ratio, was seen by title only and not read."
+      "why": "Coyne 2019, a commentary with a case study from two Olympic squads, was read and left out because it defends the ratio, finding that coupling changed it little."
     },
     {
       "pmid": "30792258",
-      "why": "Bowen 2020, a football cohort linking workload-ratio spikes to injury, was seen by title only, since Hulin 2014 and Murray 2017 carry the cohorts."
+      "why": "Bowen 2020, a Premier League cohort linking workload-ratio spikes to injury, was read and left out because Hulin 2014 and Murray 2017 already carry the supporting cohorts."
     },
     {
       "pmid": "27450360",
-      "why": "Bowen 2017, a youth football cohort on accumulated workloads and the ratio, was seen by title only, since Hulin 2014 and Murray 2017 carry the cohorts."
-    },
-    {
-      "pmid": "32741326",
-      "why": "Impellizzeri 2020, part 1 of a two-part commentary on training load and injury, was seen by title only, since two Impellizzeri critiques are already curated."
-    },
-    {
-      "pmid": "32991699",
-      "why": "Impellizzeri 2020, part 2 of a commentary on training load and injury, was seen by title only, and it carries a 2021 erratum."
+      "why": "Bowen 2017, a youth football cohort linking accumulated workloads and the ratio to injury, was read and left out because Hulin 2014 and Murray 2017 carry the supporting cohorts."
     },
     {
       "pmid": "38291782",
@@ -5167,19 +5465,63 @@
     },
     {
       "pmid": "9662690",
-      "why": "Foster 1998, monitoring training with reference to overtraining, was seen by title only, since Foster 2001 is the method paper."
+      "why": "Foster 1998, relating illness to training load, monotony and strain in 25 athletes, was read and left out because Foster 2001 is the method paper."
     },
     {
       "pmid": "29517924",
-      "why": "Ingelsrud 2018, meaningful KOOS change after ACL reconstruction, was read and left out to keep the KOOS topic to four papers; it is the next to add."
+      "why": "Ingelsrud 2018, meaningful KOOS change after ACL reconstruction, was read and left out of the Dec 25 pass; it is the next to add."
     },
     {
       "pmid": "23349407",
-      "why": "Frobell 2013, the five-year follow-up of the KANON trial, was seen by title only, since Frobell 2010 is curated."
+      "why": "Frobell 2013, the five-year follow-up of the KANON trial, was read and left out because Frobell 2010 already shows the KOOS as that trial’s main outcome."
     },
     {
       "pmid": "9863983",
       "why": "Roos 1998, the validation of the Swedish KOOS, was read and left out because the development paper and Collins 2016 cover its measurement properties."
+    },
+    {
+      "pmid": "32741323",
+      "why": "Impellizzeri 2020, part 2 of the JOSPT commentary on questionable research practices, was read and left out because its abstract does not name the workload ratio."
+    },
+    {
+      "pmid": "35420553",
+      "why": "Polousky 2022, a commentary on Marmura 2022, has no abstract and a closed text, so nothing beyond its title could be read."
+    },
+    {
+      "pmid": "32643782",
+      "why": "Mehta 2022, a Rasch analysis of the joint-replacement short form before knee replacement, was read and left out because it tests another version in end-stage osteoarthritis."
+    },
+    {
+      "pmid": "35944972",
+      "why": "Hansen 2022, on the KOOS-Child in children with ACL deficiency, was read and left out because it tests the children’s version, not the adult questionnaire."
+    },
+    {
+      "pmid": "23140110",
+      "why": "Örtqvist 2012, interviews with 34 children that led to the KOOS-Child, was read and left out because it concerns how children understand the questionnaire."
+    },
+    {
+      "pmid": "33676016",
+      "why": "Soh 2021, a Rasch analysis of the 12-item short forms around joint replacement, was read and left out because it tests another version in another population."
+    },
+    {
+      "pmid": "23063879",
+      "why": "Franchignoni 2013, a Rasch analysis of the physical-function items in older adults with knee osteoarthritis, was read and left out because that population is far from this program."
+    },
+    {
+      "pmid": "38644950",
+      "why": "Paris 2024, relating KOOS and IKDC scores to return to sport after ACL reconstruction, was read and left out because it does not test the questionnaire."
+    },
+    {
+      "pmid": "41245731",
+      "why": "Knowlan 2025, comparing outcome scores by knee alignment after ACL reconstruction, was read and left out because it uses the KOOS only as an outcome."
+    },
+    {
+      "pmid": "38827138",
+      "why": "Urhausen 2024, acceptable-symptom thresholds for the KOOS ten years after ACL injury, was read and left out of this pass on critiques; it is next to add with Ingelsrud 2018."
+    },
+    {
+      "pmid": "24647881",
+      "why": "Cox 2014, a cohort on cartilage and meniscus damage predicting scores six years after ACL reconstruction, was read and left out because it uses the KOOS only as an outcome."
     }
   ]
 }

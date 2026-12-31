@@ -57,8 +57,16 @@ const CORE_IMPORTERS: readonly string[] = [
   '/src/evidence/evidence.test.ts',
   '/src/screens/Evidence.helpers.ts',
   '/src/screens/Evidence.helpers.test.ts',
+  '/src/screens/Evidence.fallback.test.ts',
 ]
-const UI_IMPORTERS: readonly string[] = ['/src/screens/Program.tsx', '/src/screens/Gates.tsx', '/src/screens/Progress.tsx', '/src/screens/program/Evidence.tsx', '/src/screens/Evidence.helpers.test.ts']
+const UI_IMPORTERS: readonly string[] = [
+  '/src/screens/Program.tsx',
+  '/src/screens/Gates.tsx',
+  '/src/screens/Progress.tsx',
+  '/src/screens/program/Evidence.tsx',
+  '/src/screens/Evidence.helpers.test.ts',
+  '/src/screens/Evidence.fallback.test.ts',
+]
 const EVIDENCE_MODULES: readonly string[] = ['/src/schema/evidence.ts', '/src/evidence/evidence.ts', '/src/screens/Evidence.helpers.ts', '/src/screens/program/Evidence.tsx']
 
 /** The engine's inputs: none may import or mention the layer. */
@@ -102,7 +110,7 @@ describe('the evidence layer changes nothing', () => {
     }
   })
 
-  it('only the Program, Gates and Progress screens (and the helpers’ test) import the evidence screen code', () => {
+  it('only the Program, Gates and Progress screens (and the helpers’ two tests) import the evidence screen code', () => {
     for (const [path, source] of Object.entries(sources)) {
       if (path === SELF || UI_IMPORTERS.includes(path) || path === '/src/screens/Evidence.helpers.ts') continue
       expect(importsEvidenceUi(source), `${path} imports the evidence screens`).toBe(false)
@@ -140,8 +148,22 @@ describe('the evidence layer changes nothing', () => {
 
   it('Progress hands the evidence components a topic and nothing else, and never behind a condition', () => {
     const source = sources['/src/screens/Progress.tsx'] ?? ''
-    const uses = [...source.matchAll(/^.*<Rule(?:Caveat|Evidence)\b.*$/gm)].map((m) => m[0].trim())
-    expect(uses).toEqual(['<RuleCaveat topic="training-load" />', '<RuleEvidence topic="training-load" />', '<RuleEvidence topic="koos" />'])
+    const lines = source.split('\n')
+    const at = lines.map((line, i) => (/<Rule(?:Caveat|Evidence)\b/.test(line) ? i : -1)).filter((i) => i >= 0)
+    // Each use is a whole line of its own, six spaces in: a direct child of its <section>, where
+    // no `cond ? (` or `cond && (` on the line above can stand between it and the page.
+    expect(at.map((i) => lines[i])).toEqual([
+      '      <RuleCaveat topic="training-load" />',
+      '      <RuleEvidence topic="training-load" />',
+      '      <RuleCaveat topic="koos" />',
+      '      <RuleEvidence topic="koos" />',
+    ])
+    for (const i of at) {
+      const above = lines.slice(0, i).reverse().find((line) => line.trim() !== '') ?? ''
+      expect(/[(?:&|]$/.test(above.trim()), `line ${i + 1} sits under "${above.trim()}"`).toBe(false)
+    }
+    // The papers close each section: the line under them is the section's end.
+    for (const i of at.filter((k) => (lines[k] ?? '').includes('<RuleEvidence'))) expect(lines[i + 1], `line ${i + 2}`).toBe('    </section>')
     // The only names Progress takes from the layer are those two components.
     const imports = [...source.matchAll(/^import .*$/gm)].map((m) => m[0]).filter((line) => importsEvidenceUi(line))
     expect(imports).toEqual(["import { RuleCaveat, RuleEvidence } from './program/Evidence.tsx'"])

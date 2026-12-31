@@ -275,10 +275,10 @@ describe('the measures on Progress and a record with no abstract (Nov 17; PROGRA
     expect(entry({ read: 'abstract-only' }).success).toBe(true)
   })
 
-  it('the data: 13 entries on the load comparison, 5 on session RPE, 6 on KOOS, and each of them shows nowhere on the Program screen’s rules', () => {
-    expect(carrying('training-load')).toHaveLength(13)
+  it('the data: 15 entries on the load comparison, 5 on session RPE, 13 on KOOS; Hulin 2014 alone carries two of the three', () => {
+    expect(carrying('training-load')).toHaveLength(15)
     expect(carrying('session-rpe')).toHaveLength(5)
-    expect(carrying('koos')).toHaveLength(6)
+    expect(carrying('koos')).toHaveLength(13)
     // Hulin 2014 measured load both ways, so it carries two; nothing carries all three.
     expect(carrying('training-load').filter((e) => e.appRules.includes('session-rpe')).map((e) => e.id)).toEqual(['hulin-2014-acute-workload-spikes'])
     expect(carrying('koos').filter((e) => e.appRules.includes('training-load') || e.appRules.includes('session-rpe'))).toEqual([])
@@ -294,13 +294,30 @@ describe('the measures on Progress and a record with no abstract (Nov 17; PROGRA
     }
   })
 
-  it('every entry was verified on or before the day the list was curated, and the newly placed ones on that day', () => {
+  it('every entry was verified on or before the day the list was curated: twenty placed on Dec 25, nine more on Dec 31, each verified the day it was placed', () => {
     const curatedOn = evidence?.curatedOn ?? ''
+    expect(curatedOn).toBe('2026-12-31')
     for (const e of evidence?.entries ?? []) expect(e.verifiedOn <= curatedOn, e.id).toBe(true)
     const placed = (evidence?.entries ?? []).filter((e) => e.phases.length + e.patterns.length === 0 && e.appRules.some((r) => ['training-load', 'session-rpe', 'koos'].includes(r)) && e.foundBy.some((s) => /koos|session-rpe|training-load/.test(s)))
     const newlyPlaced = placed.filter((e) => !['piussi-2022-pro-cutoffs', 'losciale-2020-hop-association'].includes(e.id))
-    expect(newlyPlaced).toHaveLength(20)
-    for (const e of newlyPlaced) expect(e.verifiedOn, e.id).toBe(curatedOn)
+    expect(newlyPlaced).toHaveLength(29)
+    expect(newlyPlaced.filter((e) => e.verifiedOn === '2026-12-25')).toHaveLength(20)
+    // The Dec 31 review's nine: two more critiques of the load comparison and the seven of KOOS.
+    const dec31 = newlyPlaced.filter((e) => e.verifiedOn === curatedOn)
+    expect(dec31.map((e) => e.id).sort()).toEqual([
+      'comins-2008-koos-rasch',
+      'hambly-2010-ikdc-or-koos',
+      'hansen-2022-proms-content-validity',
+      'impellizzeri-2020-training-load-part-1',
+      'impellizzeri-2020-training-load-part-2',
+      'marmura-2022-koos-structural-validity',
+      'quintana-2024-koos-structural-validity',
+      'searle-2026-koos-ceiling-effects',
+      'van-meer-2013-koos-or-ikdc',
+    ])
+    // Every one of the nine is listed as a critique: this pass added no plain study.
+    const listed = new Set((evidence?.ruleCritiques ?? []).flatMap((r) => r.entryIds))
+    for (const e of dec31) expect(listed.has(e.id), e.id).toBe(true)
   })
 })
 
@@ -348,28 +365,44 @@ describe('published critiques of a rule (Nov 17 decision 3; PROGRAM-QUESTIONS 27
     expect(messages([{ ...row, entryIds: ['hulin-2014-acute-workload-spikes'] }])).toEqual([])
   })
 
-  it('the data: one row, for the load comparison, naming seven entries that each carry the rule', () => {
-    expect(evidence?.ruleCritiques.map((r) => r.rule)).toEqual(['training-load'])
-    const ids = evidence?.ruleCritiques[0]?.entryIds ?? []
-    expect([...ids].sort()).toEqual([
+  it('the data: two rows, nine entries for the load comparison and seven for KOOS, each carrying its rule', () => {
+    expect(evidence?.ruleCritiques.map((r) => r.rule)).toEqual(['training-load', 'koos'])
+    const idsOf = (rule: string) => evidence?.ruleCritiques.find((r) => r.rule === rule)?.entryIds ?? []
+    expect([...idsOf('training-load')].sort()).toEqual([
       'dalen-lorentsen-2021-acwr-trial',
       'ding-2026-acwr-meta-analysis',
       'impellizzeri-2020-acwr-pitfalls',
+      'impellizzeri-2020-training-load-part-1',
+      'impellizzeri-2020-training-load-part-2',
       'impellizzeri-2021-acwr-chronic-load',
       'lolli-2019-mathematical-coupling',
       'nakaoka-2021-acwr-runners',
       'wang-2020-acwr-lessons',
     ])
-    for (const id of ids) expect(evidence?.entries.find((e) => e.id === id)?.appRules, id).toContain('training-load')
+    expect([...idsOf('koos')].sort()).toEqual([
+      'comins-2008-koos-rasch',
+      'hambly-2010-ikdc-or-koos',
+      'hansen-2022-proms-content-validity',
+      'marmura-2022-koos-structural-validity',
+      'quintana-2024-koos-structural-validity',
+      'searle-2026-koos-ceiling-effects',
+      'van-meer-2013-koos-or-ikdc',
+    ])
+    for (const rule of ['training-load', 'koos'] as const) for (const id of idsOf(rule)) expect(evidence?.entries.find((e) => e.id === id)?.appRules, id).toContain(rule)
+    // No paper is a critique of both.
+    expect(idsOf('training-load').filter((id) => idsOf('koos').includes(id))).toEqual([])
   })
 
-  it('the sentence says contested, names both sides, and passes no verdict', () => {
-    const says = evidence?.ruleCritiques[0]?.says ?? ''
-    expect(wordCount(says)).toBeLessThanOrEqual(40)
-    expect(isOneSentence(says)).toBe(true)
-    expect(says).toMatch(/contested/)
-    expect(says).toMatch(/some studies link its spikes to injury/)
-    expect(says).toMatch(/dispute/)
-    expect(says).not.toMatch(/debunked|disproven|discredited|wrong|invalid|proven|safe|dangerous/i)
+  it('each sentence says contested, names both sides, and passes no verdict', () => {
+    const both: Record<string, RegExp> = { 'training-load': /some studies link its spikes to injury/, koos: /its developers and a review report it reliable and valid/ }
+    for (const row of evidence?.ruleCritiques ?? []) {
+      const says = row.says
+      expect(wordCount(says), row.rule).toBeLessThanOrEqual(40)
+      expect(isOneSentence(says), row.rule).toBe(true)
+      expect(says, row.rule).toMatch(/contested in published research/)
+      expect(says, row.rule).toMatch(both[row.rule] ?? /no such rule/)
+      expect(says, row.rule).toMatch(/the papers listed below dispute/)
+      expect(says, row.rule).not.toMatch(/debunked|disproven|discredited|wrong|invalid|proven|safe|dangerous|useless|should not/i)
+    }
   })
 })

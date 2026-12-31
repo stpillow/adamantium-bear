@@ -92,20 +92,36 @@ describe('lookups', () => {
 describe('a rule’s published critiques and its other studies (Nov 17 decision 3; PROGRAM-QUESTIONS 277, 278)', () => {
   it('critiquesFor: the sentence and the entries that dispute the method, best grade first, then newest', () => {
     const critiques = critiquesFor(evidence, 'training-load')
-    expect(critiques?.says).toBe(evidence.ruleCritiques[0]?.says)
+    expect(critiques?.says).toBe(evidence.ruleCritiques.find((r) => r.rule === 'training-load')?.says)
     expect(critiques?.entries.map((e) => [e.id, e.grade])).toEqual([
       ['dalen-lorentsen-2021-acwr-trial', 'moderate'],
       ['ding-2026-acwr-meta-analysis', 'very low'],
       ['impellizzeri-2021-acwr-chronic-load', 'very low'],
       ['nakaoka-2021-acwr-runners', 'very low'],
       ['impellizzeri-2020-acwr-pitfalls', 'very low'],
+      ['impellizzeri-2020-training-load-part-1', 'very low'],
+      ['impellizzeri-2020-training-load-part-2', 'very low'],
       ['wang-2020-acwr-lessons', 'very low'],
       ['lolli-2019-mathematical-coupling', 'very low'],
     ])
   })
 
+  it('critiquesFor: KOOS has its own row since the Dec 31 review, every one of them very low, the newest first', () => {
+    const critiques = critiquesFor(evidence, 'koos')
+    expect(critiques?.says).toBe(evidence.ruleCritiques.find((r) => r.rule === 'koos')?.says)
+    expect(critiques?.entries.map((e) => [e.id, e.grade])).toEqual([
+      ['searle-2026-koos-ceiling-effects', 'very low'],
+      ['quintana-2024-koos-structural-validity', 'very low'],
+      ['hansen-2022-proms-content-validity', 'very low'],
+      ['marmura-2022-koos-structural-validity', 'very low'],
+      ['van-meer-2013-koos-or-ikdc', 'very low'],
+      ['hambly-2010-ikdc-or-koos', 'very low'],
+      ['comins-2008-koos-rasch', 'very low'],
+    ])
+  })
+
   it('a rule with no row has no critiques: null, never an empty block', () => {
-    for (const rule of ['koos', 'session-rpe', 'deload', 'pain-monitoring'] as const) expect(critiquesFor(evidence, rule), rule).toBeNull()
+    for (const rule of ['session-rpe', 'deload', 'pain-monitoring', 'criteria-progression', 'warm-up'] as const) expect(critiquesFor(evidence, rule), rule).toBeNull()
   })
 
   it('studiesFor: the rule’s entries that are not its critiques', () => {
@@ -148,6 +164,8 @@ describe('a rule’s published critiques and its other studies (Nov 17 decision 
     const without = parseEvidence({ ...raw, ruleCritiques: [] })
     if (without.kind !== 'ok') throw new Error(without.error)
     expect(critiquesFor(without.evidence, 'training-load')).toBeNull()
-    expect(studiesFor(without.evidence, 'training-load')).toHaveLength(13)
+    expect(studiesFor(without.evidence, 'training-load')).toHaveLength(15)
+    expect(critiquesFor(without.evidence, 'koos')).toBeNull()
+    expect(studiesFor(without.evidence, 'koos')).toHaveLength(13)
   })
 })

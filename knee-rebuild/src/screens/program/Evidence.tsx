@@ -165,14 +165,13 @@ export function StudyLinks({ links }: { links: readonly (LinkView & { ariaLabel:
  * (Shawn's Nov 17 decision 3: "yes published critiques should always show"; PROGRAM-QUESTIONS 277).
  * It takes the topic and nothing else, so no load, warning, week or mode can decide whether it
  * shows; if the list can't be read it still says the method is contested, and says why the papers
- * are missing. Nothing for a measure with no critique listed (KOOS).
+ * are missing. Both measures on Progress have one: the load warning and KOOS (PROGRAM-QUESTIONS 278c).
  */
 export function RuleCaveat({ topic }: { topic: ProgressTopic }) {
   const view = ruleEvidenceView(topic)
-  if (view.says === null && view.problem === null) return null
   return (
     <div className="flex flex-col gap-1">
-      {view.says ? <p className="text-body text-on-dark">{view.says}</p> : null}
+      <p className="text-body text-on-dark">{view.says}</p>
       {view.problem ? <p className="text-small text-on-dark-muted">{view.problem}</p> : null}
     </div>
   )

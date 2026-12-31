@@ -67,7 +67,7 @@ export function indirectWords(e: Pick<EvidenceEntry, 'indirect'>): string | null
 
 /**
  * The same line said once for a whole list, where every study in it is indirect: on Progress the
- * critiques are open in every state, and seven copies of one sentence would be most of the list.
+ * critiques are open in every state, and a copy of one sentence under each would be most of the list.
  */
 export const ALL_INDIRECT = 'Each is indirect for your knee (not a non-operative multi-ligament sprain, or a different outcome), which costs one GRADE level unless it is already very low.'
 
@@ -94,6 +94,23 @@ export function shortCite(e: Pick<EvidenceEntry, 'authors' | 'year'>): string {
   const name = tokens.length > 1 && /^[A-Z][A-Z-]{0,4}$/.test(last) ? tokens.slice(0, -1).join(' ') : first
   const more = list.includes(', ') || list.endsWith('et al')
   return `${name}${more ? ' et al.' : ''}, ${e.year}`
+}
+
+/**
+ * The short citations of papers shown together, by entry id. Two that would read the same (three
+ * of the load warning's critiques are "Impellizzeri et al., 2020") take a letter after the year,
+ * in the order the list shows them, so each grade line and each link's name says which paper it is.
+ */
+export function citesFor(entries: readonly Pick<EvidenceEntry, 'id' | 'authors' | 'year'>[]): Map<string, string> {
+  const unique = entries.filter((e, i) => entries.findIndex((x) => x.id === e.id) === i)
+  const sharing = (cite: string) => unique.filter((e) => shortCite(e) === cite)
+  return new Map(
+    unique.map((e) => {
+      const cite = shortCite(e)
+      const same = sharing(cite)
+      return [e.id, same.length < 2 ? cite : `${cite}${String.fromCharCode(97 + same.findIndex((x) => x.id === e.id))}`] as const
+    }),
+  )
 }
 
 export function citationLine(e: Pick<EvidenceEntry, 'authors' | 'title' | 'journal' | 'year'>): string {
@@ -138,8 +155,8 @@ export interface EntryView {
   links: (LinkView & { ariaLabel: string })[]
 }
 
-export function entryView(e: EvidenceEntry): EntryView {
-  const cite = shortCite(e)
+/** `cite` is the entry's short citation, or the lettered one `citesFor` gave it among the papers it shows with. */
+export function entryView(e: EvidenceEntry, cite: string = shortCite(e)): EntryView {
   return {
     id: e.id,
     title: e.title,
@@ -187,7 +204,7 @@ const section = (id: string, heading: string, entries: readonly EvidenceEntry[])
   heading,
   count: entries.length,
   countWords: countWords(entries.length),
-  entries: entries.map(entryView),
+  entries: entries.map((e) => entryView(e)),
   groups: [],
 })
 
@@ -198,7 +215,7 @@ export function evidenceView(phase: number, patterns: readonly Pattern[], loaded
   const name = PROGRAM.phases.find((p) => p.number === phase)?.name
   const groups = RULE_ORDER.map((rule) => {
     const entries = entriesForRule(ev, rule)
-    return { id: `rule-${rule}`, heading: RULE_HEADINGS[rule], countWords: countWords(entries.length), entries: entries.map(entryView) }
+    return { id: `rule-${rule}`, heading: RULE_HEADINGS[rule], countWords: countWords(entries.length), entries: entries.map((e) => entryView(e)) }
   })
   const ruleCount = new Set(RULE_ORDER.flatMap((rule) => entriesForRule(ev, rule).map((e) => e.id))).size
   const sections: SectionView[] = [
@@ -218,7 +235,9 @@ export function evidenceView(phase: number, patterns: readonly Pattern[], loaded
 export function rationaleView(itemId: string, loaded: Loaded = getEvidence()): { why: string; citations: EntryView[] } | null {
   if (loaded.kind === 'error') return null
   const r = rationaleFor(loaded.evidence, itemId)
-  return r === null ? null : { why: r.why, citations: r.entries.map(entryView) }
+  if (r === null) return null
+  const cites = citesFor(r.entries)
+  return { why: r.why, citations: r.entries.map((e) => entryView(e, cites.get(e.id))) }
 }
 
 /** The lines under the checklist: the attribution once any item has a rationale, and the note when some don't. */
@@ -242,15 +261,17 @@ export const CRITIQUES_HEADING = 'Published critiques'
  * contested whether or not this build can show by whom, so the warning never stands without it.
  */
 export const CONTESTED = 'The acute:chronic workload ratio behind this warning is contested in published research.'
+/** The same for KOOS, said with its scores (PROGRAM-QUESTIONS 278c). */
+export const KOOS_CONTESTED = 'The KOOS is contested in published research.'
 export const CRITIQUES_NOT_LISTED = 'The critiques aren’t listed in this build. That is a fault in the list, not a finding.'
 export const listProblemWords = (error: string) => `The list of studies didn’t load (${error}). Nothing the app prescribes depends on it.`
 
 /**
- * What a measure shows. `contested` is the sentence it falls back to; null for a measure with no
- * critique of its method listed (KOOS), which then shows its studies and no caveat. `groups` name
+ * What a measure shows. `contested` is the sentence it falls back to when the list can't be read or
+ * lists no critique of it: both measures have published critiques, so both have one. `groups` name
  * the rules whose studies sit behind the one toggle, in order; a study carried by two shows in the first.
  */
-const TOPICS: Readonly<Record<ProgressTopic, { rule: AppRule; heading: string; contested: string | null; groups: readonly { id: string; rule: AppRule; heading: string }[] }>> = {
+const TOPICS: Readonly<Record<ProgressTopic, { rule: AppRule; heading: string; contested: string; groups: readonly { id: string; rule: AppRule; heading: string }[] }>> = {
   'training-load': {
     rule: 'training-load',
     heading: 'Studies behind the training load',
@@ -260,18 +281,18 @@ const TOPICS: Readonly<Record<ProgressTopic, { rule: AppRule; heading: string; c
       { id: 'studies-session-rpe', rule: 'session-rpe', heading: 'Session RPE, the effort number each load is built from' },
     ],
   },
-  koos: { rule: 'koos', heading: 'Studies behind KOOS', contested: null, groups: [] },
+  koos: { rule: 'koos', heading: 'Studies behind KOOS', contested: KOOS_CONTESTED, groups: [] },
 }
 
 export interface RuleEvidenceView {
-  /** The sentence that always shows with the measure; null where no critique of its method is listed. */
-  says: string | null
+  /** The sentence that always shows with the measure: the list's own, or the fixed one when the list can't give it. */
+  says: string
   critiquesHeading: string
   /** The papers that dispute the method, open on screen in every state. */
   critiques: EntryView[]
   /**
    * The indirect line, said once above the critiques when every one of them carries it (their own
-   * `indirect` is then null, so it isn't printed seven times); null when they differ or there is one.
+   * `indirect` is then null, so it isn't printed under each); null when they differ or there is one.
    */
   critiquesIndirect: string | null
   /** Why the critiques or the studies can't be shown, in words; null when they can. */
@@ -292,27 +313,29 @@ export function ruleEvidenceView(topic: ProgressTopic, loaded: Loaded = getEvide
   }
   const ev = loaded.evidence
   const critiques = critiquesFor(ev, cfg.rule)
-  const listed = (critiques?.entries ?? []).map(entryView)
-  const allIndirect = listed.length > 1 && listed.every((c) => c.indirect !== null)
-  const shown = new Set(listed.map((c) => c.id))
+  const disputing = critiques?.entries ?? []
+  const shown = new Set(disputing.map((e) => e.id))
   const fresh = (rule: AppRule) => {
     const entries = studiesFor(ev, rule).filter((e) => !shown.has(e.id))
     for (const e of entries) shown.add(e.id)
     return entries
   }
-  const groups = cfg.groups.map((g) => {
-    const entries = fresh(g.rule)
-    return { id: g.id, heading: g.heading, countWords: countWords(entries.length), entries: entries.map(entryView) }
-  })
+  const grouped = cfg.groups.map((g) => ({ ...g, entries: fresh(g.rule) }))
   const flat = cfg.groups.length === 0 ? fresh(cfg.rule) : []
+  // One section, one set of names: papers that share a short citation are lettered across all of it.
+  const cites = citesFor([...disputing, ...grouped.flatMap((g) => g.entries), ...flat])
+  const view = (e: EvidenceEntry) => entryView(e, cites.get(e.id))
+  const listed = disputing.map(view)
+  const allIndirect = listed.length > 1 && listed.every((c) => c.indirect !== null)
+  const groups = grouped.map((g) => ({ id: g.id, heading: g.heading, countWords: countWords(g.entries.length), entries: g.entries.map(view) }))
   const count = flat.length + groups.reduce((n, g) => n + g.entries.length, 0)
   return {
     says: critiques?.says ?? cfg.contested,
     critiquesHeading: CRITIQUES_HEADING,
     critiques: allIndirect ? listed.map((c) => ({ ...c, indirect: null })) : listed,
     critiquesIndirect: allIndirect ? ALL_INDIRECT : null,
-    problem: critiques === null && cfg.contested !== null ? CRITIQUES_NOT_LISTED : null,
-    studies: { id: `studies-${topic}`, heading: cfg.heading, count, countWords: countWords(count), entries: flat.map(entryView), groups },
+    problem: critiques === null ? CRITIQUES_NOT_LISTED : null,
+    studies: { id: `studies-${topic}`, heading: cfg.heading, count, countWords: countWords(count), entries: flat.map(view), groups },
     footer: [ATTRIBUTION, OPENS_OUTSIDE],
   }
 }
