@@ -76,6 +76,7 @@ import * as progress from './progress.ts'
 import * as reading from './reading.ts'
 import * as redFlags from './redFlags.ts'
 import * as runnerGym from './runnerGym.ts'
+import { slotsById } from './setUnit.ts'
 import * as slotExercise from './slotExercise.ts'
 import * as unilateral from './unilateral.ts'
 import * as warmUpRamp from './warmUpRamp.ts'
@@ -90,7 +91,7 @@ import { changesView, coverageWeek, rackNote, templatesAsRun, usedByWords } from
 import { afterSave, withTodaysFlags, checkResultView, existingCheckLine, formIntros, formWords, lateChanges, lateFormLine, lateResultView, nextTimeView, tagIntro } from '../screens/MorningCheck.helpers.ts'
 import { logLateNote, previewDayLine, previewSlotsFor, previewView } from '../screens/Preview.helpers.ts'
 import { phaseScreen, programControls } from '../screens/Program.helpers.ts'
-import { exerciseView, progressLead, progressView } from '../screens/Progress.helpers.ts'
+import { bestSetsView, exerciseView, fitnessFormView, progressLead, progressView } from '../screens/Progress.helpers.ts'
 import { dayChoicesNote, loggedWords, loggerView, painRequiredWords } from '../screens/RunLogger.helpers.ts'
 import {
   cardModel,
@@ -104,6 +105,7 @@ import {
   summaryCheckLine,
   summaryTemplateFor,
 } from '../screens/SessionRunner.helpers.ts'
+import { lastTimeFor, lastTimeLine, plateLine } from '../screens/session/CardContext.helpers.ts'
 import { discardWords, endWords } from '../screens/session/EndPanels.helpers.ts'
 import { complianceLine, summaryBlocks } from '../screens/session/Summary.helpers.ts'
 import { keptDownPeriodWords, phaseNote, redFlagView, settingsOnImportWords, sideNote } from '../screens/Settings.helpers.ts'
@@ -399,6 +401,10 @@ const lateCheckRecord: MorningCheck = { id: 'mc-2026-12-06', date: '2026-12-06',
 
 /** Outputs checked for shape only: the training load view, whose words are kept unchanged for testers. */
 const exempt: unknown[] = []
+/** How many lines Batch G's helpers gave the run, so a run that reached none of them can't pass for one that did. */
+const batchG = { lastTime: 0, plates: 0, bests: 0 }
+/** program.md's slots by id, as the runner and Progress hand them to those helpers. */
+const writtenSlots = slotsById(PROGRAM.templates)
 
 function runTesterMode(): unknown[] {
   const out: unknown[] = []
@@ -427,7 +433,15 @@ function runTesterMode(): unknown[] {
     // Training load and its warning are kept for testers in words, unchanged (the decision): shape-checked, but their words are their own.
     push({ ...progressed, records: [], training: null })
     exempt.push(progressed.training)
-    for (const row of progressed.exercises) push(exerciseView({ records: progressed.records, setLogs: richHistory.setLogs, row, injuredSide: settings.injuredSide, catalog: PROGRAM.exercises }))
+    for (const row of progressed.exercises) {
+      const picked = exerciseView({ records: progressed.records, setLogs: richHistory.setLogs, row, injuredSide: settings.injuredSide, catalog: PROGRAM.exercises })
+      // Batch G: the picked exercise's best finished sets, as Progress asks for them (PROGRAM-QUESTIONS 243).
+      const bests = bestSetsView({ mode: MODE, records: progressed.records, row, exercise: picked.exercise, injuredSide: settings.injuredSide, slots: writtenSlots })
+      batchG.bests += bests.lines.length
+      push(picked, bests)
+    }
+    // Built and tested but on no screen yet (PROGRAM-QUESTIONS 244(j)); run here so the day it is shown it is already held to the tester's words.
+    push(fitnessFormView({ records: progressed.records, runs: richHistory.runs, today: RICH_TODAY }))
 
     // The morning check.
     const after = afterSave(MODE, settings, todaysCheck)
@@ -461,6 +475,19 @@ function runTesterMode(): unknown[] {
             const model = cardModel(MODE, { ...base, step, editing: null })
             push(model)
             if (model?.draft) push(loadBlocked(MODE, model, model.draft))
+            // Batch G, the two lines the Now card adds (PROGRAM-QUESTIONS 241, 242): the log read back, and arithmetic on the typed load.
+            if (model) {
+              for (const side of ['left', 'right', 'both'] as const) {
+                const line = lastTimeLine(lastTimeFor({ workouts: richHistory.workouts, setLogs: richHistory.setLogs, exerciseId: model.exercise.id, side, before: workout.date }), model.exercise, writtenSlots, MODE)
+                if (line !== null) batchG.lastTime += 1
+                push(line)
+              }
+              for (const load of [model.draft?.load ?? null, 0, 93, 135]) {
+                const line = plateLine(load, model.exercise)
+                if (line !== null) batchG.plates += 1
+                push(line)
+              }
+            }
           }
           const editing: SetLog | undefined = slotSets[0]
           if (editing) push(cardModel(MODE, { ...base, step: null, editing }))
@@ -513,6 +540,11 @@ describe('(b) tester mode never invokes the engine', () => {
     expect(outputs.length).toBeGreaterThan(1000)
     expect(engineSpies().length).toBeGreaterThan(60)
   })
+  it('the run reaches Batch G’s lines: last time and plates on the card, best sets on Progress', () => {
+    expect(batchG.lastTime).toBeGreaterThan(0)
+    expect(batchG.plates).toBeGreaterThan(0)
+    expect(batchG.bests).toBeGreaterThan(0)
+  })
   it('no engine spy was called', () => {
     expect(calledInTester).toEqual([])
   })
@@ -562,7 +594,8 @@ function strings(value: unknown, seen = new Set<unknown>()): string[] {
 const PROGRAM_WORDS: readonly string[] = [...new Set(strings(PROGRAM))].filter((s) => s.length >= 8).sort((a, b) => b.length - a.length)
 const withoutProgramWords = (text: string) => PROGRAM_WORDS.reduce((t, w) => (t.includes(w) ? t.split(w).join(' ') : t), text)
 
-const READING_WORDS = /\bclean\b|\bhold\b|\bback[ -]off\b|ortho or PT|progression|suspended|Stop\.|prescri|engine|whole knee|budget|warm-up set|suggest|\breads?\b(?!-only)|paus/i
+// "rack stopped", "rack-capped": the engine's mark that it had asked for more than the rack holds, which a tester's log can carry from a phone that once ran in full mode (Batch G's review, PROGRAM-QUESTIONS 242(h)).
+const READING_WORDS = /\bclean\b|\bhold\b|\bback[ -]off\b|ortho or PT|progression|suspended|Stop\.|prescri|engine|whole knee|budget|warm-up set|suggest|\breads?\b(?!-only)|paus|rack stopped|rack-capped/i
 
 describe('(c) tester outputs carry no engine answer, in shape or in words', () => {
   it('self-test: the walk finds a reading, a stop and a capped target, and lets an empty field through', () => {
