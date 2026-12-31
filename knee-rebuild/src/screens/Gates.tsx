@@ -7,9 +7,9 @@ import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
-import { useAclRsiEntries, useHistory, useLocations, useSettings } from '../db/hooks.ts'
-import { addGateTest, saveSettings, type History } from '../db/repo.ts'
-import type { AclRsiEntry, GateItem, IsoDate, Location, Settings } from '../schema/index.ts'
+import { useAclRsiEntries, useHistory, useLocations, usePhaseUndo, useSettings } from '../db/hooks.ts'
+import { addGateTest, saveAdvance, savePhaseBack, type History } from '../db/repo.ts'
+import type { AclRsiEntry, GateItem, IsoDate, Location, PhaseUndo, Settings } from '../schema/index.ts'
 import { gateEvidenceLines, rationaleView } from './Evidence.helpers.ts'
 import { clearGateDrafts, dropOtherGateDrafts, readGateDrafts, writeGateDrafts } from './Gates.drafts.ts'
 import {
@@ -28,6 +28,8 @@ import {
   gatesView,
   manualTest,
   newGateTestId,
+  phaseBackErrorSentence,
+  phaseBackView,
   sameForm,
   setValue,
   symmetryLine,
@@ -35,6 +37,7 @@ import {
   tickErrorSentence,
   trialName,
   trialsIntro,
+  wentBackWords,
   withoutKey,
   type ConfirmClose,
   type GatesView,
@@ -52,7 +55,7 @@ const SECTION = 'flex flex-col gap-3'
 
 type GateBody = Extract<GatesView, { kind: 'gate' }>
 type Side = 'injured' | 'other'
-type Pending = { kind: 'tick'; itemId: string; value: boolean } | { kind: 'test'; itemId: string } | { kind: 'advance' }
+type Pending = { kind: 'tick'; itemId: string; value: boolean } | { kind: 'test'; itemId: string } | { kind: 'advance' } | { kind: 'undo' }
 
 /**
  * The gate out of the current phase: each item evaluated live from what is logged, manual items as
@@ -66,8 +69,9 @@ export function Gates() {
   const locations = useLocations()
   // The ACL-RSI entries ride into the gate rule through gatesView, never through History (Batch A).
   const aclRsiEntries = useAclRsiEntries()
+  const undo = usePhaseUndo()
 
-  if (settings === undefined || history === undefined || locations === undefined || aclRsiEntries === undefined) {
+  if (settings === undefined || history === undefined || locations === undefined || aclRsiEntries === undefined || undo === undefined) {
     return (
       <Screen title={TITLE} lead="Opening storage…">
         <p className="text-body text-on-dark-dim">Reading the sessions, runs, morning checks and tests logged on this phone.</p>
@@ -84,10 +88,10 @@ export function Gates() {
       </Screen>
     )
   }
-  return <GateScreen today={today} settings={settings} history={history} locations={locations} aclRsiEntries={aclRsiEntries} />
+  return <GateScreen today={today} settings={settings} history={history} locations={locations} aclRsiEntries={aclRsiEntries} undo={undo} />
 }
 
-function GateScreen({ today, settings, history, locations, aclRsiEntries }: { today: IsoDate; settings: Settings; history: History; locations: readonly Location[]; aclRsiEntries: readonly AclRsiEntry[] }) {
+function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }: { today: IsoDate; settings: Settings; history: History; locations: readonly Location[]; aclRsiEntries: readonly AclRsiEntry[]; undo: PhaseUndo | null }) {
   const { mode } = useEngineMode()
   const gateNow = currentGate(PROGRAM.gates, settings.currentPhase)
   /** What was typed and not saved earlier today (Gates.drafts.ts), read once as the screen opens. */
@@ -145,10 +149,48 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
   const takenIds = history.gateTests.map((t) => t.id)
   const setError = (key: string, text: string | null) => setErrors((all) => (text === null ? withoutKey(all, key) : { ...all, [key]: text }))
 
+  // Offered in both bodies below, so Phase 4, which has no gate, is not a dead end.
+  const back = phaseBackView(mode, { settings, undo, workouts: history.workouts })
+  const phaseBack = back ? (
+    <section aria-label="Undo the phase advance" className="flex flex-col gap-3 rounded-sm border border-on-dark-faint p-4">
+      <p className="text-body text-on-dark">{back.line}</p>
+      <Button wide disabled={pending !== null} onClick={() => void goBack()}>
+        {pending?.kind === 'undo' ? 'Going back…' : back.button}
+      </Button>
+      {errors.undo ? (
+        <p role="alert" className="text-body text-on-dark">
+          {errors.undo}
+        </p>
+      ) : null}
+    </section>
+  ) : null
+
+  async function goBack() {
+    if (pending) return
+    setPending({ kind: 'undo' })
+    setError('undo', null)
+    try {
+      const settingsBack = await savePhaseBack()
+      closedBy.current = 'advanced'
+      setConfirming(false)
+      setDrafts({})
+      setLastSaved({})
+      setSaved({})
+      setNotes({})
+      setKept([])
+      setAdvanced(wentBackWords(settingsBack, PROGRAM.phases))
+    } catch (e: unknown) {
+      setError('undo', phaseBackErrorSentence(e))
+    } finally {
+      setPending(null)
+    }
+  }
+
   if (view.kind === 'no-gate') {
     return (
       <Screen title={TITLE} lead={view.line}>
         {advancedStatus}
+        {phaseBack}
         <p className="text-body text-on-dark-dim">No gate leads out of Phase {settings.currentPhase} yet, so there is nothing to check here.</p>
         <Button wide onClick={() => navigate({ name: 'today' })}>
           Today
@@ -251,7 +293,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
       // advancePhase refuses a gate that doesn't pass or doesn't lead to the next phase; the refusal is shown in words.
       // The week is phaseEntryWeek's, through the view: next week once this week's lifts have begun (PROGRAM-QUESTIONS 113).
       const next = advanceSettings(body, settings)
-      await saveSettings(next)
+      await saveAdvance(next, today)
       closedBy.current = 'advanced'
       setConfirming(false)
       setDrafts({})
@@ -271,6 +313,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
   return (
     <Screen title={TITLE} lead={gate.title}>
       {advancedStatus}
+      {phaseBack}
       <p role="status" aria-live="polite" className="text-lead text-on-dark">
         {view.countLine}
       </p>

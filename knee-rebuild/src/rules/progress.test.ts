@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MileageWeek, MorningCheck, Run, SessionMove, SetLog, Settings, WeeklyTemplate, Workout } from '../schema/index.ts'
 import { attachChecks, type SubjectReading } from './history.ts'
-import { advancePhase, advanceWaitsFor, awaitingMorningCheck, consecutiveCleanDays, loadSeries, loadTestPrefill, milesSeries, phaseEntryWeek, slotPairs, symmetryLeftOut, symmetrySeries } from './progress.ts'
+import { advancePhase, advanceWaitsFor, awaitingMorningCheck, consecutiveCleanDays, loadSeries, loadTestPrefill, milesSeries, phaseEntryWeek, phaseUndoOpen, phaseUndoRecord, slotPairs, steppedBack, symmetryLeftOut, symmetrySeries } from './progress.ts'
 
 const workout = (id: string, date: string, status: Workout['status'] = 'finished'): Workout => ({ id, date, templateId: 'p2-b', phase: 2, week: 5, isDeload: false, status })
 const set = (workoutId: string, side: SetLog['side'], n: number, load: number, reps: number, exerciseId = 'bulgarian-split-squat'): SetLog => ({ id: `${workoutId}-${side}-${n}`, workoutId, slotId: 'p2b-1', exerciseId, setNumber: n, side, load, loadUnit: 'lb', reps, painDuring: 1, stopped: false })
@@ -317,6 +317,52 @@ describe('advancePhase (rule 8)', () => {
   it('refuses a gate that does not pass, or one for another phase', () => {
     expect(() => advancePhase(settings, { number: 1, toPhase: 2 }, false, 4)).toThrow()
     expect(() => advancePhase(settings, { number: 2, toPhase: 3 }, true, 8)).toThrow()
+  })
+})
+
+describe('undoing a phase advance', () => {
+  const settings: Settings = { injuredSide: 'right', startDate: '2026-11-02', dumbbellMax: 80, restTimerSeconds: 60, painPerSet: false, currentPhase: 1, phaseEnteredWeek: 1, redFlag: { active: false, items: [] }, activeLocationId: 'planet-fitness', kit: ['ankle-strap', 'mini-band'] }
+  const advanced = advancePhase(settings, { number: 1, toPhase: 2 }, true, 4)
+  const record = phaseUndoRecord(settings, advanced, '2026-11-22')
+  const done = (phase: number, status: Workout['status']) => ({ phase, status })
+
+  it('records where the advance came from, and goes back to the settings as they were', () => {
+    expect(record).toEqual({ fromPhase: 1, fromEnteredWeek: 1, toPhase: 2, toEnteredWeek: 4, startDate: '2026-11-02', advancedOn: '2026-11-22', carriedSlotIds: [] })
+    expect(phaseUndoRecord(settings, advanced, '2026-11-22', ['added-a-p2']).carriedSlotIds).toEqual(['added-a-p2'])
+    expect(phaseUndoOpen(advanced, record, [])).toBe(true)
+    expect(steppedBack(advanced, record, [])).toEqual(settings)
+    // A setting changed since is kept.
+    expect(steppedBack({ ...advanced, restTimerSeconds: 90 }, record, [])).toEqual({ ...settings, restTimerSeconds: 90 })
+  })
+
+  it('closes once a session of the new phase is started, and not before', () => {
+    for (const status of ['in-progress', 'finished', 'abandoned'] satisfies Workout['status'][]) {
+      expect(phaseUndoOpen(advanced, record, [done(2, status)]), status).toBe(false)
+      expect(() => steppedBack(advanced, record, [done(2, status)])).toThrow('a session of the new phase has started')
+    }
+    expect(phaseUndoOpen(advanced, record, [done(2, 'planned'), done(1, 'finished'), done(1, 'in-progress')])).toBe(true)
+  })
+
+  it('is closed with no record, or once the phase, its entry week or the start date has changed', () => {
+    const cases: [Settings, typeof record | null][] = [
+      [advanced, null],
+      [{ ...advanced, currentPhase: 3 }, record],
+      [settings, record],
+      [{ ...advanced, phaseEnteredWeek: 5 }, record],
+      [{ ...advanced, startDate: '2026-11-09' }, record],
+    ]
+    for (const [now, undo] of cases) {
+      expect(phaseUndoOpen(now, undo, [])).toBe(false)
+      expect(() => steppedBack(now, undo, [])).toThrow()
+    }
+  })
+
+  it('opens from Phase 4, and a red flag does not block it: going back only returns to easier work', () => {
+    const third: Settings = { ...settings, currentPhase: 3, phaseEnteredWeek: 8 }
+    const fourth = advancePhase(third, { number: 3, toPhase: 4 }, true, 12)
+    expect(steppedBack(fourth, phaseUndoRecord(third, fourth, '2027-01-17'), [done(3, 'finished')])).toEqual(third)
+    const flagged: Settings = { ...advanced, redFlag: { active: true, items: ['locking'], since: '2026-11-23' } }
+    expect(steppedBack(flagged, record, []).redFlag).toEqual(flagged.redFlag)
   })
 })
 

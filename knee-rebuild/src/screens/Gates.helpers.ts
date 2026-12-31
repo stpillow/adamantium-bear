@@ -6,12 +6,12 @@ import { weekOf } from '../rules/calendar.ts'
 import { locationOrHome } from '../rules/locations.ts'
 import { withAddedSlots } from '../rules/addedSlots.ts'
 import { applyToTemplate, overridesBySlot } from '../rules/overrides.ts'
-import { advancePhase, advanceWaitsFor, awaitingMorningCheck, loadTestPrefill, phaseEntryWeek, type LoadTestPrefill, type LoadTestSession } from '../rules/progress.ts'
+import { advancePhase, advanceWaitsFor, awaitingMorningCheck, loadTestPrefill, phaseEntryWeek, phaseUndoOpen, type LoadTestPrefill, type LoadTestSession } from '../rules/progress.ts'
 import { lateFlagNotes, progressionSuspended, stopMessage, type RedFlagState } from '../rules/redFlags.ts'
 import { activeDownPeriod, lastPausedDay } from '../rules/downPeriod.ts'
 import { phaseLogsBothSides, phaseRunsExercise } from '../rules/session.ts'
 import { bestOfTrials, fastestOfTrials, meetsSymmetry, meetsTimedSymmetry, symmetryPercent, timedSymmetryPercent } from '../rules/unilateral.ts'
-import type { AclRsiEntry, DownPeriod, Exercise, Gate, GateItem, GateTest, IsoDate, Location, Phase, Program, SessionTemplate, Settings, Side } from '../schema/index.ts'
+import type { AclRsiEntry, DownPeriod, Exercise, Gate, GateItem, GateTest, IsoDate, Location, Phase, PhaseUndo, Program, SessionTemplate, Settings, Side, Workout } from '../schema/index.ts'
 import { lateFlagWords } from './MorningCheck.helpers.ts'
 import { dateWords, runLabel, shortDateWords, workoutLabel } from './Today.helpers.ts'
 
@@ -587,6 +587,26 @@ export function focusAfterConfirm(closedBy: ConfirmClose): 'advance-button' | 'a
 /** What the screen says once the phase has advanced. */
 export function advancedWords(settings: Pick<Settings, 'currentPhase' | 'phaseEnteredWeek'>, phases: readonly Phase[]): string {
   return `${phaseTitle(phases, settings.currentPhase)}, entered in week ${settings.phaseEnteredWeek}.`
+}
+
+/** The offer to undo the last advance, or null when there is none to make: never on a tester account, and not once it has closed (phaseUndoOpen). */
+export function phaseBackView(mode: EngineMode, input: { settings: Settings; undo: PhaseUndo | null; workouts: readonly Workout[] }): { line: string; button: string } | null {
+  if (mode === 'tester') return null
+  const { settings, undo, workouts } = input
+  if (undo === null || !phaseUndoOpen(settings, undo, workouts)) return null
+  return {
+    line: `Advanced from Phase ${undo.fromPhase} on ${dateInWords(undo.advancedOn)}. If a test or a tick was wrong, you can go back until the first Phase ${undo.toPhase} session is started.`,
+    button: `Undo: back to Phase ${undo.fromPhase}`,
+  }
+}
+
+/** What the screen says once the advance has been undone. */
+export function wentBackWords(settings: Pick<Settings, 'currentPhase' | 'phaseEnteredWeek'>, phases: readonly Phase[]): string {
+  return `Back in ${advancedWords(settings, phases)} The tests and ticks are as you left them: save a new test, or untick the item, to correct one.`
+}
+
+export function phaseBackErrorSentence(error: unknown): string {
+  return `The phase did not go back (${errorWords(error)}). Nothing changed.`
 }
 
 /** Phase 4: no gate leads out of it yet. */

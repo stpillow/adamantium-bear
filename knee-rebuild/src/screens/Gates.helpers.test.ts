@@ -3,7 +3,7 @@ import { program } from '../program/program.ts'
 import { addDays, weekOf } from '../rules/calendar.ts'
 import { evaluateGate } from '../rules/gates.ts'
 import { attachChecks } from '../rules/history.ts'
-import { advancePhase, loadTestPrefill, phaseEntryWeek } from '../rules/progress.ts'
+import { advancePhase, loadTestPrefill, phaseEntryWeek, phaseUndoRecord } from '../rules/progress.ts'
 import { afterMorningCheck, foldTodaysChecks, progressionSuspended } from '../rules/redFlags.ts'
 import { Settings, type AclRsiEntry, type Gate, type GateTest, type IsoDate, type Location, type MorningCheck, type ProgramOverride, type Run, type SetLog, type Workout } from '../schema/index.ts'
 import {
@@ -36,6 +36,8 @@ import {
   openForm,
   orderedTests,
   passCountWords,
+  phaseBackErrorSentence,
+  phaseBackView,
   prefillWords,
   sameForm,
   setValue,
@@ -44,6 +46,7 @@ import {
   symmetryLine,
   testErrorSentence,
   trialName,
+  wentBackWords,
   withoutKey,
   type HistoryLike,
   type ItemView,
@@ -1064,5 +1067,35 @@ describe('a red flag on a check logged late shows beside Advance, which it never
     expect(view.lateFlags).toHaveLength(1)
     expect(view.lateFlags[0]).toContain('logged late on Sunday Nov 22')
     if (!view.advance.enabled) expect(view.advance.why).not.toContain('red-flag')
+  })
+})
+
+describe('undoing a phase advance', () => {
+  const second = advancePhase(settings(), gate1, true, 4)
+  const undo = phaseUndoRecord(settings(), second, TODAY)
+
+  it('says when it advanced, how long it can go back, and what the button does', () => {
+    expect(phaseBackView('full', { settings: second, undo, workouts: [] })).toEqual({
+      line: 'Advanced from Phase 1 on Sunday Nov 22. If a test or a tick was wrong, you can go back until the first Phase 2 session is started.',
+      button: 'Undo: back to Phase 1',
+    })
+    const third = settings({ currentPhase: 3, phaseEnteredWeek: 8 })
+    const fourth = advancePhase(third, gate3, true, 12)
+    expect(phaseBackView('full', { settings: fourth, undo: phaseUndoRecord(third, fourth, '2027-01-17'), workouts: [] })).toEqual({
+      line: 'Advanced from Phase 3 on Sunday Jan 17. If a test or a tick was wrong, you can go back until the first Phase 4 session is started.',
+      button: 'Undo: back to Phase 3',
+    })
+  })
+
+  it('offers nothing on a tester account, with no record, or once a Phase 2 session is started', () => {
+    expect(phaseBackView('tester', { settings: second, undo, workouts: [] })).toBeNull()
+    expect(phaseBackView('full', { settings: second, undo: null, workouts: [] })).toBeNull()
+    expect(phaseBackView('full', { settings: second, undo, workouts: [workout('2026-11-24', { phase: 2, templateId: 'p2-a', status: 'in-progress' })] })).toBeNull()
+  })
+
+  it('says where he is after going back, and how to correct a test or a tick', () => {
+    expect(wentBackWords(settings(), PROGRAM.phases)).toBe(`Back in ${advancedWords(settings(), PROGRAM.phases)} The tests and ticks are as you left them: save a new test, or untick the item, to correct one.`)
+    expect(wentBackWords(settings(), PROGRAM.phases)).toMatch(/^Back in Phase 1: .*, entered in week 1\. The tests/)
+    expect(phaseBackErrorSentence(new Error('disk full'))).toBe('The phase did not go back (disk full). Nothing changed.')
   })
 })
