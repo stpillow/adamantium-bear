@@ -22,6 +22,9 @@ import {
   formFromRun,
   notSavedWords,
   runRowMore,
+  dayLine,
+  moreFilled,
+  saveLine,
   hrLoadWords,
   hrProblem,
   hrProblemWords,
@@ -805,5 +808,42 @@ describe('runRowMore', () => {
     expect(runRowMore({ ...run('2026-11-05', 3), rpe: 3 })).toBe('30 minutes · RPE 3')
     expect(runRowMore({ ...run('2026-11-05', 3), minutes: 0, rpe: 3 })).toBe('no time · RPE 3')
     expect(runRowMore(run('2026-11-05', 3))).toBe('30 minutes · easy effort')
+  })
+})
+
+describe('saveLine', () => {
+  const form = (over: Partial<ResolvedForm> = {}): ResolvedForm => ({
+    ...resolveForm({ ...emptyForm(), miles: 3, minutes: 27 + 13 / 60, rpe: 3, maxPain: 2 }, { date: '2026-11-18', type: 'easy', suggestion: null }),
+    ...over,
+  })
+  it('says what Save will log', () => {
+    expect(saveLine(form(), 0)).toBe('Run: easy · 3 miles · 27:13 · RPE 3 · max pain 2')
+    expect(saveLine(form({ minutes: 0, rpe: null, maxPain: null }), 0)).toBe('Run: easy · 3 miles · no time · effort not rated · max pain not rated')
+    expect(saveLine(form({ type: null }), 0).startsWith('No type yet · ')).toBe(true)
+  })
+  it('gives a swap no miles', () => {
+    const swap = { type: 'rower-swap' as const, swap: true, miles: 0, rpe: 4, maxPain: 1 }
+    expect(saveLine(form({ ...swap, minutes: 35 }), 0)).toBe('Rower swap · 35 minutes · RPE 4 · max pain 1')
+    expect(saveLine(form({ ...swap, minutes: 0 }), 0)).toBe('Rower swap · no time · RPE 4 · max pain 1')
+  })
+  it('counts the runs that day already has', () => {
+    expect(saveLine(form(), 1).endsWith(' · 1 run already logged that day')).toBe(true)
+    expect(saveLine(form(), 2).endsWith(' · 2 runs already logged that day')).toBe(true)
+  })
+})
+
+describe('moreFilled', () => {
+  it('names what is filled in under More details', () => {
+    expect(moreFilled(emptyForm())).toEqual([])
+    expect(moreFilled({ ...emptyForm(), avgHr: 140 })).toEqual(['heart rate'])
+    expect(moreFilled({ ...emptyForm(), stravaUrl: 'x', notes: 'windy' })).toEqual(['Strava link', 'note'])
+    expect(moreFilled({ ...emptyForm(), stravaUrl: ' ', notes: '  ' })).toEqual([])
+  })
+})
+
+describe('dayLine', () => {
+  it('names the chosen day', () => {
+    expect(dayLine('2026-11-18', '2026-11-18')).toBe('Today')
+    expect(dayLine('2026-11-17', '2026-11-18')).toBe('Tuesday Nov 17')
   })
 })

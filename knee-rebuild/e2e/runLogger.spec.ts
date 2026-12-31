@@ -73,3 +73,23 @@ test('a stray tab tap and a reload keep the run form', async ({ page }) => {
   await expect(page.getByText('Effort (RPE): not rated')).toBeVisible()
   await expect(restored).toHaveCount(0)
 })
+
+test('today’s run is two ratings and Save', async ({ page }) => {
+  const save = page.getByRole('group', { name: 'Save bar' }).getByRole('button')
+  await expect(save).toBeInViewport()
+  await expect(save).toHaveText('Rate max pain and effort first')
+  await effort(page, 3).click()
+  await pain(page, 1).click()
+  await expect(save).toBeInViewport()
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(weekRows(page)).toHaveCount(1)
+})
+
+test('More details opens itself for a bad link', async ({ page }) => {
+  await page.getByRole('button', { name: /^More details/ }).click()
+  await page.getByPlaceholder('https://www.strava.com/activities/…').fill('nonsense')
+  await page.getByRole('button', { name: 'Hide more details' }).click()
+  await expect(page.getByPlaceholder('https://www.strava.com/activities/…')).toBeVisible()
+  await expect(page.getByText(/That Strava link was refused/)).toBeVisible()
+})

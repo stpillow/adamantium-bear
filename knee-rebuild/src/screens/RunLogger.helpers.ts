@@ -686,3 +686,30 @@ export function errorWords(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
   return text.trim().length > 0 ? text.trim() : 'no reason was given'
 }
+
+/** The line over Save: what it will log, and that the day already has a run when it does. */
+export function saveLine(form: ResolvedForm, sameDay: number): string {
+  const parts = [
+    form.type === null ? 'No type yet' : runLabel(form.type),
+    ...(form.swap ? [] : [milesWords(form.miles)]),
+    form.minutes > 0 ? timeWords(form.minutes) : 'no time',
+    form.rpe === null ? 'effort not rated' : `RPE ${form.rpe}`,
+    form.maxPain === null ? 'max pain not rated' : `max pain ${form.maxPain}`,
+    ...(sameDay > 0 ? [`${sameDay} ${sameDay === 1 ? 'run' : 'runs'} already logged that day`] : []),
+  ]
+  return parts.join(' · ')
+}
+
+/** Which of the folded fields hold something, in words, for the More details button. */
+export function moreFilled(form: Pick<RunForm, 'avgHr' | 'maxHr' | 'stravaUrl' | 'notes'>): string[] {
+  return [
+    ...(form.avgHr !== null || form.maxHr !== null ? ['heart rate'] : []),
+    ...(form.stravaUrl.trim().length > 0 ? ['Strava link'] : []),
+    ...(form.notes.trim().length > 0 ? ['note'] : []),
+  ]
+}
+
+/** The chosen day, on the collapsed Day row. */
+export function dayLine(date: IsoDate, today: IsoDate): string {
+  return date === today ? 'Today' : shortDateWords(date)
+}
