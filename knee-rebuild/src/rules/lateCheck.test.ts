@@ -3,7 +3,7 @@ import { program } from '../program/program.ts'
 import type { MorningCheck, Run, SetLog, Workout } from '../schema/index.ts'
 import { evaluateGate } from './gates.ts'
 import { attachChecks, checkFor, exerciseReadings, runReading, subjectReadings } from './history.ts'
-import { isLateCheck, lateCheckFor, lateCheckReach } from './lateCheck.ts'
+import { isLateCheck, lateCheckFor, lateCheckOpenFor, lateCheckReach } from './lateCheck.ts'
 import { consecutiveCleanDays } from './progress.ts'
 import { morningReading } from './reading.ts'
 import { targetForWeek } from './weekPlan.ts'
@@ -136,15 +136,60 @@ describe('a late check reads exactly as the same check saved that morning (PROGR
     expect(checkFor({ kind: 'run', id: 'run-2026-11-18', date: '2026-11-18' }, all)?.id).toBe('mc-2026-11-19')
   })
 
-  it('the gates read late evidence conservatively: late swelling fails, a clean late check passes nothing', () => {
+  it('the gates read a late check as the same check saved that morning: a clean one counts, late swelling fails (Shawn, Nov 17)', () => {
     const gate = program.gates.find((g) => g.items.some((i) => i.evaluator === 'no-swelling'))
     expect(gate).toBeDefined()
     if (!gate) return
     const ctx = (cs: MorningCheck[]) => ({ today: TODAY, injuredSide: 'right' as const, readings: [], gateTests: [], morningChecks: cs, runs, workouts, setLogs, calfRaiseExerciseIds: [], aclRsiEntries: [] })
     const item = (cs: MorningCheck[]) => evaluateGate(gate, ctx(cs)).items.find((i) => i.item.evaluator === 'no-swelling')
-    expect(item([check('2026-11-18', { loggedOn: TODAY })])?.pass).toBe(false)
-    expect(item([check('2026-11-18')])?.pass).toBe(true)
+    expect(item([check('2026-11-18', { loggedOn: TODAY })])?.pass).toBe(true)
+    expect(item([check('2026-11-18', { loggedOn: TODAY })])).toEqual(item([check('2026-11-18')]))
     expect(item([check('2026-11-19'), check('2026-11-18', { loggedOn: TODAY, visibleSwelling: true })])?.pass).toBe(false)
+    expect(item([check('2026-11-19'), check('2026-11-18', { loggedOn: TODAY, visibleSwelling: true })])).toEqual(item([check('2026-11-19'), check('2026-11-18', { visibleSwelling: true })]))
+  })
+})
+
+describe('lateCheckOpenFor: a reading held only for want of a check that can still be logged late (Shawn, Nov 17: a late check counts for the gates)', () => {
+  const readingsWith = (cs: MorningCheck[], ws: Workout[] = workouts, sets: SetLog[] = setLogs, rs: Run[] = runs) => subjectReadings(attachChecks(ws, sets, cs), rs, cs, 'right')
+  const open = (id: string, over: { today?: string; checks?: MorningCheck[]; workouts?: Workout[]; setLogs?: SetLog[]; runs?: Run[] } = {}) => {
+    const cs = over.checks ?? checks
+    const ws = over.workouts ?? workouts
+    const rs = over.runs ?? runs
+    const reading = readingsWith(cs, ws, over.setLogs ?? ws.map((w) => set(w)), rs).find((r) => r.id === id)
+    if (!reading) throw new Error(`no reading for ${id}`)
+    return lateCheckOpenFor(reading, { today: over.today ?? TODAY, startDate: START, workouts: ws, runs: rs, checks: cs })
+  }
+
+  it('Session A on Tue Nov 17 with no check on Nov 18, read on Fri Nov 20: the Nov 18 check is still open', () => {
+    expect(readingsWith(checks).find((r) => r.id === A17.id)?.result).toBe('hold')
+    expect(open(A17.id)).toBe('2026-11-18')
+  })
+  it('the same on the last day the late window reaches, and not the day after: then the missing check is final', () => {
+    // Nov 17 is 14 days before Dec 1 and 15 before Dec 2 (RETRO_DAYS is 14).
+    expect(open(A17.id, { today: '2026-12-01' })).toBe('2026-11-18')
+    expect(open(A17.id, { today: '2026-12-02' })).toBeNull()
+  })
+  it('a session whose check is in is not open, clean or not', () => {
+    expect(open(A10.id)).toBeNull()
+    expect(open(A17.id, { checks: [...checks, check('2026-11-18', { visibleSwelling: true })] })).toBeNull()
+  })
+  it('yesterday’s session is this morning’s on-time check, never the late one', () => {
+    expect(open(B19.id, { checks: checks.filter((c) => c.date !== TODAY) })).toBeNull()
+  })
+  it('a back-off is the session’s own: no check betters it, so none is offered for it', () => {
+    const sore = workouts.map((w) => set(w, w.id === A17.id ? 6 : 2))
+    expect(readingsWith(checks, workouts, sore).find((r) => r.id === A17.id)?.result).toBe('back-off')
+    expect(open(A17.id, { setLogs: sore })).toBeNull()
+  })
+  it('a run reads the same way', () => {
+    const noNov19 = checks.filter((c) => c.date !== '2026-11-19')
+    expect(readingsWith(noNov19).find((r) => r.id === 'run-2026-11-18')?.result).toBe('hold')
+    expect(open('run-2026-11-18', { checks: noNov19 })).toBe('2026-11-19')
+  })
+  it('logging the check it names closes it, and the reading then follows the check', () => {
+    const logged = [...checks, check('2026-11-18', { loggedOn: TODAY })]
+    expect(open(A17.id, { checks: logged })).toBeNull()
+    expect(readingsWith(logged).find((r) => r.id === A17.id)?.result).toBe('clean')
   })
 })
 

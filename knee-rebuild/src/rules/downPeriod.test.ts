@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { DownPeriod } from '../schema/index.ts'
+import * as downPeriodRule from './downPeriod.ts'
 import {
   DOWN_PERIOD_DEFAULT_DAYS,
   DOWN_PERIOD_MAX_DAYS,
   DOWN_PERIOD_MIN_DAYS,
   activeDownPeriod,
-  bandHeldNote,
-  bandWeek,
   coveringPeriod,
   declareProblem,
   downPeriodWords,
@@ -93,55 +92,20 @@ describe('which run weeks hold', () => {
   })
 })
 
-describe('the phase-week bands', () => {
-  const base = { startDate: START, phaseEnteredWeek: 1 }
-  it('stay at the band the period began in', () => {
-    // P1 began in week 2; on Mon Nov 16 (week 3) the calendar's phase week is 3, the band stays at 2.
-    expect(bandWeek({ ...base, date: '2026-11-16', phaseWeek: 3, periods: [P1] })).toBe(2)
-    expect(bandWeek({ ...base, date: '2026-11-14', phaseWeek: 2, periods: [P1] })).toBe(2)
-    expect(bandWeek({ ...base, date: '2026-11-16', phaseWeek: 3, periods: [] })).toBe(3)
+describe('the phase-week bands are not this rule’s (Nov 17 decision, PROGRAM-QUESTIONS 188)', () => {
+  it('nothing here holds a band or says one is held: the bands follow the calendar', () => {
+    // "Nothing should freeze progression": the day's slots, the extra-time pool and the tempo read the calendar's week.
+    const names = Object.keys(downPeriodRule)
+    expect(names.length).toBeGreaterThan(15)
+    expect(names.filter((n) => /band/i.test(n))).toEqual([])
   })
-  it('resume where they stopped: one phase week on for each Monday since the last paused day, never the calendar’s jump', () => {
-    // P1 held week 3's Monday, so the step to band week 3 waits for the next Monday: Sat Nov 21 is still 2, Mon Nov 23 is 3.
-    expect(bandWeek({ ...base, date: '2026-11-21', phaseWeek: 3, periods: [P1] })).toBe(2)
-    expect(bandWeek({ ...base, date: '2026-11-23', phaseWeek: 4, periods: [P1] })).toBe(3)
-    expect(bandWeek({ ...base, date: '2026-11-30', phaseWeek: 5, periods: [P1] })).toBe(4)
-    // A period that covers no Monday delays nothing.
-    const midweek = newDownPeriod({ today: '2026-11-17', days: 3, declaredAt: AT })
-    expect(bandWeek({ ...base, date: '2026-11-20', phaseWeek: 3, periods: [midweek] })).toBe(3)
-    expect(bandWeek({ ...base, date: '2026-11-23', phaseWeek: 4, periods: [midweek] })).toBe(4)
-  })
-  it('a 14-day period over phase weeks 3 and 4 resumes at band week 4, not the calendar’s 5', () => {
-    // Mon Nov 16 (phase week 3) to Sun Nov 29 (phase week 4); Tue Dec 1 is phase week 5 on the calendar.
+  it('what it still pauses: the day (the loads) and the week whose Monday it covers (the run target)', () => {
+    // A 14-day period over weeks 3 and 4, Mon Nov 16 to Sun Nov 29.
     const long = newDownPeriod({ today: '2026-11-16', days: 14, declaredAt: AT })
-    expect(bandWeek({ ...base, date: '2026-11-29', phaseWeek: 4, periods: [long] })).toBe(3)
-    expect(bandWeek({ ...base, date: '2026-12-01', phaseWeek: 5, periods: [long] })).toBe(4)
-    expect(bandWeek({ ...base, date: '2026-12-08', phaseWeek: 6, periods: [long] })).toBe(5)
-    // From the Sunday of phase week 2: held at 2, then 3 and 4 before 5.
-    const fromSunday = newDownPeriod({ today: '2026-11-15', days: 14, declaredAt: AT })
-    expect([['2026-12-01', 5], ['2026-12-08', 6], ['2026-12-15', 7]].map(([date, w]) => bandWeek({ ...base, date: date as string, phaseWeek: w as number, periods: [fromSunday] }))).toEqual([3, 4, 5])
-  })
-  it('back-to-back and overlapping rows hold as one stretch, from the first one’s band', () => {
-    const second = newDownPeriod({ today: '2026-11-21', days: 7, declaredAt: AT })
-    // P1 then a second from Sat Nov 21 to Fri Nov 27: Mon Nov 23 stays at P1's band 2.
-    expect(bandWeek({ ...base, date: '2026-11-23', phaseWeek: 4, periods: [P1, second] })).toBe(2)
-    expect(bandWeek({ ...base, date: '2026-11-30', phaseWeek: 5, periods: [second, P1] })).toBe(3)
-    const overlap = DownPeriod.parse({ id: 'dp-2026-11-16', start: '2026-11-16', plannedEnd: '2026-11-25', declaredAt: AT })
-    expect(bandWeek({ ...base, date: '2026-11-24', phaseWeek: 4, periods: [P1, overlap] })).toBe(2)
-  })
-  it('two periods apart: the second holds where the first left the bands', () => {
-    // P1 (band 2, held through week 3's Monday) leaves the bands a week behind, then Mon Dec 7 for 7 days: band 5 on Dec 7 (the calendar's 6), held through Sun Dec 13.
-    const later = newDownPeriod({ today: '2026-12-07', days: 7, declaredAt: AT })
-    expect(bandWeek({ ...base, date: '2026-12-07', phaseWeek: 6, periods: [P1, later] })).toBe(5)
-    expect(bandWeek({ ...base, date: '2026-12-13', phaseWeek: 6, periods: [P1, later] })).toBe(5)
-    expect(bandWeek({ ...base, date: '2026-12-14', phaseWeek: 7, periods: [P1, later] })).toBe(6)
-    // A period stored ahead of the date changes nothing yet.
-    expect(bandWeek({ ...base, date: '2026-11-13', phaseWeek: 2, periods: [later] })).toBe(2)
-  })
-  it('count from the week the phase was entered, never below week 1 or above the calendar’s', () => {
-    expect(bandWeek({ startDate: START, phaseEnteredWeek: 3, date: '2026-11-17', phaseWeek: 1, periods: [P1] })).toBe(1)
-    expect(bandWeek({ startDate: START, phaseEnteredWeek: 2, date: '2026-11-16', phaseWeek: 2, periods: [P1] })).toBe(1)
-    expect(bandWeek({ ...base, date: '2026-11-15', phaseWeek: 1, periods: [P1] })).toBe(1)
+    expect(pauseOn('2026-11-24', [long])).toMatchObject({ until: '2026-11-29', day: 9, of: 14 })
+    expect(pausedNote({ untilWords: 'Sunday Nov 29' })).toBe('Down period: progression paused until Sunday Nov 29.')
+    expect([2, 3, 4, 5].map((w) => weekHeld(START, w, [long]))).toEqual([false, true, true, false])
+    expect(isPaused('2026-11-30', [long])).toBe(false)
   })
 })
 
@@ -192,18 +156,5 @@ describe('extending, ending and keeping it going', () => {
     expect(resumeProblem([ended], P1.id, '2026-11-18')).toBe('Only a down period ended today can be kept going.')
     expect(resumeProblem([P1], P1.id, '2026-11-17')).toBe('Only a down period ended today can be kept going.')
     expect(resumed(ended)).toEqual(P1)
-  })
-})
-
-describe('bandHeldNote (why the bands sit behind the calendar)', () => {
-  it('says nothing when the band is the calendar\'s', () => {
-    expect(bandHeldNote({ date: '2026-11-16', calendarPhaseWeek: 3, band: 3, periods: [P1] })).toBeNull()
-  })
-  it('inside a period, gives the pause and its last day', () => {
-    expect(bandHeldNote({ date: '2026-11-16', calendarPhaseWeek: 3, band: 2, periods: [P1] })).toBe('Down period: progression paused until Friday Nov 20.')
-  })
-  it('after a period, says how far behind the calendar the bands run', () => {
-    expect(bandHeldNote({ date: '2026-11-30', calendarPhaseWeek: 5, band: 4, periods: [P1] })).toBe('After the down period, the phase-week work runs 1 week behind the calendar.')
-    expect(bandHeldNote({ date: '2026-11-30', calendarPhaseWeek: 5, band: 3, periods: [P1] })).toBe('After the down period, the phase-week work runs 2 weeks behind the calendar.')
   })
 })

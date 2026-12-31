@@ -701,7 +701,7 @@ describe('errorWords', () => {
   })
 })
 
-describe('a down period in the run logger (Batch E, PROGRAM-QUESTIONS 183, 188)', () => {
+describe('a down period in the run logger (Batch E, PROGRAM-QUESTIONS 183)', () => {
   const P1 = { id: 'dp-2026-11-14', start: '2026-11-14', plannedEnd: '2026-11-20', declaredAt: '2026-11-14T13:00:00.000Z' }
   it('a run logged into a held week sees the held target, and says why', () => {
     const view = formView({ ...base, today: '2026-11-18', history: history({ downPeriods: [P1] }) })
@@ -710,14 +710,21 @@ describe('a down period in the run logger (Batch E, PROGRAM-QUESTIONS 183, 188)'
     expect(view.suggestion?.miles).toBe(3.25)
     expect(formView({ ...base, today: '2026-11-18' }).summary.target.target).toBe(12)
   })
-  it('the tempo waits while a period holds the band; the day after, it doesn’t', () => {
-    // Phase 3 entered in week 8: phase week 3 starts Mon Jan 4. A period from Sat Jan 2 holds Friday Jan 8 in phase week 2.
+  it('the tempo comes on the calendar’s week inside a period, while the week’s target still holds (Nov 17 decision, PROGRAM-QUESTIONS 188)', () => {
+    // Phase 3 entered in week 8: phase week 3 starts Mon Jan 4. A period from Sat Jan 2 covers that Monday and Friday Jan 8.
     const p = { ...P1, id: 'dp-2027-01-02', start: '2027-01-02', plannedEnd: '2027-01-08' }
     const clean = check('2027-01-08')
     const s = settings({ currentPhase: 3, phaseEnteredWeek: 8 })
-    const held = formView({ ...base, today: '2027-01-08', settings: s, history: history({ downPeriods: [p], morningChecks: [clean] }) })
+    const paused = formView({ ...base, today: '2027-01-08', settings: s, history: history({ downPeriods: [p], morningChecks: [clean] }) })
     const free = formView({ ...base, today: '2027-01-08', settings: s, history: history({ morningChecks: [clean] }) })
-    expect(held.suggestion?.tempo).toBe(false)
-    expect(free.suggestion?.tempo).toBe(true)
+    expect(free.suggestion).toMatchObject({ tempo: true, reasons: ['carry a 2 × 5 min comfortably-hard segment with 3 min easy between'] })
+    expect(paused.suggestion).toMatchObject({ tempo: true, reasons: free.suggestion?.reasons })
+    // The run target is not a band: week 10's Monday is covered, so it holds at week 9's 16, not the plan's 17.
+    expect(paused.summary.target).toMatchObject({ target: 16, capped: true, reason: 'down period: held at last week’s 16 miles' })
+    expect(free.summary.target.target).toBe(17)
+    // A run logged late for a day after the period reads the same week as with none.
+    const after = (h: Partial<HistoryLike>) => formView({ ...base, today: '2027-01-15', settings: s, history: history({ morningChecks: [check('2027-01-15')], ...h }) }).suggestion
+    expect(after({ downPeriods: [p] })?.tempo).toBe(true)
+    expect(after({ downPeriods: [p] })?.reasons).toEqual(after({})?.reasons)
   })
 })

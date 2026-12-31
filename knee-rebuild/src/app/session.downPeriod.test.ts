@@ -4,12 +4,14 @@ import type { History } from '../db/repo.ts'
 import { program, templateFor } from '../program/program.ts'
 import { endedEarly, newDownPeriod } from '../rules/downPeriod.ts'
 import { DEFAULT_KIT, Settings, type DownPeriod, type MorningCheck, type SetLog, type Workout } from '../schema/index.ts'
-import { phaseWeekFor, planSession, sessionBandWeek, sessionExtensions, type Gym } from './session.ts'
+import { phaseWeekFor, planSession, sessionExtensions, type Gym } from './session.ts'
 
 /*
  * A down period through the real program (Batch E, PROGRAM-QUESTIONS 181 to 188): the pause enters
  * planSession by the day planned (Today's, the runner's workout date, the Preview's, the Morning
- * check's next session), and the phase-week bands hold at the one the period began in.
+ * check's next session). The phase-week bands are not held (Shawn's Nov 17 decision, "Nothing
+ * should freeze progression"): a day's slots and its extra-time pool are the calendar's, inside a
+ * period and after it, while the loads still pause.
  */
 
 const home: Gym = { location: homeLocation(200, program.planetFitness, '2026-11-02', program.equipmentListVersion), kit: DEFAULT_KIT }
@@ -92,7 +94,7 @@ describe('the pause enters planSession by the day planned', () => {
   })
 })
 
-describe('the phase-week bands hold while a period lasts (PROGRAM-QUESTIONS 188)', () => {
+describe('the phase-week bands follow the calendar through a down period (Nov 17 decision, PROGRAM-QUESTIONS 188)', () => {
   // Phase 3 entered in week 8 (Mon Dec 21): its phase week 3 starts Mon Jan 4, 2027, when the single-leg plyo arrives.
   const settings = settingsIn(3, 8)
   const empty: History = { workouts: [], setLogs: [], morningChecks: [], runs: [], gateTests: [], sessionMoves: [] }
@@ -100,43 +102,98 @@ describe('the phase-week bands hold while a period lasts (PROGRAM-QUESTIONS 188)
     planSession({ template: templateFor(3, 'A'), week, settings, history: h, gym: home, before })
       .map((p) => p.slot.id)
       .filter((id) => id.includes('plyo'))
+  const twoLegged = ['p3a-plyo-1', 'p3a-plyo-2', 'p3a-plyo-3']
+  const singleLeg = ['p3a-plyo-4', 'p3a-plyo-5', 'p3a-plyo-6', 'p3a-plyo-7']
+  const third = ['p3a-plyo-8', 'p3a-plyo-9', 'p3a-plyo-10', 'p3a-plyo-11']
+  /** P5: Sat Jan 2 to Fri Jan 8, 2027, over the Monday phase week 3 starts on. */
   const p5 = newDownPeriod({ today: '2027-01-02', days: 7, declaredAt: AT })
 
-  it('a period from phase week 2 keeps phase week 3’s session on the two-legged plyo', () => {
-    expect(plyo(empty, '2027-01-05')).toEqual(['p3a-plyo-4', 'p3a-plyo-5', 'p3a-plyo-6', 'p3a-plyo-7'])
-    expect(plyo({ ...empty, downPeriods: [p5] }, '2027-01-05')).toEqual(['p3a-plyo-1', 'p3a-plyo-2', 'p3a-plyo-3'])
-    // It held phase week 3's Monday, so the single-leg band waits for the next Monday, Jan 11, not the day after it ends.
-    expect(plyo({ ...empty, downPeriods: [p5] }, '2027-01-09')).toEqual(['p3a-plyo-1', 'p3a-plyo-2', 'p3a-plyo-3'])
-    expect(plyo({ ...empty, downPeriods: [p5] }, '2027-01-12', 11)).toEqual(['p3a-plyo-4', 'p3a-plyo-5', 'p3a-plyo-6', 'p3a-plyo-7'])
+  it('a period over a band boundary: the single-leg plyo arrives on the calendar’s week, inside the period and after it', () => {
+    const h = { ...empty, downPeriods: [p5] }
+    // Sat Jan 2, the day it is declared, is still phase week 2.
+    expect(plyo(h, '2027-01-02', 9)).toEqual(twoLegged)
+    // Tue Jan 5 and Sat Jan 9 are phase week 3 on the calendar: the period delays nothing.
+    for (const [date, week] of [['2027-01-05', 10], ['2027-01-08', 10], ['2027-01-09', 10], ['2027-01-12', 11]] as const) {
+      expect(plyo(h, date, week), date).toEqual(singleLeg)
+      expect(plyo(h, date, week), date).toEqual(plyo(empty, date, week))
+    }
   })
 
-  it('a 14-day period over phase weeks 3 and 4 resumes the single-leg band before the repeat hops and cuts', () => {
-    const third = ['p3a-plyo-8', 'p3a-plyo-9', 'p3a-plyo-10', 'p3a-plyo-11']
-    const singleLeg = ['p3a-plyo-4', 'p3a-plyo-5', 'p3a-plyo-6', 'p3a-plyo-7']
-    // Without a period, Tue Jan 19 (week 12, phase week 5) runs the third band.
-    expect(plyo(empty, '2027-01-19', 12)).toEqual(third)
-    // From Mon Jan 4 (phase week 3) or Sun Jan 3 (phase week 2), 14 days: the first A after it runs the single-leg band.
+  it('a 14-day period over phase weeks 3 and 4 delays nothing band-driven: the third band runs from phase week 5', () => {
+    // From Mon Jan 4 (phase week 3) or Sun Jan 3 (phase week 2), 14 days.
     for (const start of ['2027-01-04', '2027-01-03']) {
       const long = { ...empty, downPeriods: [newDownPeriod({ today: start, days: 14, declaredAt: AT })] }
-      expect(plyo(long, '2027-01-19', 12)).toEqual(singleLeg)
-      expect(plyo(long, '2027-01-19', 12).some((id) => ['p3a-plyo-9', 'p3a-plyo-10', 'p3a-plyo-11'].includes(id))).toBe(false)
+      // Inside it, phase weeks 3 and 4 run the single-leg band.
+      expect(plyo(long, '2027-01-05', 10), start).toEqual(singleLeg)
+      expect(plyo(long, '2027-01-12', 11), start).toEqual(singleLeg)
+      // Tue Jan 19 (week 12, phase week 5), the first A after it, runs the repeat hops and the 45° cuts, as with no period.
+      expect(plyo(long, '2027-01-19', 12), start).toEqual(third)
+      expect(plyo(long, '2027-01-26', 13), start).toEqual(third)
     }
-    // From the Monday, band week 3 ran inside it, so week 4 runs after it and the third band comes a week later (Jan 26).
-    const fromMonday = { ...empty, downPeriods: [newDownPeriod({ today: '2027-01-04', days: 14, declaredAt: AT })] }
-    expect(plyo(fromMonday, '2027-01-26', 13)).toEqual(third)
-    // From the Sunday, the bands were held at week 2: weeks 3 and 4 both run after it, the third band from Feb 2.
-    const fromSunday = { ...empty, downPeriods: [newDownPeriod({ today: '2027-01-03', days: 14, declaredAt: AT })] }
-    expect(plyo(fromSunday, '2027-01-26', 13)).toEqual(singleLeg)
-    expect(plyo(fromSunday, '2027-02-02', 14)).toEqual(third)
+    expect(plyo(empty, '2027-01-19', 12)).toEqual(third)
   })
 
-  it('the extra-time pool and the Summary’s band read the same week', () => {
+  it('every day’s slots are the same with and without a period, whatever the rows (overlapping, back to back, ended early)', () => {
+    const rows: DownPeriod[] = [
+      p5,
+      newDownPeriod({ today: '2027-01-09', days: 14, declaredAt: AT }),
+      endedEarly(newDownPeriod({ today: '2026-12-26', days: 7, declaredAt: AT }), '2026-12-28'),
+    ]
+    for (const [date, week] of [['2026-12-22', 8], ['2026-12-29', 9], ['2027-01-05', 10], ['2027-01-12', 11], ['2027-01-19', 12], ['2027-01-26', 13], ['2027-02-02', 14]] as const) {
+      const ids = (h: History) => planSession({ template: templateFor(3, 'A'), week, settings, history: h, gym: home, before: date }).map((p) => p.slot.id)
+      expect(ids({ ...empty, downPeriods: rows }), date).toEqual(ids(empty))
+    }
+  })
+
+  it('the extra-time pool and the week of the phase read the calendar, period or not', () => {
     const h = { ...empty, downPeriods: [p5] }
-    expect(phaseWeekFor(10, settings, h, '2027-01-05')).toBe(2)
-    expect(phaseWeekFor(10, settings, h)).toBe(3)
-    expect(sessionExtensions(templateFor(3, 'A'), h, settings, 10, '2027-01-05')).toEqual(sessionExtensions(templateFor(3, 'A'), empty, settings, 9))
-    expect(sessionBandWeek({ phase: 3, week: 10, date: '2027-01-05' }, settings, h)).toBe(2)
-    expect(sessionBandWeek({ phase: 3, week: 10, date: '2027-01-05' }, settings, empty)).toBe(3)
-    expect(sessionBandWeek({ phase: 2, week: 10, date: '2027-01-05' }, settings, h)).toBeNull()
+    expect(phaseWeekFor(10, settings)).toBe(3)
+    expect(phaseWeekFor(9, settings)).toBe(2)
+    // Before the phase's own week (a late log), week 1.
+    expect(phaseWeekFor(7, settings)).toBe(1)
+    // The pool takes the program week and no date, so no period can reach it. (The seed's pool is the same in every
+    // week of a phase: its banded slots are plyo and prep, which the pool leaves out; src/rules/extensions.test.ts
+    // holds the week band on a made-up template.)
+    expect(sessionExtensions(templateFor(3, 'A'), h, settings, 10)).toEqual(sessionExtensions(templateFor(3, 'A'), empty, settings, 10))
+    expect(sessionExtensions.length).toBe(4)
+  })
+})
+
+describe('the bands move, the loads still pause (what the Nov 17 decision did not change)', () => {
+  // Phase 3 entered in week 5 (Mon Nov 30): its phase week 3 is week 7, from Mon Dec 14. Not a deload week.
+  const settings = settingsIn(3, 5)
+  const a = (date: string, week: number): Workout => ({ id: `${date}-p3-a`, date, templateId: 'p3-a', phase: 3, week, isDeload: false, status: 'finished' })
+  const press = (w: Workout): SetLog[] =>
+    [1, 2, 3, 4].map((n) => ({ id: `${w.id}:p3a-1:both:${n}`, workoutId: w.id, slotId: 'p3a-1', exerciseId: 'leg-press', setNumber: n, side: 'both', load: 180, loadUnit: 'lb', reps: 8, rpe: 7, painDuring: 1, stopped: false }))
+  const a1 = a('2026-12-01', 5)
+  const a2 = a('2026-12-08', 6)
+  /** The leg press clean twice at the top of its range, 180 lb × 8, on Tue Dec 1 and Tue Dec 8. */
+  const h = (downPeriods: DownPeriod[]): History => ({
+    workouts: [a1, a2],
+    setLogs: [...press(a1), ...press(a2)],
+    morningChecks: ['2026-12-02', '2026-12-09'].map(cleanMorning),
+    runs: [],
+    gateTests: [],
+    sessionMoves: [],
+    downPeriods,
+  })
+  /** Sat Dec 12 to Fri Dec 18: over Mon Dec 14, where phase week 3 starts. */
+  const period = newDownPeriod({ today: '2026-12-12', days: 7, declaredAt: AT })
+  const plan = (periods: DownPeriod[]) => planSession({ template: templateFor(3, 'A'), week: 7, settings, history: h(periods), gym: home, before: '2026-12-15' })
+
+  it('Tue Dec 15, inside the period, in phase week 3: the single-leg band runs and the leg press repeats 180 × 8', () => {
+    const paused = plan([period])
+    const free = plan([])
+    // The band is the calendar's: the same slots as with no period.
+    expect(paused.map((p) => p.slot.id)).toEqual(free.map((p) => p.slot.id))
+    expect(paused.map((p) => p.slot.id).filter((id) => id.includes('plyo'))).toEqual(['p3a-plyo-4', 'p3a-plyo-5', 'p3a-plyo-6', 'p3a-plyo-7'])
+    // The load is held: clean twice repeats, and says why.
+    expect(slotOf(free, 'p3a-1')).toMatchObject({ basis: 'progress-load', repsTarget: 6 })
+    expect(slotOf(free, 'p3a-1')?.load).toBeGreaterThan(180)
+    expect(slotOf(paused, 'p3a-1')).toMatchObject({ load: 180, repsTarget: 8, sets: 4, basis: 'paused' })
+    expect(slotOf(paused, 'p3a-1')?.note).toContain('Down period: progression paused until Friday Dec 18.')
+    // A band that arrives inside the period is a first time, which a pause can't make easier (PROGRAM-QUESTIONS 188).
+    expect(slotOf(paused, 'p3a-plyo-4')).toEqual(slotOf(free, 'p3a-plyo-4'))
+    expect(slotOf(paused, 'p3a-plyo-4')?.basis).not.toBe('paused')
   })
 })

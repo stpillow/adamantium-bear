@@ -37,6 +37,7 @@ import {
   type TrainingLoadView,
   type Vo2View,
 } from './Progress.helpers.ts'
+import { RuleCaveat, RuleEvidence } from './program/Evidence.tsx'
 import { LoadChart } from './progress/LoadChart.tsx'
 import { MilesChart } from './progress/MilesChart.tsx'
 import { SymmetryChart } from './progress/SymmetryChart.tsx'
@@ -294,9 +295,12 @@ function MilesSection({ miles }: { miles: MilesView }) {
  * The warning is a word with an arrow, never a color, and plain text (no live region: the history
  * re-reads on every write, and a status line would announce again each time). Metrics phase 2 adds
  * this week's HR load (TRIMP) in words under the warning; the warning reads the RPE load alone, so
- * the two can disagree visibly.
+ * the two can disagree visibly. Since Nov 17 (PROGRAM-QUESTIONS 277) the warning never stands alone:
+ * under it, in every state, a sentence says the ratio behind it is contested in print, and the
+ * section ends with those published critiques, open, and the studies behind the load behind a tap.
+ * Both take the topic only; nothing about the load or the warning reaches them.
  */
-function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
+export function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
   return (
     <section aria-label="Weekly training load" className={SECTION}>
       <h2 className={HEADING}>Weekly training load</h2>
@@ -315,6 +319,7 @@ function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
           {line}
         </p>
       ))}
+      <RuleCaveat topic="training-load" />
       {training.any ? (
         <TrainingLoadChart view={training} />
       ) : (
@@ -322,6 +327,7 @@ function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
       )}
       {training.olderRuns ? <p className="text-small text-on-dark-muted">{training.olderRuns}</p> : null}
       {training.notCounted.length > 0 ? <NotCountedList lines={training.notCounted} /> : null}
+      <RuleEvidence topic="training-load" />
     </section>
   )
 }
@@ -443,9 +449,13 @@ function Vo2FromHealth({ health, readings }: { health: NonNullable<typeof appleH
  * 7. KOOS (Batch A): the five subscale trends in words and numbers, in the style of the VO2 and
  * training-load sections. The scores show HERE ONLY, never on the Gates screen (Shawn, Nov 8),
  * and they inform and change nothing; the form itself is its own screen, a tap away. The due
- * words surface here too, the same line Today carries.
+ * words surface here too, the same line Today carries. Like the load warning, the scores never
+ * stand alone (Nov 17; PROGRAM-QUESTIONS 278c): above them, in every state, a sentence says the
+ * questionnaire is contested in print, and the section ends with those published critiques, open,
+ * and the studies behind it behind a tap. The form's button sits above that list, so the open
+ * papers never push it down the page.
  */
-function KoosSection({ koos }: { koos: KoosView }) {
+export function KoosSection({ koos }: { koos: KoosView }) {
   return (
     <section aria-label="KOOS" className={SECTION}>
       <h2 className={HEADING}>KOOS</h2>
@@ -453,6 +463,7 @@ function KoosSection({ koos }: { koos: KoosView }) {
         The knee in its own words, 42 questions over the last week, scored 0 to 100 per subscale (100 = no problems). It informs; nothing here changes a prescription or a gate.
       </p>
       {koos.due ? <p className="text-body text-on-dark">{koos.due}</p> : null}
+      <RuleCaveat topic="koos" />
       {koos.rows.length > 0 ? (
         <ul className="flex flex-col">
           {koos.rows.map((row) => (
@@ -468,6 +479,7 @@ function KoosSection({ koos }: { koos: KoosView }) {
       <Button wide onClick={() => navigate({ name: 'koos' })}>
         Open the KOOS form
       </Button>
+      <RuleEvidence topic="koos" />
     </section>
   )
 }

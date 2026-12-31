@@ -30,12 +30,16 @@ import { kneeMorning } from './wholeKnee.ts'
  * (b) the readings, the gates, training load, compliance counts, tag counts and the clean-days count
  *     come out identical with and without periods, and a plan for a day outside every period too;
  * (c) the pause can only ever make a prescription, a placement or a week's target equal or lower,
- *     never higher, over every seed slot and exercise.
+ *     never higher, over every seed slot and exercise;
+ * (d) the phase-week bands follow the calendar (Shawn's Nov 17 decision, "Nothing should freeze
+ *     progression"; PROGRAM-QUESTIONS 188): the slots a day runs are the same with and without
+ *     periods, inside one and after it, over every seed session, and no app source names a held
+ *     band. The loads, the run target and Advance still wait: (c), and the tests named there.
  */
 
 const sources = import.meta.glob<string>('/src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })
 const isTest = (path: string) => /\.test\.tsx?$/.test(path)
-const mentions = (source: string) => /downPeriod|DownPeriod|pauseOn|isPaused|weekHeld|[bB]andWeek|pausedNote|pauseDate/.test(source)
+const mentions = (source: string) => /downPeriod|DownPeriod|pauseOn|isPaused|weekHeld|pausedNote|pauseDate/.test(source)
 
 /** Every app source (tests are exempt, as in morningTags.guard) that may mention a down period. */
 const MENTIONS: readonly string[] = [
@@ -50,7 +54,6 @@ const MENTIONS: readonly string[] = [
   '/src/app/session.ts',
   '/src/db/db.ts',
   '/src/db/repo.ts',
-  '/src/db/hooks.ts',
   '/src/db/backup.ts',
   '/src/screens/Today.helpers.ts',
   '/src/screens/Today.tsx',
@@ -60,16 +63,10 @@ const MENTIONS: readonly string[] = [
   '/src/screens/Progress.helpers.ts',
   '/src/screens/Progress.tsx',
   '/src/screens/Preview.helpers.ts',
-  '/src/screens/Program.helpers.ts',
-  '/src/screens/Program.tsx',
-  '/src/screens/LocationEditor.helpers.ts',
-  '/src/screens/LocationEditor.tsx',
   '/src/screens/Preview.tsx',
   '/src/screens/RunLogger.helpers.ts',
   // NextTime's pause day (Batch E) moved here with M-U3's mode-taking helpers.
   '/src/screens/MorningCheck.helpers.ts',
-  // The Summary's phase week (`sessionBandWeek`) moved into the mode-taking helper with M-U3.
-  '/src/screens/SessionRunner.helpers.ts',
   '/src/screens/Settings.helpers.ts',
   // The import section, shared by Settings and first run since M-U1: a standing period stays through an import.
   '/src/screens/settings/parts.tsx',
@@ -90,7 +87,9 @@ const NEVER: readonly string[] = [
   '/src/rules/lateCheck.ts',
   '/src/rules/morningTags.ts',
   '/src/rules/progress.ts',
+  // The phase-week bands and the extra-time pool: the calendar's, never a period's (Nov 17 decision).
   '/src/rules/session.ts',
+  '/src/rules/extensions.ts',
 ]
 
 describe('who may mention a down period', () => {
@@ -106,7 +105,7 @@ describe('who may mention a down period', () => {
     }
   })
 
-  it('the readings, history, gates, load, compliance, the whole knee, the red flag, deloads, the window, late checks and tags never do', () => {
+  it('the readings, history, gates, load, compliance, the whole knee, the red flag, deloads, the window, late checks, tags and the phase-week bands never do', () => {
     for (const path of NEVER) expect(mentions(sources[path] ?? ''), path).toBe(false)
   })
 
@@ -324,5 +323,50 @@ describe('the pause never makes anything harder', () => {
       }
     }
     expect(pauseOn('2026-11-17', PERIODS)?.until).toBe('2026-11-20')
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// (d) The bands follow the calendar
+
+describe('the phase-week bands follow the calendar (Nov 17 decision, PROGRAM-QUESTIONS 188)', () => {
+  it('no app source names a held band, and the rule never reads the week of the phase', () => {
+    for (const [path, source] of Object.entries(sources)) {
+      if (isTest(path)) continue
+      expect(/[bB]andWeek|bandHeldNote|bandNote|calendarPhaseWeek|behind the calendar|no tempo this week/.test(source), `${path} names a held band`).toBe(false)
+    }
+    expect(/phaseWeek|phaseEnteredWeek|weekOf\b/.test(sources['/src/rules/downPeriod.ts'] ?? 'phaseWeek')).toBe(false)
+  })
+
+  it('every seed session runs the same slots with and without periods, on days inside one, at a band boundary and after it', () => {
+    // Each phase entered in week 2 (Mon Nov 9), so its phase weeks 2 to 6 start Nov 16, 23, 30, Dec 7 and 14: the snap-downs come in Phase 2's
+    // week 3, Phase 3's plyo bands change in weeks 3 and 5.
+    const rows: DownPeriod[][] = [
+      [newDownPeriod({ today: '2026-11-14', days: 14, declaredAt: AT })],
+      [newDownPeriod({ today: '2026-11-21', days: 3, declaredAt: AT }), newDownPeriod({ today: '2026-11-24', days: 14, declaredAt: AT })],
+      [endedEarly(newDownPeriod({ today: '2026-11-20', days: 10, declaredAt: AT }), '2026-11-23'), newDownPeriod({ today: '2026-12-05', days: 7, declaredAt: AT })],
+    ]
+    const empty: History = { workouts: [], setLogs: [], morningChecks: [], runs: [], gateTests: [], sessionMoves: [] }
+    let inside = 0
+    let changed = 0
+    for (const template of program.templates) {
+      const phased = Settings.parse({ ...settings, currentPhase: template.phase, phaseEnteredWeek: 2 })
+      let last: string | null = null
+      for (let day = 0; day < 49; day++) {
+        const before = addDays('2026-11-09', day)
+        const week = 2 + Math.floor(day / 7)
+        const ids = (h: History) => planSession({ template, week, settings: phased, history: h, gym, before }).map((p) => p.slot.id)
+        const plain = ids(empty)
+        if (last !== null && plain.join() !== last) changed += 1
+        last = plain.join()
+        for (const periods of rows) {
+          if (pauseOn(before, periods)) inside += 1
+          expect(ids({ ...empty, downPeriods: periods }), `${template.id} ${before}`).toEqual(plain)
+        }
+      }
+    }
+    // The grid is not empty: days inside a period were planned, and the seed's bands did change along the way.
+    expect(inside).toBeGreaterThan(300)
+    expect(changed).toBeGreaterThanOrEqual(4)
   })
 })

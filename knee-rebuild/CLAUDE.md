@@ -49,7 +49,7 @@ knee-rebuild/
   PROMPT.md  PLAN.md  PROGRAM-QUESTIONS.md  CLAUDE.md
   docs/program.md          the program (source of truth for training content), images in docs/media/
   data/program.json        seed data transcribed by hand from docs/program.md; validated by src/schema/program.test.ts
-  data/evidence.json       hand-curated citations (Batch F), validated by src/schema/evidence.test.ts; evidence.notes.json holds the curator's notes, read by scripts only
+  data/evidence.json       hand-curated citations (Batch F) and the published critiques of the load ratio and of KOOS that Progress always shows (Nov 17), validated by src/schema/evidence.test.ts; evidence.notes.json holds the curator's notes, read by scripts only
   scripts/program.ts       prints a session (npm run program)
   scripts/evidence.ts      the monthly evidence digest, dev-only (npm run evidence, docs/evidence-digest.md)
   scripts/accounts.ts      dev-time account admin (npm run accounts, docs/accounts.md); scripts/bundleCheck.ts (rules in bundleCheck.lib.ts) runs after every build
@@ -60,7 +60,7 @@ knee-rebuild/
     rules/                 the engine: calendar, reading, unilateral, prescription, mileage, gates, redFlags, history; pure functions + tests, nothing else decides anything
     schema/                Zod schemas for the domain model (enums, program, logs)
     program/               the validated seed and lookups (exerciseById, templateFor, nominalPhaseForWeek)
-    evidence/              the validated citation list and its lookups, read only by the Evidence helpers; never by src/rules
+    evidence/              the validated citation list and its lookups, read only by the Evidence helpers (Program, Gates and Progress draw them); never by src/rules
     db/                    Dexie database and versions
     app/                   the shell's own plumbing: router, session planner, the account and Strava clients (every call with a deadline), update.ts (when an open app looks for a new version)
     screens/               Today, Session runner, Morning check, Run logger, Week, Progress, Gates, Program, Settings (M3+)

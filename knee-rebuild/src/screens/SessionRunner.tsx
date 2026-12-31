@@ -13,6 +13,7 @@ import { Screen } from '../components/Screen.tsx'
 import { useHistory, useLocation, useLocations, useSetsFor, useSettings, useWorkout } from '../db/hooks.ts'
 import { deleteSet, deleteWorkout, markOff, setActiveLocation, setDumbbellMax, setPresent, setWorkoutLocation, readWindow, SWAP_KEY_PREFIX, updateWorkout, upsertSet, writeWindow, type History } from '../db/repo.ts'
 import { exerciseById } from '../program/program.ts'
+import { sessionPhaseWeek } from '../rules/compliance.ts'
 import { effectiveSlot } from '../rules/effectiveSlot.ts'
 import { gymLocked, listedLocations, locationIdOf } from '../rules/locations.ts'
 import { loggedPain, painRewriteAllowed, type Draft } from '../rules/prefill.ts'
@@ -27,7 +28,7 @@ import { GymLine } from './session/GymLine.tsx'
 import type { GymAction, RackAsk } from './session/GymNotes.tsx'
 import { SlotList } from './session/SlotList.tsx'
 import { Summary } from './session/Summary.tsx'
-import { windowWords } from './Window.helpers.ts'
+import { fittedWords, windowWords } from './Window.helpers.ts'
 import {
   buildSet,
   cardModel,
@@ -62,7 +63,6 @@ import {
   standingMarkFor,
   staleStoredSwaps,
   stopReasonLabel,
-  summaryPhaseWeek,
   summaryTemplateFor,
   swapChoices,
   swapPick,
@@ -162,7 +162,7 @@ export function SessionRunner({ workoutId }: { workoutId: string }) {
           template={summaryTemplate}
           sets={sets}
           injuredSide={settings.injuredSide}
-          phaseWeek={summaryPhaseWeek(mode, workout, settings, history)}
+          phaseWeek={sessionPhaseWeek(workout, settings)}
           checkLine={summaryCheckLine({ mode, workout, today, startDate: settings.startDate, history })}
           timing={{
             workout,
@@ -654,7 +654,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
           lines={windowWords(fit, minutes, ownCount, (slotId) => everySlot.find((rs) => rs.plan.slot.id === slotId)?.plan.exercise.name ?? slotId, warmParts)}
         />
       ) : minutes !== null ? (
-        <p className="text-small text-on-dark-dim">{`${fit.added.length > 0 ? `Fitted to ${minutes} min: all ${ownCount} exercises, and ${fit.added.length} added.` : `Fitted to ${minutes} min: ${fit.keep.length} of ${ownCount} exercises.`}`}</p>
+        <p className="text-small text-on-dark-dim">{fittedWords(fit, minutes, ownCount)}</p>
       ) : null}
       {redFlagRunnerLine(mode, settings) ? <p className="text-body text-on-dark">{redFlagRunnerLine(mode, settings)}</p> : null}
       {staleDay ? (

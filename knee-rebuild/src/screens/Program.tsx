@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useEngineMode } from '../app/mode.ts'
 import { useToday } from '../app/today.ts'
 import { Screen } from '../components/Screen.tsx'
-import { useAddedSlots, useDownPeriods, useProgramOverrides, useSettings } from '../db/hooks.ts'
+import { useAddedSlots, useProgramOverrides, useSettings } from '../db/hooks.ts'
 import { EVIDENCE_LEAD, phasePatterns } from './Evidence.helpers.ts'
 import { REFERENCE_LEAD, VIEW_CHOICES, phaseScreen, programControls, type ProgramView } from './Program.helpers.ts'
 import { Evidence } from './program/Evidence.tsx'
@@ -22,12 +22,11 @@ export function Program() {
   const settings = useSettings()
   const overrides = useProgramOverrides()
   const added = useAddedSlots()
-  const downPeriods = useDownPeriods()
   const today = useToday()
   const { mode } = useEngineMode()
   const [view, setView] = useState<ProgramView>('phase')
 
-  if (settings === undefined || overrides === undefined || added === undefined || downPeriods === undefined) {
+  if (settings === undefined || overrides === undefined || added === undefined) {
     return (
       <Screen title="Program" lead="Opening storage…">
         <p className="text-body text-on-dark-dim">The program loads from the phone.</p>
@@ -42,7 +41,7 @@ export function Program() {
     )
   }
 
-  const screen = phaseScreen(settings, today, overrides, downPeriods, mode)
+  const screen = phaseScreen(settings, today, overrides, mode)
   const { canEdit } = programControls(mode)
   return (
     <Screen title="Program" lead={view === 'phase' ? screen.lead : view === 'reference' ? REFERENCE_LEAD : EVIDENCE_LEAD}>

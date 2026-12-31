@@ -2,12 +2,12 @@ import type { History } from '../db/repo.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
 import { evaluateGate, inWriteOrder, type GateContext, type GateItemResult, type GateResult } from '../rules/gates.ts'
 import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord } from '../rules/history.ts'
-import { onTimeChecks } from '../rules/lateCheck.ts'
 import { weekOf } from '../rules/calendar.ts'
 import { locationOrHome } from '../rules/locations.ts'
 import { withAddedSlots } from '../rules/addedSlots.ts'
 import { applyToTemplate, overridesBySlot } from '../rules/overrides.ts'
 import { advancePhase, advanceWaitsFor, awaitingMorningCheck, loadTestPrefill, phaseEntryWeek, type LoadTestPrefill, type LoadTestSession } from '../rules/progress.ts'
+import { lateCheckOpenFor } from '../rules/lateCheck.ts'
 import { lateFlagNotes, progressionSuspended, stopMessage, type RedFlagState } from '../rules/redFlags.ts'
 import { activeDownPeriod, lastPausedDay } from '../rules/downPeriod.ts'
 import { phaseLogsBothSides, phaseRunsExercise } from '../rules/session.ts'
@@ -73,16 +73,16 @@ export function newGateTestId(stamp: string, key: string, taken: readonly string
  * Everything evaluateGate reads, from what is logged: no field here is typed in on the Gates
  * screen except the tests. The ACL-RSI entries come in explicitly (the calfRaiseExerciseIds
  * pattern), never through History, so the gates rule stays their one rule-level reader
- * (src/rules/aclRsi.guard.test.ts).
+ * (src/rules/aclRsi.guard.test.ts). The sessions are read with every morning check, one logged late
+ * included: for the gates it counts exactly as the same check saved that morning (Shawn, Nov 17;
+ * PROGRAM-QUESTIONS 176).
  */
 export function gateContext(input: { today: IsoDate; settings: Pick<Settings, 'injuredSide'>; history: HistoryLike; aclRsiEntries: readonly AclRsiEntry[] }): GateContext {
   const { today, settings, history } = input
-  // Sessions read with on-time checks only (PROGRAM-QUESTIONS 176): a clean late check clears no gate item.
-  const onTime = onTimeChecks(history.morningChecks)
   return {
     today,
     injuredSide: settings.injuredSide,
-    readings: subjectReadings(attachChecks(history.workouts, history.setLogs, onTime), history.runs, onTime, settings.injuredSide),
+    readings: subjectReadings(attachChecks(history.workouts, history.setLogs, history.morningChecks), history.runs, history.morningChecks, settings.injuredSide),
     gateTests: orderedTests(history.gateTests),
     morningChecks: history.morningChecks,
     runs: history.runs,
@@ -146,13 +146,18 @@ function readingLabel(reading: Pick<SubjectReading, 'kind' | 'id'>, history: Pic
  * (Session A).", as Progress names the last one; and a reading that is hold only because its
  * morning check is still due (awaitingMorningCheck) says so, with what to do: "Saturday Nov 21’s
  * Session A reads hold until its morning check is in; log it to count." The gate still reads it as
- * hold until then (rule 3, PROGRAM-QUESTIONS 109).
+ * hold until then (rule 3, PROGRAM-QUESTIONS 109). An older one whose check was never logged says
+ * that the check can still be logged late, while lateCheckFor allows that morning (lateCheckOpenFor):
+ * since Nov 17 a late check counts here, so the hold is no longer final inside the 14 days
+ * (PROGRAM-QUESTIONS 270). Past them it is a plain hold again.
  */
-export function cleanWeeksWords(detail: string, misses: readonly SubjectReading[], input: { today: IsoDate; history: HistoryLike; templates: ProgramLike['templates'] }): string {
+export function cleanWeeksWords(detail: string, misses: readonly SubjectReading[], input: { today: IsoDate; startDate: IsoDate; history: HistoryLike; templates: ProgramLike['templates'] }): string {
+  const { workouts, runs, morningChecks: checks } = input.history
   const named = misses.map((m) => {
     const label = readingLabel(m, input.history, input.templates)
     const when = dateInWords(m.date)
-    if (awaitingMorningCheck(m, input.history.morningChecks, input.today)) return `${when}’s ${label} reads hold until its morning check is in; log it to count.`
+    if (awaitingMorningCheck(m, checks, input.today)) return `${when}’s ${label} reads hold until its morning check is in; log it to count.`
+    if (lateCheckOpenFor(m, { today: input.today, startDate: input.startDate, workouts, runs, checks }) !== null) return `${when}’s ${label} has no morning check, so it reads hold at best; it can still be logged late from Week.`
     return `${RESULT_WORD[m.result]} on ${when} (${label}).`
   })
   return [detailWords(detail), ...named].join(' ')
@@ -781,8 +786,8 @@ function symmetryEntry(item: GateItem, gate: Gate, history: HistoryLike, records
   }
 }
 
-function itemView(r: GateItemResult, gate: Gate, today: IsoDate, history: HistoryLike, records: readonly WorkoutRecord[], injuredSide: Side, program: ProgramLike, gyms: Gyms): ItemView {
-  const detail = r.misses && r.misses.length > 0 ? cleanWeeksWords(r.detail, r.misses, { today, history, templates: program.templates }) : detailWords(r.detail)
+function itemView(r: GateItemResult, gate: Gate, today: IsoDate, startDate: IsoDate, history: HistoryLike, records: readonly WorkoutRecord[], injuredSide: Side, program: ProgramLike, gyms: Gyms): ItemView {
+  const detail = r.misses && r.misses.length > 0 ? cleanWeeksWords(r.detail, r.misses, { today, startDate, history, templates: program.templates }) : detailWords(r.detail)
   const base: ItemBase = { item: r.item, pass: r.pass, ...stateWords(r.pass), detail }
   if (r.item.evaluator === 'manual') return { ...base, kind: 'manual' }
   if (r.item.evaluator === 'symmetry') return { ...base, kind: 'symmetry', entry: symmetryEntry(r.item, gate, history, records, injuredSide, program, gyms) }
@@ -835,7 +840,7 @@ export function gatesView(input: { mode: EngineMode; today: IsoDate; settings: S
     gate,
     result,
     countLine: passCountWords(result),
-    items: result.items.map((r) => itemView(r, gate, today, history, records, settings.injuredSide, program, gyms)),
+    items: result.items.map((r) => itemView(r, gate, today, settings.startDate, history, records, settings.injuredSide, program, gyms)),
     advance: advanceState(
       result,
       settings.redFlag,

@@ -96,13 +96,10 @@ export function suggestRun(input: {
   /** Miles already logged this week, swaps excluded. */
   milesSoFar: number
   currentPhase: number
+  /** The calendar's week of the phase; a down period never holds it (Nov 17 decision, PROGRAM-QUESTIONS 188). */
   phaseWeek: number
   /** Today's morning reading, or null when no check was logged today (the miles stand; the hard parts wait). */
   morning: ReadingResult | null
-  /** The calendar's phase week, when a down period holds `phaseWeek` behind it (Batch E). */
-  calendarPhaseWeek?: number
-  /** Why the band is held (`bandHeldNote`), said when it costs the tempo. */
-  bandNote?: string | null
 }): RunSuggestion | null {
   const type = runTypeFor(input.session)
   if (!type) return null
@@ -143,7 +140,6 @@ export function suggestRun(input: {
   }
   if (strides) reasons.push('finish with 4 × 15 s strides building to about 85%, full walk-back between')
   if (tempo) reasons.push('carry a 2 × 5 min comfortably-hard segment with 3 min easy between')
-  if (type === 'long' && phase3 && !plannedTempo && input.bandNote && (input.calendarPhaseWeek ?? 0) >= 3) reasons.push(`no tempo this week: ${input.bandNote}`)
   if (fasterAllowed) reasons.push('one faster effort is allowed today')
   return { type, miles, headline: runHeadline(swapSuggested, miles, tempo || fasterAllowed), strides, tempo, fasterAllowed, swapSuggested, reasons }
 }

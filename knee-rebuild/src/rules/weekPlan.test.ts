@@ -119,16 +119,17 @@ describe('suggestRun', () => {
   })
 })
 
-describe('suggestRun with the bands held by a down period', () => {
+describe('suggestRun reads the phase week it is given, the calendar’s (Nov 17 decision, PROGRAM-QUESTIONS 188, 190)', () => {
   const base = { week: 9, target: 12, milesSoFar: 0, currentPhase: 3, morning: 'clean' as const, session: 'run:long' as const }
-  it('says why the tempo is missing when the calendar would have it', () => {
-    const r = suggestRun({ ...base, phaseWeek: 2, calendarPhaseWeek: 3, bandNote: 'Down period: progression paused until Friday Jan 8.' })
-    expect(r?.tempo).toBe(false)
-    expect(r?.reasons).toContain('no tempo this week: Down period: progression paused until Friday Jan 8.')
+  it('the tempo comes with Phase 3’s week 3, and never before it', () => {
+    expect(suggestRun({ ...base, phaseWeek: 3 })).toMatchObject({ tempo: true, reasons: ['carry a 2 × 5 min comfortably-hard segment with 3 min easy between'] })
+    expect(suggestRun({ ...base, phaseWeek: 2 })).toMatchObject({ tempo: false, fasterAllowed: true, reasons: ['one faster effort is allowed today'] })
   })
-  it('says nothing extra when the calendar would not have the tempo either, or the band is the calendar\'s', () => {
-    expect(suggestRun({ ...base, phaseWeek: 1, calendarPhaseWeek: 2, bandNote: 'x' })?.reasons.some((x) => x.startsWith('no tempo'))).toBe(false)
-    expect(suggestRun({ ...base, phaseWeek: 3, calendarPhaseWeek: 3, bandNote: null })?.tempo).toBe(true)
+  it('no down period reaches it: nothing a caller passes makes it say the tempo is held', () => {
+    // What Today and the run logger passed while a period held the bands (before Nov 17).
+    const stale = { ...base, phaseWeek: 2, calendarPhaseWeek: 3, bandNote: 'Down period: progression paused until Friday Jan 8.' }
+    expect(suggestRun(stale)).toEqual(suggestRun({ ...base, phaseWeek: 2 }))
+    expect(suggestRun(stale)?.reasons.join(' ')).not.toMatch(/no tempo|down period|behind the calendar/i)
   })
 })
 

@@ -1,5 +1,5 @@
 import { DOWN_PERIOD_MAX_DAYS, DOWN_PERIOD_MIN_DAYS, type DownPeriod, type IsoDate, type IsoDateTime } from '../schema/index.ts'
-import { addDays, daysBetween, weekOf } from './calendar.ts'
+import { addDays, daysBetween } from './calendar.ts'
 import { shortDateWords } from './dateWords.ts'
 
 /*
@@ -8,12 +8,15 @@ import { shortDateWords } from './dateWords.ts'
  * knee. While a day is inside one, PROGRESSION PAUSES AND READINGS STAY REAL:
  *
  * - Wherever the engine would step up (clean twice: load, reps, height, range, stage, the slot's
- *   return from its easier version; the week's run target; the phase-week bands that bring the
- *   single-leg plyo, the snap-downs and the tempo), it repeats what is in effect instead and says why.
- *   It is a pause, never a relaxation: hold, back off, deloads, the whole-knee back-off and the red
- *   flag apply exactly as outside one (prescription.ts hooks only its clean-twice branch).
+ *   return from its easier version; the week's run target), it repeats what is in effect instead
+ *   and says why. It is a pause, never a relaxation: hold, back off, deloads, the whole-knee
+ *   back-off and the red flag apply exactly as outside one (prescription.ts hooks only its
+ *   clean-twice branch).
  * - Nothing here reads or writes a reading: a session inside a period is read and stored as normal,
  *   and a clean one counts toward clean twice once the period is over.
+ * - The phase-week bands are not paused (Shawn's Nov 17 decision, "Nothing should freeze
+ *   progression"; PROGRAM-QUESTIONS 188): the single-leg plyo, the snap-downs and the tempo arrive
+ *   on the calendar's week, inside a period and after it. Nothing here knows the week of the phase.
  *
  * The rows come from the `downPeriods` table (src/db/db.ts). A period always starts the day it is
  * declared, runs 3 to 14 days from its start, and pauses through its last paused day: the day it was
@@ -102,66 +105,6 @@ export function standingPeriod(today: IsoDate, periods: readonly DownPeriod[]): 
  */
 export function weekHeld(startDate: IsoDate, week: number, periods: readonly DownPeriod[]): boolean {
   return isPaused(addDays(startDate, (week - 1) * 7), periods)
-}
-
-/** A stretch of paused days: overlapping or back-to-back rows read as one, from the first start to the last paused day. */
-interface Span {
-  start: IsoDate
-  until: IsoDate
-}
-
-/** The rows as stretches of paused days, in order. */
-function pausedSpans(rows: readonly DownPeriod[]): Span[] {
-  const spans: Span[] = []
-  for (const p of [...rows].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))) {
-    const last = spans[spans.length - 1]
-    const until = lastPausedDay(p)
-    if (last !== undefined && p.start <= addDays(last.until, 1)) {
-      if (until > last.until) last.until = until
-    } else {
-      spans.push({ start: p.start, until })
-    }
-  }
-  return spans
-}
-
-/**
- * The phase week a day's slots, extra-time pool and tempo are read in (PROGRAM-QUESTIONS 188): the
- * calendar's, except where a down period paused the bands. Inside one, they stay where they were
- * when it began, so the single-leg plyo, the snap-downs and the tempo never arrive while it lasts.
- * After one, they resume where they stopped, not at the calendar's: one phase week on for each
- * Monday since its last paused day, so a long period never skips a band (a 14-day period over
- * phase weeks 3 and 4 resumes at 4, not 5). The bands step up at the week boundary, as the run
- * target does (`weekHeld`): a period that covers a Monday delays that week's step to the next one.
- * Overlapping or back-to-back rows hold as one stretch, and a later period holds where an earlier
- * one left the bands. Never above the calendar's, never below week 1.
- */
-export function bandWeek(input: { date: IsoDate; phaseWeek: number; startDate: IsoDate; phaseEnteredWeek: number; periods: readonly DownPeriod[] }): number {
-  const { date, startDate, phaseEnteredWeek } = input
-  const clamp = (w: number): number => Math.max(1, Math.min(input.phaseWeek, w))
-  const calendarOn = (d: IsoDate): number => weekOf(d, startDate) - phaseEnteredWeek + 1
-  // The band week the bands may reach on a day after the latest stretch so far; none before the first.
-  let resumeCap: (d: IsoDate) => number = () => Number.POSITIVE_INFINITY
-  for (const span of pausedSpans(input.periods.filter((p) => p.start <= date))) {
-    const held = Math.max(1, Math.min(calendarOn(span.start), resumeCap(span.start)))
-    if (date <= span.until) return clamp(held)
-    const until = span.until
-    resumeCap = (d) => held + weekOf(d, startDate) - weekOf(until, startDate)
-  }
-  return clamp(resumeCap(date))
-}
-
-/**
- * Why the phase-week bands (the tempo among them) sit behind the calendar on a day, in words, or
- * null when they don't: the pause while a period covers the day, else how far behind they run
- * after one (PROGRAM-QUESTIONS 188).
- */
-export function bandHeldNote(input: { date: IsoDate; calendarPhaseWeek: number; band: number; periods: readonly DownPeriod[] }): string | null {
-  const behind = input.calendarPhaseWeek - input.band
-  if (behind <= 0) return null
-  const pause = pauseOn(input.date, input.periods)
-  if (pause) return pausedNote(pause)
-  return `After the down period, the phase-week work runs ${behind} ${behind === 1 ? 'week' : 'weeks'} behind the calendar.`
 }
 
 /** "Down period: progression paused until Friday Nov 20.": what a held prescription, the Preview and a held placement say. */
