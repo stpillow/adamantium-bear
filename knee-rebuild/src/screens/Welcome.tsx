@@ -1,18 +1,21 @@
 import { useEffect, useId, useState } from 'react'
+import { inIosBrowser } from '../app/install.ts'
 import { useEngineMode } from '../app/mode.ts'
-import { backTo, navigate, navigateFrom, replaceRoute } from '../app/router.ts'
+import { backPops, backTo, navigate, navigateFrom, replaceRoute } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { canonicalZone, deviceTimeZone, supportedTimeZones } from '../app/timeZone.ts'
 import { useTodayIn } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
 import { Choice, Note, Section } from '../components/FormParts.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { replaceAll } from '../db/backup.ts'
-import { useLocations } from '../db/hooks.ts'
+import { useLocations, useOnboardingState } from '../db/hooks.ts'
 import { onboard, requestPersistentStorage } from '../db/repo.ts'
 import { comingMonday, todayIn } from '../rules/calendar.ts'
 import { withPresent } from '../rules/locations.ts'
 import type { Backup } from '../rules/backup.ts'
+import { MOVE_LIVE, movedTo } from '../rules/host.ts'
 import { PLANET_FITNESS_LOCATION_ID, type Location } from '../schema/index.ts'
 import { forgetFirstRunDraft, firstRunDraft, keepFirstRunDraft, leaveNotice, takeNotice } from './firstRun.ts'
 import { START_CHOICES, kitAfter, nameCheck, nameCountWords, startWords } from './LocationEditor.helpers.ts'
@@ -20,18 +23,28 @@ import { EquipmentChecklist, KitList, RackPicker } from './location/parts.tsx'
 import { SIDES, checkStartDate, errorWords, sideNote, sideWords, weekLine, zoneOptions, zoneWords } from './Settings.helpers.ts'
 import { ImportSection, StartDatePicker } from './settings/parts.tsx'
 import {
+  DONE_WORDS,
   FIRST_RUN_STEPS,
   IMPORT_NOTE,
+  INSTALL_LABEL,
+  INSTALL_LINES,
+  RESUME_NOTE,
   comingMondayWords,
+  firstIncompleteStep,
   firstRunProblems,
+  inviteNote,
   newFirstRunDraft,
   nextStep,
+  openedFromReady,
   readyLines,
+  resumeWords,
+  showInstall,
   startFailedWords,
   stepProblem,
   stepToShow,
   stepWords,
   withListStart,
+  withRack,
   withZone,
   zoneStepLines,
   type FirstRunDraft,
@@ -50,29 +63,37 @@ export function Welcome({ step, storedZone }: { step: FirstRunStep | undefined; 
   const [device] = useState(deviceTimeZone)
   const [draft, setDraftState] = useState<FirstRunDraft>(() => {
     const zone = storedZone ?? device
-    return firstRunDraft() ?? newFirstRunDraft(todayIn(new Date(), zone), zone, PROGRAM)
+    const todayFor = (z: string) => todayIn(new Date(), z)
+    return firstRunDraft(PROGRAM, todayFor) ?? newFirstRunDraft(todayFor(zone), zone, PROGRAM)
   })
   const today = useTodayIn(draft.zone)
   const locations = useLocations()
+  const state = useOnboardingState()
+  // Not in the iPhone app, which is already installed, nor on a retired address, where the moved
+  // notice says to set up on the new one instead.
+  const [browser] = useState(() => !IS_IOS_APP && inIosBrowser() && movedTo(window.location.hostname, MOVE_LIVE) === null)
   const setDraft = (next: FirstRunDraft) => {
     keepFirstRunDraft(next)
     setDraftState(next)
   }
 
-  if (locations === undefined) {
+  if (locations === undefined || state === undefined) {
     return (
       <Screen title="Set up Knee Rebuild" lead="Opening storage…">
         <p className="text-body text-on-dark-dim">Reading what is on this phone.</p>
       </Screen>
     )
   }
-  if (step === undefined) return <FirstScreen today={today} zone={draft.zone} />
+  if (step === undefined) return <FirstScreen today={today} draft={draft} locations={locations} install={showInstall(browser, state)} />
   return <Step asked={step} draft={draft} setDraft={setDraft} today={today} device={device} locations={locations} />
 }
 
 /** The first screen: Set up this phone, or a backup from another phone, which brings everything and skips the questions. */
-function FirstScreen({ today, zone }: { today: string; zone: string }) {
+function FirstScreen({ today, draft, locations, install }: { today: string; draft: FirstRunDraft; locations: readonly Location[]; install: boolean }) {
   const [notice, setNotice] = useState<string | null>(null)
+  const invite = inviteNote(useEngineMode().reason)
+  // A step passed with Next: setup was started, so go on where it stopped.
+  const resume = draft.seen.length > 0 ? firstIncompleteStep(draft, locations) : null
   useEffect(() => {
     // Reset all data leaves its sentence here, where the app goes once everything is erased.
     const text = takeNotice('welcome')
@@ -99,11 +120,22 @@ function FirstScreen({ today, zone }: { today: string; zone: string }) {
           {notice}
         </p>
       ) : null}
-      <Button variant="primary" wide onClick={() => navigateFrom({ name: 'welcome', step: 'side' }, { name: 'welcome' })}>
-        Set up this phone
+      {install ? (
+        <Section label={INSTALL_LABEL} saved={false} problem={null}>
+          <p className="text-body text-on-dark">{INSTALL_LINES[0]}</p>
+          {INSTALL_LINES.slice(1).map((line) => (
+            <Note key={line}>{line}</Note>
+          ))}
+        </Section>
+      ) : null}
+      <Button variant="primary" wide onClick={() => navigateFrom({ name: 'welcome', step: resume ?? 'side' }, { name: 'welcome' })}>
+        {resume ? resumeWords(resume) : 'Set up this phone'}
       </Button>
+      {resume ? <Note>{RESUME_NOTE}</Note> : null}
+      {/* Under the button, so an account answer arriving late doesn't move it. */}
+      {invite ? <Note>{invite}</Note> : null}
       <Note>{IMPORT_NOTE}</Note>
-      <ImportSection today={today} timeZone={zone} held={null} onReplace={importFile} firstRun />
+      <ImportSection today={today} timeZone={draft.zone} held={null} onReplace={importFile} firstRun />
     </Screen>
   )
 }
@@ -124,6 +156,8 @@ function Step({
   locations: readonly Location[]
 }) {
   const shown = stepToShow(asked, draft, locations)
+  // Read in render: `navigateFrom` writes it before the hashchange that renders the step, and the browser keeps it over a reload.
+  const fromReady = shown === asked && openedFromReady(shown, draft, backPops(window.history.state, { name: 'welcome', step: 'ready' }))
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -139,7 +173,8 @@ function Step({
   const words = stepWords(shown)
   const index = FIRST_RUN_STEPS.indexOf(shown)
   // A step reached with Next steps back through history, so the back gesture after it doesn't land on
-  // the same step again; one reached by a link, a redirect or Change replaces itself in place.
+  // the same step again; one reached by a link or a redirect replaces itself in place. Change records
+  // Ready under the step, and its way back is Done.
   const back = () => backTo(index === 0 ? { name: 'welcome' } : { name: 'welcome', step: FIRST_RUN_STEPS[index - 1] ?? 'side' })
   const change = (next: FirstRunDraft) => {
     setProblem(null)
@@ -154,6 +189,10 @@ function Step({
       return
     }
     setDraft({ ...draft, seen: draft.seen.includes(shown) ? draft.seen : [...draft.seen, shown] })
+    if (fromReady) {
+      backTo({ name: 'welcome', step: 'ready' })
+      return
+    }
     const following = nextStep(shown)
     if (following) navigateFrom({ name: 'welcome', step: following }, { name: 'welcome', step: shown })
   }
@@ -192,7 +231,7 @@ function Step({
         ? readyLines(draft, today, PROGRAM.equipment, storedHome).map((line) => (
             <div key={line.step} className="flex items-start justify-between gap-3 border-t border-on-dark-faint pt-3">
               <p className="min-w-0 text-body text-on-dark wrap-anywhere">{line.text}</p>
-              <Button variant="quiet" className="shrink-0" onClick={() => navigate({ name: 'welcome', step: line.step })}>
+              <Button variant="quiet" className="shrink-0" onClick={() => navigateFrom({ name: 'welcome', step: line.step }, { name: 'welcome', step: 'ready' })}>
                 Change
               </Button>
             </div>
@@ -209,12 +248,14 @@ function Step({
         </Button>
       ) : (
         <Button variant="primary" wide onClick={next}>
-          {words.next}
+          {fromReady ? DONE_WORDS : words.next}
         </Button>
       )}
-      <Button variant="quiet" wide disabled={busy} onClick={back}>
-        Back
-      </Button>
+      {fromReady ? null : (
+        <Button variant="quiet" wide disabled={busy} onClick={back}>
+          Back
+        </Button>
+      )}
     </Screen>
   )
 }
@@ -304,7 +345,7 @@ function GymStep({ draft, change, storedHome }: StepProps & { storedHome: Locati
         ) : null}
       </Section>
       <Section label="Dumbbells" saved={false} problem={null}>
-        <RackPicker value={draft.home.dumbbellMaxLb} onChange={(lb) => change({ ...draft, home: { ...draft.home, dumbbellMaxLb: lb } })} />
+        <RackPicker value={draft.rackPicked ? draft.home.dumbbellMaxLb : null} onChange={(lb) => change(withRack(draft, lb))} />
       </Section>
     </>
   )

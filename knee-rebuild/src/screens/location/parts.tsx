@@ -16,8 +16,11 @@ import { RACK_MAX, RACK_MIN, RACK_PRESETS, RACK_STEP, checklistSections, kitRows
 const CHECKLIST = equipmentChecklist(PROGRAM.equipment, PROGRAM.exercises)
 const BY_ID = new Map(PROGRAM.exercises.map((e) => [e.id, e]))
 
-/** None, 25, 50, 60, 75, 80, or any rack by 5 lb on the stepper; a weight typed in between saves as the 5 lb below it (`rackValue`). */
-export function RackPicker({ value, onChange: save }: { value: number; onChange: (lb: number) => void }) {
+/**
+ * None, 25, 50, 60, 75, 80, or any rack by 5 lb on the stepper; a weight typed in between saves as the 5 lb below it (`rackValue`).
+ * null: nothing picked yet (first run), so no preset is marked and the stepper waits.
+ */
+export function RackPicker({ value, onChange: save }: { value: number | null; onChange: (lb: number) => void }) {
   const { mode } = useEngineMode()
   const onChange = (lb: number) => save(rackSaved(lb))
   return (
@@ -35,9 +38,15 @@ export function RackPicker({ value, onChange: save }: { value: number; onChange:
           />
         ))}
       </div>
-      <Stepper label="Heaviest dumbbell" unit="lb" value={value} step={RACK_STEP} min={RACK_MIN} max={RACK_MAX} onChange={onChange} />
-      <Note>{rackNote(value, mode)}</Note>
-      <Note>{rackGridNote}</Note>
+      {value === null ? (
+        <Note>Nothing picked yet. Pick None or the nearest weight; you can then set any other by 5 lb.</Note>
+      ) : (
+        <>
+          <Stepper label="Heaviest dumbbell" unit="lb" value={value} step={RACK_STEP} min={RACK_MIN} max={RACK_MAX} onChange={onChange} />
+          <Note>{rackNote(value, mode)}</Note>
+          <Note>{rackGridNote}</Note>
+        </>
+      )}
     </>
   )
 }
