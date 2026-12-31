@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { onboardAsShawn } from './firstRun.ts'
+import { answerFine } from './morning.ts'
 
 /*
  * Today asks for this morning's check before the session: the block sits above the session, Start
@@ -23,7 +24,7 @@ test('Today asks for this morning’s check above the session, and says done onc
 
   await check.getByRole('button', { name: 'Do this morning’s check' }).click()
   await expect(page.getByRole('heading', { name: 'Morning check', level: 1 })).toBeVisible()
-  await page.getByRole('switch', { name: /Stiffness gone within 30 minutes/ }).click()
+  await answerFine(page)
   await page.getByRole('button', { name: 'Save check' }).click()
   await expect(page.getByText(/^Saved\./)).toBeVisible()
 
