@@ -66,7 +66,8 @@ export function swapCallAt(suggestion: { swapSuggested: boolean } | null, availa
  * active gym: a preset he can change, since the app keeps no record of which gym was active that
  * day. A pick belongs to the day it was made for, so moving the logger to another day gives that
  * day its own preset. A pick or a lift at a gym the lists no longer offer (`listed`) falls back to
- * the active gym.
+ * the active gym. A swap being edited keeps the gym it was stored at (`stored`), today or earlier and
+ * archived or not, unless one is picked for its day.
  */
 export function runSwapGym(input: {
   date: IsoDate
@@ -77,10 +78,13 @@ export function runSwapGym(input: {
   workouts: readonly Pick<Workout, 'date' | 'locationId'>[]
   /** A gym picked on the logger, with the day it was picked for, or null. */
   picked: { date: IsoDate; locationId: string } | null
+  /** The gym already stored on the swap being edited, or null or absent for a new run. */
+  stored?: string | null
 }): string {
-  if (input.date === input.today) return input.activeId
   const offered = (id: string | null | undefined): id is string => id != null && input.listed.some((l) => l.id === id)
   const picked = input.picked?.date === input.date ? input.picked.locationId : null
+  if (input.stored != null) return offered(picked) ? picked : input.stored
+  if (input.date === input.today) return input.activeId
   if (offered(picked)) return picked
   const lift = input.workouts.find((w) => w.date === input.date)
   const liftId = lift ? locationIdOf(lift) : null

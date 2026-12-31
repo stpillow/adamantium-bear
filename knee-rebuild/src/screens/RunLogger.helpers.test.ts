@@ -17,6 +17,11 @@ import {
   milesWords,
   MILES_STEP,
   formFromDraft,
+  changedWords,
+  editLead,
+  formFromRun,
+  notSavedWords,
+  runRowMore,
   hrLoadWords,
   hrProblem,
   hrProblemWords,
@@ -726,5 +731,79 @@ describe('a down period in the run logger (Batch E, PROGRAM-QUESTIONS 183)', () 
     const after = (h: Partial<HistoryLike>) => formView({ ...base, today: '2027-01-15', settings: s, history: history({ morningChecks: [check('2027-01-15')], ...h }) }).suggestion
     expect(after({ downPeriods: [p] })?.tempo).toBe(true)
     expect(after({ downPeriods: [p] })?.reasons).toEqual(after({})?.reasons)
+  })
+})
+
+describe('formFromRun (editing a stored run)', () => {
+  const full: Run = { id: 'run-2026-11-04', date: '2026-11-04', type: 'easy', miles: 3.25, minutes: 27 + 13 / 60, effort: 'easy', rpe: 3, avgHr: 140, maxHr: 160, maxPain: 2, strides: true, tempo: false, stravaUrl: 'https://www.strava.com/activities/123', notes: 'flat loop' }
+  const back = (r: Run) => toRun(resolveForm(formFromRun(r), { date: r.date, type: r.type, suggestion: null }), r.id, GYM)
+  it('a full run round-trips', () => {
+    expect(back(full)).toEqual({ ok: true, run: full })
+  })
+  it('a run from before RPE opens on its effort word', () => {
+    const old: Run = { ...run('2026-11-04', 3), effort: 'moderate' }
+    expect(formFromRun(old).rpe).toBe(5)
+  })
+  it('missing fields open empty, and nothing follows the suggestion', () => {
+    const bare = run('2026-11-04', 3)
+    const form = formFromRun(bare)
+    expect(form).toMatchObject({ avgHr: null, maxHr: null, stravaUrl: '', notes: '', strides: false, tempo: false, gymPick: null })
+    const suggestion = { type: 'easy' as const, miles: 4, headline: '4 miles', strides: true, tempo: true, fasterAllowed: true, swapSuggested: false, reasons: [] }
+    const resolved = resolveForm(form, { date: bare.date, type: bare.type, suggestion })
+    expect(resolved).toMatchObject({ miles: 3, strides: false, tempo: false })
+  })
+})
+
+describe('loggerView, editing a stored run', () => {
+  const runs = [run('2026-11-02', 3), run('2026-11-04', 2)]
+  const at = (today: string, editing: { date: string; without: string | null }, mode: 'full' | 'tester' = 'full', date = editing.date) =>
+    formView({ ...base, mode, today, picked: { date, type: 'easy' }, history: history({ runs }), editing })
+
+  it('holds the run’s day and leaves its old values out of the week', () => {
+    const view = at('2026-11-05', { date: '2026-11-04', without: 'run-2026-11-04' })
+    expect(view).toMatchObject({ date: '2026-11-04', dateLost: null, dates: ['2026-11-04'] })
+    expect(view.summary.miles).toBe(3)
+    expect(view.weekRuns.map((r) => r.id)).toEqual(['run-2026-11-02'])
+  })
+  it('counts every run once it is saved', () => {
+    expect(at('2026-11-05', { date: '2026-11-04', without: null }).summary.miles).toBe(5)
+  })
+  it('keeps the date of a run older than the logging window', () => {
+    const view = at('2026-11-30', { date: '2026-11-10', without: null })
+    expect(view).toMatchObject({ date: '2026-11-10', dateLost: null, week: 2 })
+  })
+  it('does the same in tester mode', () => {
+    const view = at('2026-11-05', { date: '2026-11-04', without: 'run-2026-11-04' }, 'tester')
+    expect(view).toMatchObject({ date: '2026-11-04', dateLost: null })
+    expect(view.summary.miles).toBe(3)
+  })
+  it('a corrected pain reaches the next week’s cap through the log', () => {
+    const logged = (maxPain: number) => history({ runs: [run('2026-11-09', 9, 'easy', maxPain)], morningChecks: [check('2026-11-10')] })
+    const capped = (maxPain: number) => formView({ ...base, today: '2026-11-16', history: logged(maxPain) }).summary.target.capped
+    expect(capped(2)).toBe(false)
+    expect(capped(4)).toBe(true)
+  })
+})
+
+describe('words for an edit', () => {
+  it('leads with the day of the run', () => {
+    expect(editLead('2026-11-03')).toBe('Editing the run from Tuesday Nov 3')
+  })
+  it('says what saving the changes means for the reading', () => {
+    expect(changedWords('full', run('2026-11-05', 3), '2026-11-05', [])).toBe('Changes saved. Tomorrow’s morning check reads it.')
+    expect(changedWords('full', run('2026-11-03', 3), '2026-11-05', [check('2026-11-04')])).toBe('Changes saved for Tuesday Nov 3. The morning check from Wednesday Nov 4 reads it.')
+    expect(changedWords('tester', run('2026-11-05', 3), '2026-11-05', [])).toBe('Changes saved.')
+  })
+  it('says a refused save in words', () => {
+    expect(notSavedWords(false, new Error('quota'))).toBe('The run did not save (quota). Nothing was written; tap Save again.')
+    expect(notSavedWords(true, new Error('quota'))).toBe('The changes did not save (quota). The run stays as it was; tap Save changes again.')
+  })
+})
+
+describe('runRowMore', () => {
+  it('says the time and the effort', () => {
+    expect(runRowMore({ ...run('2026-11-05', 3), rpe: 3 })).toBe('30 minutes · RPE 3')
+    expect(runRowMore({ ...run('2026-11-05', 3), minutes: 0, rpe: 3 })).toBe('no time · RPE 3')
+    expect(runRowMore(run('2026-11-05', 3))).toBe('30 minutes · easy effort')
   })
 })

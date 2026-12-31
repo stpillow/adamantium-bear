@@ -13,7 +13,7 @@ import { Tap } from '../components/Tap.tsx'
 import { useActiveLocation, useHistory, useHrSettings, useLocations, useSettings } from '../db/hooks.ts'
 import { addRun, deleteRun, type History } from '../db/repo.ts'
 import { runSwapGym } from '../rules/gymDay.ts'
-import { listedLocations } from '../rules/locations.ts'
+import { listedLocations, locationIdOf } from '../rules/locations.ts'
 import type { IsoDate, Location, Run, RunType, Settings } from '../schema/index.ts'
 import { noSwapSuggestedWords, runLabel } from './Today.helpers.ts'
 import { lateCheckOffer } from './MorningCheck.helpers.ts'
@@ -26,10 +26,13 @@ import {
   joinTime,
   splitTime,
   RUN_TYPES,
+  changedWords,
   dateLostWords,
   dayChoiceWords,
   dayChoicesNote,
+  editLead,
   errorWords,
+  formFromRun,
   hrLoadWords,
   hrProblemWords,
   isSwapType,
@@ -39,6 +42,7 @@ import {
   loggerView,
   newRunId,
   noSuggestionWords,
+  notSavedWords,
   painRequiredWords,
   formFromDraft,
   openForm,
@@ -49,6 +53,7 @@ import {
   rowerCueFor,
   runPlanWords,
   runRow,
+  runRowMore,
   saveWords,
   stravaProblem,
   suggestionHead,
@@ -58,6 +63,7 @@ import {
   typeDetail,
   weekLine,
   type LoggerView,
+  type RunEntry,
   type RunForm,
 } from './RunLogger.helpers.ts'
 
@@ -105,10 +111,11 @@ export function RunLogger() {
 function Logger({ today, settings, history, active, locations }: { today: IsoDate; settings: Settings; history: History; active: Location; locations: Location[] }) {
   // The date is pinned when the logger opens: useToday() moves at midnight, and the form must not move with it.
   // Opened from the Strava screen, the form starts from that activity (max pain still to rate); otherwise empty for today.
-  const [form, setForm] = useState<RunForm>(() => {
+  const [entry, setEntry] = useState<RunEntry>(() => {
     const draft = takeDraft()
-    return draft ? formFromDraft(draft) : openForm(today)
+    return draft ? { form: formFromDraft(draft), editing: null, touched: true } : { form: openForm(today), editing: null, touched: false }
   })
+  const { form } = entry
   const [saved, setSaved] = useState<Run | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -119,11 +126,16 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
   // A swap is judged and stored at the gym it was done at: today's at the active gym; an earlier day's
   // at the gym picked for it, else that day's lift's gym, else the active one (runSwapGym).
   const listed = listedLocations(locations)
-  const date = loggedDate(today, settings.startDate, form.date)
-  const gymId = runSwapGym({ date, today, activeId: active.id, listed, workouts: history.workouts, picked: form.gymPick })
-  const location = listed.find((l) => l.id === gymId) ?? active
+  const editedRun = entry.editing === null ? null : (history.runs.find((r) => r.id === entry.editing) ?? null)
+  // An edit holds the run's own day; while it is unsaved the run's old values stay out of the week's sums.
+  const editingView = entry.editing === null ? undefined : { date: form.date ?? today, without: saved ? null : entry.editing }
+  const date = editingView?.date ?? loggedDate(today, settings.startDate, form.date)
+  const stored = editedRun && isSwapType(editedRun.type) ? locationIdOf(editedRun) : null
+  const gymId = runSwapGym({ date, today, activeId: active.id, listed, workouts: history.workouts, picked: form.gymPick, stored })
+  // Every gym, so an archived one an edited swap was done at keeps its name.
+  const location = locations.find((l) => l.id === gymId) ?? active
   const gym = { name: location.name, available: availableAt({ location, kit: settings.kit }) }
-  const view = loggerView({ mode, today, picked: { date: form.date, type: form.type }, settings, history, program: PROGRAM, gym })
+  const view = loggerView({ mode, today, picked: { date: form.date, type: form.type }, settings, history, program: PROGRAM, gym, ...(editingView ? { editing: editingView } : {}) })
   if (view.kind === 'before-start') {
     return (
       <Screen title={TITLE} lead={view.line}>
@@ -135,9 +147,21 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
     )
   }
 
-  // Removing the run just logged goes back to the form as it was typed, so it can be corrected and saved again.
+  // Every change of what the form holds starts at the top, with the last save and its error gone.
+  const openEntry = (next: RunEntry) => {
+    setEntry(next)
+    setError(null)
+    setSaved(null)
+    window.scrollTo(0, 0)
+  }
+  const openFresh = () => openEntry({ form: openForm(today), editing: null, touched: false })
+  const startEdit = (run: Run) => openEntry({ form: formFromRun(run), editing: run.id, touched: false })
+
+  // Removing the run just logged goes back to the form as it was typed, so it can be corrected and saved again as a new run.
   const onRemoved = (id: string) => {
-    if (saved?.id === id) setSaved(null)
+    if (saved?.id !== id) return
+    setSaved(null)
+    setEntry((e) => ({ ...e, editing: null, touched: true }))
   }
 
   if (saved) {
@@ -145,7 +169,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
     // The run just saved may not be in the live history yet; the offer reads it either way (Batch D).
     const late = lateCheckOffer({ date: saved.date, today, startDate: settings.startDate, history: { ...history, runs: [...history.runs.filter((r) => r.id !== saved.id), saved] } })
     return (
-      <Screen title={TITLE} lead={loggedWords(mode, saved, today, history.morningChecks, late !== null)}>
+      <Screen title={TITLE} lead={(entry.editing === null ? loggedWords : changedWords)(mode, saved, today, history.morningChecks, late !== null)}>
         {/* The HR load (TRIMP) beside the sRPE words, only when the run and Settings can compute one; absent says nothing, never 0. */}
         {hrLine ? <p className="text-body text-on-dark">{hrLine}</p> : null}
         <p role="status" className="text-body text-on-dark">
@@ -163,19 +187,11 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
           <Button wide onClick={() => navigate({ name: 'week' })}>
             Week
           </Button>
-          <Button
-            variant="quiet"
-            wide
-            onClick={() => {
-              setForm(openForm(today))
-              setError(null)
-              setSaved(null)
-            }}
-          >
+          <Button variant="quiet" wide onClick={openFresh}>
             Log another run
           </Button>
         </div>
-        <WeekRuns runs={view.weekRuns} onRemoved={onRemoved} />
+        <WeekRuns runs={view.weekRuns} asks={false} onEdit={startEdit} onRemoved={onRemoved} />
       </Screen>
     )
   }
@@ -183,8 +199,9 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
   const resolved = resolveForm(form, view)
   // program.md's rower cue, verbatim, when the rower swap is the morning's call here or the type picked (design section 7).
   const cue = rowerCueFor(view, ROWER_CUE)
-  const draft = toRun(resolved, newRunId(resolved.date, history.runs.map((r) => r.id)), location.id)
-  const set = (patch: Partial<RunForm>) => setForm((f) => ({ ...f, ...patch }))
+  const editing = entry.editing !== null
+  const draft = toRun(resolved, entry.editing ?? newRunId(resolved.date, history.runs.map((r) => r.id)), gymId)
+  const set = (patch: Partial<RunForm>) => setEntry((e) => ({ ...e, touched: true, form: { ...e.form, ...patch } }))
 
   async function save() {
     if (!draft.ok) return
@@ -193,19 +210,24 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
     try {
       await addRun(draft.run)
     } catch (e) {
-      setError(`The run did not save (${errorWords(e)}). Nothing was written; tap Save again.`)
+      setError(notSavedWords(editing, e))
       setSaving(false)
       return
     }
     setSaving(false)
     setSaved(draft.run)
+    window.scrollTo(0, 0)
   }
 
   return (
-    <Screen title={TITLE} lead={leadWords(view)}>
+    <Screen title={editing ? 'Edit a run' : TITLE} lead={editing ? editLead(view.date) : leadWords(view)}>
       {view.stop ? <StopBlock headline={view.stop.headline} items={view.stop.items} /> : null}
 
-      {view.dates.length > 1 || view.dateLost ? (
+      {editing ? (
+        <Section label="Day">
+          <Note>The day can’t be changed here. If it was another day, remove this run and log it on the right one.</Note>
+        </Section>
+      ) : view.dates.length > 1 || view.dateLost ? (
         <Section label="Day">
           {view.dateLost ? (
             <p role="alert" className="text-body text-on-dark">
@@ -225,7 +247,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
         <Section label="Gym for a swap">
           <div role="radiogroup" aria-label="Gym for a swap" className="flex flex-col gap-2">
             {listed.map((l) => (
-              <Choice key={l.id} label={l.name} selected={l.id === location.id} onSelect={() => set({ gymPick: { date: view.date, locationId: l.id } })} />
+              <Choice key={l.id} label={l.name} selected={l.id === gymId} onSelect={() => set({ gymPick: { date: view.date, locationId: l.id } })} />
             ))}
           </div>
           <Note>{swapGymNote(view.date, location.name)}</Note>
@@ -241,7 +263,8 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
         {cue ? <p className="text-body text-on-dark-dim">{cue}</p> : null}
       </Section>
 
-      {view.written ? <WrittenBlock note={view.written.note} /> : <SuggestionBlock view={view} today={today} onTake={(type) => set({ type })} />}
+      {/* An edit is of what was done: nothing is suggested against it. */}
+      {editing ? null : view.written ? <WrittenBlock note={view.written.note} /> : <SuggestionBlock view={view} today={today} onTake={(type) => set({ type })} />}
 
       <Section label="Distance and time">
         {resolved.swap ? (
@@ -281,7 +304,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
         <Section label="Strides and tempo">
           <Tap label="Strides" value={resolved.strides} onChange={(strides) => set({ strides })} />
           <Tap label="Tempo segment" value={resolved.tempo} onChange={(tempo) => set({ tempo })} />
-          {view.suggestion && (view.suggestion.strides || view.suggestion.tempo) ? <Note>Preset from the suggestion; tap to change.</Note> : null}
+          {!editing && view.suggestion && (view.suggestion.strides || view.suggestion.tempo) ? <Note>Preset from the suggestion; tap to change.</Note> : null}
         </Section>
       )}
 
@@ -295,10 +318,16 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
         </p>
       ) : null}
       <Button variant="primary" wide disabled={!draft.ok || saving} onClick={() => void save()}>
-        {saving ? 'Saving…' : draft.ok ? saveWords(resolved.date, today) : draft.blocker}
+        {saving ? 'Saving…' : !draft.ok ? draft.blocker : editing ? 'Save changes' : saveWords(resolved.date, today)}
       </Button>
 
-      <WeekRuns runs={view.weekRuns} onRemoved={onRemoved} />
+      {editing ? (
+        <Button variant="quiet" wide disabled={saving} onClick={openFresh}>
+          Cancel, keep it as it was
+        </Button>
+      ) : (
+        <WeekRuns runs={view.weekRuns} asks={entry.touched} onEdit={startEdit} onRemoved={onRemoved} />
+      )}
     </Screen>
   )
 }
@@ -465,9 +494,12 @@ function NoteField({ value, onChange }: { value: string; onChange: (value: strin
   )
 }
 
-/** This program week's runs, each with a Remove that asks once, inline. */
-function WeekRuns({ runs, onRemoved }: { runs: Run[]; onRemoved: (id: string) => void }) {
-  const [confirming, setConfirming] = useState<string | null>(null)
+/**
+ * This program week's runs, each with an Edit and a Remove. Remove asks once, inline; Edit asks too
+ * when it would drop a half-filled new run (`asks`). One ask shows at a time.
+ */
+function WeekRuns({ runs, asks, onEdit, onRemoved }: { runs: Run[]; asks: boolean; onEdit: (run: Run) => void; onRemoved: (id: string) => void }) {
+  const [confirming, setConfirming] = useState<{ id: string; what: 'remove' | 'edit' } | null>(null)
   const [removing, setRemoving] = useState(false)
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null)
 
@@ -486,6 +518,11 @@ function WeekRuns({ runs, onRemoved }: { runs: Run[]; onRemoved: (id: string) =>
     onRemoved(id)
   }
 
+  const ask = (id: string, what: 'remove' | 'edit') => {
+    setProblem(null)
+    setConfirming({ id, what })
+  }
+
   return (
     <section aria-label="This week’s runs" className="flex flex-col gap-3 border-t border-on-dark-faint pt-4">
       <h2 className={HEADING}>This week’s runs</h2>
@@ -495,10 +532,10 @@ function WeekRuns({ runs, onRemoved }: { runs: Run[]; onRemoved: (id: string) =>
         <ul className="flex flex-col">
           {runs.map((run) => {
             const row = runRow(run)
-            const asking = confirming === run.id
+            const asking = confirming?.id === run.id ? confirming.what : null
             return (
               <li key={run.id} className="flex flex-col gap-2 border-t border-on-dark-faint py-3 first:border-t-0">
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <div className="flex flex-col">
                     <span className="text-body text-on-dark">
                       {row.when} · {row.what}
@@ -506,20 +543,20 @@ function WeekRuns({ runs, onRemoved }: { runs: Run[]; onRemoved: (id: string) =>
                     <span className="text-small text-on-dark-dim">
                       {row.miles} · {row.pain}
                     </span>
+                    <span className="text-small text-on-dark-dim">{runRowMore(run)}</span>
                   </div>
                   {asking ? null : (
-                    <Button
-                      variant="quiet"
-                      onClick={() => {
-                        setProblem(null)
-                        setConfirming(run.id)
-                      }}
-                    >
-                      Remove
-                    </Button>
+                    <div className="flex items-center">
+                      <Button variant="quiet" disabled={removing} aria-label={`Edit ${row.what}, ${row.when}`} onClick={() => (asks ? ask(run.id, 'edit') : onEdit(run))}>
+                        Edit
+                      </Button>
+                      <Button variant="quiet" disabled={removing} aria-label={`Remove ${row.what}, ${row.when}`} onClick={() => ask(run.id, 'remove')}>
+                        Remove
+                      </Button>
+                    </div>
                   )}
                 </div>
-                {asking ? (
+                {asking === 'remove' ? (
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="text-body text-on-dark">Remove this run?</span>
                     <Button disabled={removing} onClick={() => void remove(run.id)}>
@@ -527,6 +564,22 @@ function WeekRuns({ runs, onRemoved }: { runs: Run[]; onRemoved: (id: string) =>
                     </Button>
                     <Button variant="quiet" disabled={removing} onClick={() => setConfirming(null)}>
                       Keep it
+                    </Button>
+                  </div>
+                ) : null}
+                {asking === 'edit' ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-body text-on-dark">This drops the run you were filling in.</span>
+                    <Button
+                      onClick={() => {
+                        setConfirming(null)
+                        onEdit(run)
+                      }}
+                    >
+                      Edit this run
+                    </Button>
+                    <Button variant="quiet" onClick={() => setConfirming(null)}>
+                      Keep filling in
                     </Button>
                   </div>
                 ) : null}
