@@ -28,6 +28,7 @@ import {
   gatesView,
   manualTest,
   newGateTestId,
+  nextSteps,
   phaseBackErrorSentence,
   phaseBackView,
   sameForm,
@@ -235,6 +236,8 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }
     )
   }
 
+  const steps = nextSteps(mode, { today, settings, history, program: PROGRAM, aclRsiEntries, view })
+
   async function tick(item: GateItem, value: boolean) {
     if (pending) return
     // new Date() only stamps the id, so two ticks on one day keep the order they were made in.
@@ -339,6 +342,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }
             <ItemRow
               key={row.item.id}
               row={row}
+              next={steps[row.item.id] ?? null}
               pending={pending}
               error={errors[row.item.id] ?? null}
               saved={saved[row.item.id] ?? null}
@@ -410,6 +414,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }
 
 function ItemRow({
   row,
+  next,
   pending,
   error,
   saved,
@@ -423,6 +428,8 @@ function ItemRow({
   onSave,
 }: {
   row: ItemView
+  /** What would make a failing item pass (nextSteps), or null. */
+  next: string | null
   pending: Pending | null
   error: string | null
   saved: string | null
@@ -452,6 +459,7 @@ function ItemRow({
         <p className="text-body text-on-dark">{row.item.text}</p>
       )}
       <p className="text-small text-on-dark-dim">{row.detail}</p>
+      {next ? <p className="text-small text-on-dark">Next: {next}</p> : null}
       <WhyThisTest itemId={row.item.id} />
       {ticking ? <p className="text-small text-on-dark-muted">Saving…</p> : null}
       {error ? (

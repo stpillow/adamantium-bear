@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AclRsiEntry, Gate, GateTest, MorningCheck, Run, SetLog, Workout } from '../schema/index.ts'
-import { evaluateGate, type GateContext } from './gates.ts'
+import { bestCalfRaises, evaluateGate, runMiss, windowClearsOn, type GateContext } from './gates.ts'
 import type { SubjectReading } from './history.ts'
 
 const gate1: Gate = {
@@ -220,7 +220,7 @@ describe('evaluateGate (rule 8)', () => {
     // A clean check logged late for the morning after the 4-mile run satisfies it, in the same words.
     expect(evaluateGate(gate1, ctx({ runs: [run({})], morningChecks: [late('2026-11-21')] })).items[3]).toMatchObject({ pass: true, detail: '4 miles on 2026-11-20 with a clean morning after' })
     // A late complaint after it still fails it, in the same words as one saved that morning.
-    expect(evaluateGate(gate1, ctx({ runs: [run({})], morningChecks: [late('2026-11-21', { worseThanYesterday: true })] })).items[3]).toMatchObject({ pass: false, detail: '1 runs of 4+ miles, none with a clean morning check after' })
+    expect(evaluateGate(gate1, ctx({ runs: [run({})], morningChecks: [late('2026-11-21', { worseThanYesterday: true })] })).items[3]).toMatchObject({ pass: false, detail: '4 miles on 2026-11-20 doesn’t count: the morning check after it read hold' })
     // The first qualifying run in the log wins, whichever way its check was saved.
     const earlier = run({ id: 'r0', date: '2026-11-13' })
     expect(evaluateGate(gate1, ctx({ runs: [earlier, run({})], morningChecks: [check('2026-11-14'), late('2026-11-21')] })).items[3]).toMatchObject({ pass: true, detail: '4 miles on 2026-11-13 with a clean morning after' })
@@ -241,5 +241,47 @@ describe('evaluateGate (rule 8)', () => {
         }
       }
     }
+  })
+})
+
+describe('why a gate item fails', () => {
+  const run = (over: Partial<Run> = {}): Run => ({ id: 'r1', date: '2026-11-20', type: 'long', miles: 4, minutes: 40, effort: 'easy', maxPain: 1, strides: false, tempo: false, ...over })
+  const item = (runs: Run[], morningChecks: MorningCheck[]) => evaluateGate(gate1, ctx({ runs, morningChecks })).items[3]
+  const runItem = gate1.items[3]!
+
+  it('the 4-mile run says which condition it missed', () => {
+    expect(item([run({ maxPain: 4 })], [check('2026-11-21')])).toMatchObject({ pass: false, detail: '4 miles on 2026-11-20 doesn’t count: pain reached 4, over the line of 3' })
+    expect(item([run()], [])).toMatchObject({ pass: false, detail: '4 miles on 2026-11-20 doesn’t count: no morning check for 2026-11-21 yet' })
+    expect(item([run({ maxPain: 4 })], [check('2026-11-21', { visibleSwelling: true })])).toMatchObject({ pass: false, detail: '4 miles on 2026-11-20 doesn’t count: pain reached 4, over the line of 3 and the morning check after it read back-off' })
+    expect(item([run({ id: 'r0', date: '2026-11-13' }), run({ maxPain: 4 })], [check('2026-11-21')])).toMatchObject({ pass: false, detail: '2 runs of 4+ miles, none of which counts. The latest, 4 miles on 2026-11-20: pain reached 4, over the line of 3' })
+  })
+
+  it('runMiss reads the latest run that reached the miles, and is null with a counting run or none long enough', () => {
+    const later = run({ id: 'r2', maxPain: 4 })
+    expect(runMiss(runItem, ctx({ runs: [later, run({ id: 'r0', date: '2026-11-13' })], morningChecks: [check('2026-11-21')] }))).toEqual({ run: later, count: 2, painOver: true, check: 'clean' })
+    expect(runMiss(runItem, ctx({ runs: [run(), later] }))).toMatchObject({ run: later, check: 'missing' })
+    expect(runMiss(runItem, ctx({ runs: [run()], morningChecks: [check('2026-11-21')] }))).toBeNull()
+    expect(runMiss(runItem, ctx({ runs: [run({ miles: 3.9 })] }))).toBeNull()
+  })
+
+  it('bestCalfRaises is the most reps a side did in the window, on the counted exercise', () => {
+    const workouts: Workout[] = [
+      { id: 'w1', date: '2026-11-18', templateId: 'p2-a', phase: 2, week: 3, isDeload: false, status: 'finished' },
+      { id: 'w0', date: '2026-11-01', templateId: 'p2-a', phase: 2, week: 1, isDeload: false, status: 'finished' },
+    ]
+    const calf = (side: SetLog['side'], reps: number, n: number, over: Partial<SetLog> = {}): SetLog => ({ id: `s${n}`, workoutId: 'w1', slotId: 'p2a-6', exerciseId: 'single-leg-calf-raise-step', setNumber: n, side, load: 0, loadUnit: 'none', reps, painDuring: 1, stopped: false, ...over })
+    const setLogs = [calf('right', 15, 1), calf('right', 12, 2), calf('left', 13, 3), calf('left', 30, 4, { exerciseId: 'standing-calf-raise' }), calf('right', 30, 5, { workoutId: 'w0' })]
+    const calfItem = gate2.items[0]!
+    expect(bestCalfRaises(calfItem, ctx({ workouts, setLogs }))).toEqual({ left: 13, right: 15 })
+    expect(bestCalfRaises(calfItem, ctx({ workouts }))).toEqual({ left: null, right: null })
+  })
+
+  it('windowClearsOn is the first day the latest date is out of the window', () => {
+    expect(windowClearsOn(['2026-11-13', '2026-11-17'], 14)).toBe('2026-12-01')
+    expect(windowClearsOn([], 14)).toBeNull()
+    const readings = [...twoCleanWeeks.filter((r) => r.date !== '2026-11-17'), reading('2026-11-17', 'hold'), reading('2026-11-24'), reading('2026-11-28')]
+    const misses = (today: string) => evaluateGate(gate1, ctx({ today, readings })).items[0]?.misses?.map((m) => m.date) ?? []
+    expect(misses('2026-11-30')).toContain('2026-11-17')
+    expect(misses('2026-12-01')).not.toContain('2026-11-17')
   })
 })

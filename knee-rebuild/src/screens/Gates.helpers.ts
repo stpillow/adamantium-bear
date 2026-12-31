@@ -1,8 +1,9 @@
 import type { History } from '../db/repo.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
-import { evaluateGate, inWriteOrder, type GateContext, type GateItemResult, type GateResult } from '../rules/gates.ts'
+import { DEFAULT_WINDOW_DAYS, bestCalfRaises, evaluateGate, inWriteOrder, runMiss, windowClearsOn, type GateContext, type GateItemResult, type GateResult } from '../rules/gates.ts'
 import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord } from '../rules/history.ts'
-import { weekOf } from '../rules/calendar.ts'
+import { addDays, weekOf } from '../rules/calendar.ts'
+import { lateCheckFor } from '../rules/lateCheck.ts'
 import { locationOrHome } from '../rules/locations.ts'
 import { withAddedSlots } from '../rules/addedSlots.ts'
 import { applyToTemplate, overridesBySlot } from '../rules/overrides.ts'
@@ -867,4 +868,73 @@ export function gatesView(input: { mode: EngineMode; today: IsoDate; settings: S
     stop: stopMessage(settings.redFlag, program.redFlags),
     lateFlags: lateFlagNotes(history.morningChecks, today, program.redFlags).map(lateFlagWords),
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// What would make a failing item pass
+// ---------------------------------------------------------------------------------------------
+
+function calfStep(item: GateItem, gate: Gate, ctx: GateContext, injuredSide: Side, program: ProgramLike): string | null {
+  const found = program.templates
+    .filter((t) => t.phase === gate.fromPhase)
+    .flatMap((t) => t.slots.map((slot) => ({ letter: t.letter, slot })))
+    .find(({ slot }) => CALF_RAISE_EXERCISE_IDS.includes(slot.exerciseId))
+  if (!found) return null
+  const { letter, slot } = found
+  const name = program.exercises.find((e) => e.id === slot.exerciseId)?.name ?? slot.exerciseId
+  const minReps = item.minReps ?? 20
+  const sentences = [`Log one set of ${minReps} or more on each side in Session ${letter}, slot ${slot.label} (${name}).`]
+  if (slot.repsMax < minReps) sentences.push(`The ${slot.repsMin}–${slot.repsMax} reps written there don’t reach ${minReps}, and a seated or standing calf raise doesn’t count.`)
+  const best = bestCalfRaises(item, ctx)
+  if (best.left !== null || best.right !== null) {
+    const sides = sideNames(injuredSide)
+    const word = (n: number | null) => (n === null ? 'none logged' : String(n))
+    sentences.push(`Best set in the last ${item.windowDays ?? DEFAULT_WINDOW_DAYS} days: ${sides.injured} ${word(best[injuredSide])}, ${sides.other} ${word(best[otherSide(injuredSide)])}.`)
+  }
+  return sentences.join(' ')
+}
+
+function runStep(item: GateItem, ctx: GateContext, today: IsoDate, startDate: IsoDate, history: HistoryLike): string {
+  const general = `It takes one run of ${item.minMiles ?? 4} miles or more at pain 3 or under, with a clean check the next morning. Let the week’s plan bring it; don’t add miles for it.`
+  const miss = runMiss(item, ctx)
+  if (!miss || miss.painOver || miss.check !== 'missing') return general
+  const day = miss.run.date
+  if (day === today) return 'Log tomorrow’s morning check: if it reads clean, this run counts.'
+  if (day === addDays(today, -1)) return 'Log this morning’s check: if it reads clean, this run counts.'
+  const late = lateCheckFor({ sessionDay: day, today, startDate, workouts: history.workouts, runs: history.runs, checks: history.morningChecks })
+  return late.ok ? `Log the morning check for ${dateInWords(late.morning)}: if it reads clean, this run counts.` : general
+}
+
+function swellingStep(item: GateItem, today: IsoDate, checks: HistoryLike['morningChecks']): string | null {
+  const window = item.windowDays ?? DEFAULT_WINDOW_DAYS
+  const flagged = checks.filter((c) => c.visibleSwelling && c.date > addDays(today, -window) && c.date <= today)
+  const clears = windowClearsOn(flagged.map((c) => c.date), window)
+  return clears === null ? null : `Clear from ${dateInWords(clears)} at the earliest, if no morning check until then flags swelling.`
+}
+
+/**
+ * For each failing item, what would make it pass, keyed by gate item id: words only, no verdict.
+ * A test, a questionnaire or a tick has its control in the row, so it gets none. Nothing on a
+ * tester account, and nothing under a red flag or a down period, when the app must not urge a run or
+ * a hard set. Kept out of gatesView.
+ */
+export function nextSteps(mode: EngineMode, input: { today: IsoDate; settings: Settings; history: HistoryLike; program: ProgramLike; aclRsiEntries: readonly AclRsiEntry[]; view: GatesView }): Record<string, string> {
+  if (mode === 'tester') return {}
+  const { today, settings, history, program, view } = input
+  if (view.kind !== 'gate' || progressionSuspended(settings.redFlag) || advanceDownPeriod(today, history.downPeriods ?? []) !== null) return {}
+  const ctx = gateContext({ today, settings, history, aclRsiEntries: input.aclRsiEntries })
+  const out: Record<string, string> = {}
+  for (const { item, pass, misses } of view.result.items) {
+    if (pass) continue
+    let words: string | null = null
+    if (item.evaluator === 'clean-weeks') {
+      const read = (misses ?? []).filter((m) => !awaitingMorningCheck(m, history.morningChecks, today))
+      const clears = windowClearsOn(read.map((m) => m.date), item.windowDays ?? DEFAULT_WINDOW_DAYS)
+      words = clears === null ? null : `Clear from ${dateInWords(clears)} at the earliest, if every session and run until then reads clean.`
+    } else if (item.evaluator === 'no-swelling' || item.evaluator === 'no-swelling-after-plyo') words = swellingStep(item, today, history.morningChecks)
+    else if (item.evaluator === 'calf-raises') words = calfStep(item, view.gate, ctx, settings.injuredSide, program)
+    else if (item.evaluator === 'run-no-reaction') words = runStep(item, ctx, today, settings.startDate, history)
+    if (words !== null) out[item.id] = words
+  }
+  return out
 }
