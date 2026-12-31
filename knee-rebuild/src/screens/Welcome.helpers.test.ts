@@ -12,6 +12,7 @@ import {
   firstIncompleteStep,
   firstRunProblems,
   gymLine,
+  inviteNote,
   kitWords,
   newFirstRunDraft,
   nextStep,
@@ -277,5 +278,12 @@ describe('home screen first, on an iPhone browser', () => {
       'The icon keeps its own copy of everything: what you set up or log here won’t show there.',
       'If Share doesn’t list Add to Home Screen, open this page in Safari first. You can still set up here, but iOS may clear what a browser keeps when it goes unused.',
     ])
+  })
+})
+
+describe('where an invite code goes', () => {
+  it('is said only on a known signed-out answer', () => {
+    expect(inviteNote('signed-out')).toBe('Have an invite code? Set up first. Then open More, Settings, and type it under Account.')
+    for (const reason of ['accounts-off', 'unconfirmed', 'pre-accounts', 'admin', 'tester'] as const) expect(inviteNote(reason), reason).toBeNull()
   })
 })

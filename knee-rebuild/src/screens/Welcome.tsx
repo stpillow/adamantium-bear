@@ -32,6 +32,7 @@ import {
   comingMondayWords,
   firstIncompleteStep,
   firstRunProblems,
+  inviteNote,
   newFirstRunDraft,
   nextStep,
   openedFromReady,
@@ -90,6 +91,7 @@ export function Welcome({ step, storedZone }: { step: FirstRunStep | undefined; 
 /** The first screen: Set up this phone, or a backup from another phone, which brings everything and skips the questions. */
 function FirstScreen({ today, draft, locations, install }: { today: string; draft: FirstRunDraft; locations: readonly Location[]; install: boolean }) {
   const [notice, setNotice] = useState<string | null>(null)
+  const invite = inviteNote(useEngineMode().reason)
   // A step passed with Next: setup was started, so go on where it stopped.
   const resume = draft.seen.length > 0 ? firstIncompleteStep(draft, locations) : null
   useEffect(() => {
@@ -130,6 +132,8 @@ function FirstScreen({ today, draft, locations, install }: { today: string; draf
         {resume ? resumeWords(resume) : 'Set up this phone'}
       </Button>
       {resume ? <Note>{RESUME_NOTE}</Note> : null}
+      {/* Under the button, so an account answer arriving late doesn't move it. */}
+      {invite ? <Note>{invite}</Note> : null}
       <Note>{IMPORT_NOTE}</Note>
       <ImportSection today={today} timeZone={draft.zone} held={null} onReplace={importFile} firstRun />
     </Screen>

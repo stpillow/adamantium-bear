@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { FIRST_RUN_STEPS, type FirstRunStep } from '../app/router.ts'
 import { comingMonday, daysBetween, weekOf } from '../rules/calendar.ts'
+import type { ModeReason } from '../rules/engineMode.ts'
 import { newLocation } from '../rules/locations.ts'
 import type { OnboardingState } from '../rules/onboarding.ts'
 import { DEFAULT_KIT, EquipmentId, KnownTimeZone, Location, PLANET_FITNESS_LOCATION_ID, Side, type Equipment, type IsoDate, type Program } from '../schema/index.ts'
@@ -269,6 +270,11 @@ export const INSTALL_LINES: readonly string[] = [
 /** Only on a fresh phone: one that already holds part of a log is never told to leave it. */
 export function showInstall(browser: boolean, state: OnboardingState): boolean {
   return browser && state === 'fresh'
+}
+
+/** Shown only on a known signed-out answer; a deployment without accounts, or a phone that hasn't heard yet, says nothing. */
+export function inviteNote(reason: ModeReason): string | null {
+  return reason === 'signed-out' ? 'Have an invite code? Set up first. Then open More, Settings, and type it under Account.' : null
 }
 
 /** First run's first screen: the import's note. */
