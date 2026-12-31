@@ -6,10 +6,10 @@ import { Button } from '../components/Button.tsx'
 import { Choice, Note, Section } from '../components/FormParts.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useActiveLocation, useLocations, useProgramOverrides, useSettings } from '../db/hooks.ts'
-import { addExtra, addLocation, markOff, removeExtra, renameLocation, setActiveLocation, setDumbbellMax, setKit, setPresent } from '../db/repo.ts'
+import { addExtra, addLocation, getLocations, markOff, removeExtra, renameLocation, setActiveLocation, setDumbbellMax, setKit, setPresent, unarchiveLocation, writeGymChange } from '../db/repo.ts'
 import { usedEquipment, type Available } from '../rules/equipment.ts'
 import { extraTooLong } from '../rules/locations.ts'
-import { itemOutcome, notHereWrite, typedOutcome, type TypedOutcome } from '../rules/whereYouTrain.ts'
+import { bringBackProblem, itemOutcome, notHereWrite, typedOutcome, type TypedOutcome } from '../rules/whereYouTrain.ts'
 import type { EquipmentId, IsoDate, Location, ProgramOverride, Settings } from '../schema/index.ts'
 import {
   DEFAULT_START,
@@ -23,6 +23,8 @@ import {
   markedWords,
   nameCheck,
   nameCountWords,
+  nameOnLeave,
+  newGymProblem,
   outcomeWords,
   removedExtraWords,
   removeExtraAsk,
@@ -31,7 +33,7 @@ import {
   templatesAsRun,
   type KeptRow,
 } from './LocationEditor.helpers.ts'
-import { failedWords } from './Locations.helpers.ts'
+import { broughtBackWords, failedWords } from './Locations.helpers.ts'
 import { EquipmentChecklist, KitList, RackPicker } from './location/parts.tsx'
 
 const USED = usedEquipment(PROGRAM.exercises)
@@ -97,14 +99,16 @@ function NewLocation({ locations }: { locations: Location[] }) {
   const nameId = useId()
   const [name, setName] = useState('')
   const [startedFrom, setStartedFrom] = useState<Location['startedFrom']>(DEFAULT_START)
-  const [rack, setRack] = useState(0)
+  // No answer until one is tapped: a new gym must not be saved as "no dumbbells" by default.
+  const [rack, setRack] = useState<number | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const check = nameCheck(name, locations, null)
 
   const create = async () => {
-    if (!check.ok) {
-      setProblem(check.message)
+    const refusal = newGymProblem(check, rack)
+    if (!check.ok || rack === null) {
+      setProblem(refusal)
       return
     }
     setBusy(true)
@@ -158,7 +162,13 @@ function NewLocation({ locations }: { locations: Location[] }) {
         </Section>
 
         <Section label="Dumbbells" saved={false} problem={null}>
-          <RackPicker value={rack} onChange={setRack} />
+          <RackPicker
+            value={rack}
+            onChange={(lb) => {
+              setRack(lb)
+              setProblem(null)
+            }}
+          />
         </Section>
 
         {problem ? (
@@ -240,6 +250,21 @@ function EditLocation({
       else await setPresent(location.id, itemId, false)
     })
 
+  // Tapped straight from the name field, the blur's rename is queued but the props still hold the old name: read the stored rows.
+  const bringBack = async () => {
+    let now: Location[]
+    try {
+      now = await getLocations()
+    } catch (e: unknown) {
+      setProblem({ field: 'use', text: failedWords('That', e, STILL) })
+      return
+    }
+    const gym = now.find((l) => l.id === location.id) ?? location
+    const refusal = bringBackProblem(gym, now)
+    if (refusal) setProblem({ field: 'use', text: refusal })
+    else if (await run('use', () => unarchiveLocation(gym.id))) setNotice(broughtBackWords(gym.name, false))
+  }
+
   const lead = [startedFromWords(location.startedFrom), isActive ? 'Active: Today plans here.' : null, 'Each change saves on its own.'].filter(Boolean).join(' ')
 
   return (
@@ -249,10 +274,27 @@ function EditLocation({
           {notice}
         </p>
       ) : null}
-      {location.archived ? <p className="text-body text-on-dark">Archived: it has left the lists, and its sessions still point at it.</p> : null}
+      {location.archived ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-body text-on-dark">Archived: it has left the lists, and its sessions still point at it.</p>
+          <Button wide className="wrap-anywhere" onClick={() => void bringBack()}>
+            Bring back {location.name}
+          </Button>
+          {problemFor('use') ? (
+            <p role="alert" className="text-body text-on-dark">
+              {problemFor('use')}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {!isActive && !location.archived ? (
         <div className="flex flex-col gap-2">
-          <Button wide className="wrap-anywhere" onClick={() => void run('use', () => setActiveLocation(location.id))}>
+          <Button wide className="wrap-anywhere" onClick={() =>
+              void run('use', async () => {
+                await setActiveLocation(location.id)
+                writeGymChange(location.id, new Date().toISOString())
+              })
+            }>
             Use {location.name} here
           </Button>
           {problemFor('use') ? (
@@ -355,6 +397,16 @@ function NameSection({
     if (check.name !== location.name) onSave(check.name)
   }
 
+  // Leaving the screen mid-rename (the back gesture) sends no blur: a name that would be taken is saved then.
+  const leave = useRef<() => void>(() => {})
+  leave.current = () => {
+    if (!editing.current) return
+    editing.current = false
+    const name = nameOnLeave(draft, location, locations)
+    if (name !== null) onSave(name)
+  }
+  useEffect(() => () => leave.current(), [])
+
   return (
     <Section label="Name" saved={saved} problem={problem}>
       <form
@@ -377,6 +429,7 @@ function NameSection({
             editing.current = true
           }}
           onChange={(e) => {
+            editing.current = true
             setDraft(e.target.value)
             // A refusal speaks to the name as it was; typing again starts it over.
             setRefusal(null)

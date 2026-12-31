@@ -41,6 +41,20 @@ export function stopReasonLabel(reason: StopReason | undefined): string {
   return STOP_REASONS.find((r) => r.value === reason)?.label ?? 'no reason'
 }
 
+export const STOP_PANEL_WORDS = 'Why stop? The count above starts at 0: set it to what you did on this set. Then this exercise is done for today, both sides.'
+export const STOP_BAR_LINE = 'Pick a reason above to stop, or go back to the set.'
+
+/** The set a stop logs: the count done before stopping. With nothing done there is no effort to rate. */
+export function stopDraft(draft: Draft, count: number): Draft {
+  return { ...draft, count, rpe: count === 0 ? null : draft.rpe }
+}
+
+/** The stop a corrected set carries: kept (`change` undefined), lifted (null), or given a new reason. */
+export function stopAfterEdit(original: SetLog, change: StopReason | null | undefined): StopReason | undefined {
+  if (change === undefined) return original.stopped ? (original.stopReason ?? 'other') : undefined
+  return change ?? undefined
+}
+
 export function templateForWorkout(workout: Pick<Workout, 'templateId'>, templates: readonly SessionTemplate[]): SessionTemplate | null {
   return templates.find((t) => t.id === workout.templateId) ?? null
 }
@@ -1072,7 +1086,13 @@ export function cardModel(
 }
 
 /** Whether the set waits for a load: full mode's rule (`needsLoadPick`), tester mode's (`writtenLoadMissing`). */
-export function loadBlocked(mode: EngineMode, model: CardModel, draft: Pick<Draft, 'load'>): boolean {
-  if (mode === 'full') return model.prescription !== undefined && needsLoadPick(model.prescription, showsLoad(model.exercise), model.exercise.loadDirection, draft)
-  return writtenLoadMissing(showsLoad(model.exercise), model.exercise.loadDirection, draft)
+export function loadBlocked(mode: EngineMode, model: CardModel, draft: Pick<Draft, 'load'>, emptyOk = false): boolean {
+  if (mode === 'full') return model.prescription !== undefined && needsLoadPick(model.prescription, showsLoad(model.exercise), model.exercise.loadDirection, draft, emptyOk)
+  return writtenLoadMissing(showsLoad(model.exercise), model.exercise.loadDirection, draft, emptyOk)
+}
+
+/** The button that answers a 0 on a plate-loaded lift, before and after the tap. */
+export function emptyWords(exercise: Pick<Exercise, 'loadType'>): { ask: string; said: string } {
+  const what = exercise.loadType === 'smith-plates' ? 'bar' : 'sled'
+  return { ask: `Empty ${what}: no plates on it`, said: `✓ Empty ${what}, 0 lb of plates` }
 }

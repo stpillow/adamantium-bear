@@ -19,6 +19,14 @@ export function liftGym(workout: Pick<Workout, 'status' | 'locationId'> | null, 
   return active
 }
 
+type OfferedWorkout = Pick<Workout, 'id' | 'date' | 'status' | 'startedAt' | 'locationId'>
+
+/** The most recent workout with a set logged or a finish on it, by date, then by start; null with none. */
+function lastLoggedLift(workouts: readonly OfferedWorkout[], loggedWorkoutIds: ReadonlySet<string>): OfferedWorkout | null {
+  const logged = workouts.filter((w) => w.status === 'finished' || loggedWorkoutIds.has(w.id))
+  return [...logged].sort((a, b) => b.date.localeCompare(a.date) || (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))[0] ?? null
+}
+
 /**
  * The gym the last logged lift ran at (Shawn's Nov 6 ask): the most recent workout with a set logged
  * or a finish on it, by date, then by start, its stamped gym (none means Planet Fitness). Null when
@@ -30,8 +38,7 @@ export function lastLoggedGym(
   loggedWorkoutIds: ReadonlySet<string>,
   locations: readonly Location[],
 ): Location | null {
-  const logged = workouts.filter((w) => w.status === 'finished' || loggedWorkoutIds.has(w.id))
-  const last = [...logged].sort((a, b) => b.date.localeCompare(a.date) || (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))[0]
+  const last = lastLoggedLift(workouts, loggedWorkoutIds)
   if (!last) return null
   const gym = locations.find((l) => l.id === locationIdOf(last))
   return gym && !gym.archived ? gym : null
@@ -44,6 +51,29 @@ export function lastLoggedGym(
  */
 export function gymToOffer(lastLogged: Location | null, active: Location): Location {
   return lastLogged ?? active
+}
+
+/**
+ * The gym a lift still to start is planned at: the one offered (`gymToOffer`), unless Shawn picked
+ * the active gym after the last logged lift started, in which case that pick wins (sharpens
+ * PROGRAM-QUESTIONS 139). A pick naming another gym than the active one, an archived gym, or with a
+ * time that does not parse is stale and ignored. A lift with no start time counts from the start of
+ * its date.
+ */
+export function gymForNewLift(input: {
+  workouts: readonly OfferedWorkout[]
+  loggedWorkoutIds: ReadonlySet<string>
+  locations: readonly Location[]
+  active: Location
+  change: { locationId: string; at: string } | null
+}): Location {
+  const { workouts, loggedWorkoutIds, locations, active, change } = input
+  if (change && change.locationId === active.id && !active.archived) {
+    const at = Date.parse(change.at)
+    const last = lastLoggedLift(workouts, loggedWorkoutIds)
+    if (!Number.isNaN(at) && (!last || at > Date.parse(last.startedAt ?? `${last.date}T00:00:00.000Z`))) return active
+  }
+  return gymToOffer(lastLoggedGym(workouts, loggedWorkoutIds, locations), active)
 }
 
 export type SwapCall = { kind: 'take'; type: RunSwapType } | { kind: 'neither' }
@@ -66,7 +96,8 @@ export function swapCallAt(suggestion: { swapSuggested: boolean } | null, availa
  * active gym: a preset he can change, since the app keeps no record of which gym was active that
  * day. A pick belongs to the day it was made for, so moving the logger to another day gives that
  * day its own preset. A pick or a lift at a gym the lists no longer offer (`listed`) falls back to
- * the active gym.
+ * the active gym. A swap being edited keeps the gym it was stored at (`stored`), today or earlier and
+ * archived or not, unless one is picked for its day.
  */
 export function runSwapGym(input: {
   date: IsoDate
@@ -77,10 +108,13 @@ export function runSwapGym(input: {
   workouts: readonly Pick<Workout, 'date' | 'locationId'>[]
   /** A gym picked on the logger, with the day it was picked for, or null. */
   picked: { date: IsoDate; locationId: string } | null
+  /** The gym already stored on the swap being edited, or null or absent for a new run. */
+  stored?: string | null
 }): string {
-  if (input.date === input.today) return input.activeId
   const offered = (id: string | null | undefined): id is string => id != null && input.listed.some((l) => l.id === id)
   const picked = input.picked?.date === input.date ? input.picked.locationId : null
+  if (input.stored != null) return offered(picked) ? picked : input.stored
+  if (input.date === input.today) return input.activeId
   if (offered(picked)) return picked
   const lift = input.workouts.find((w) => w.date === input.date)
   const liftId = lift ? locationIdOf(lift) : null

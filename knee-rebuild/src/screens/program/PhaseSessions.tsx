@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetSt
 import { Button } from '../../components/Button.tsx'
 import { overridesBySlot, withPutBack } from '../../rules/overrides.ts'
 import type { AddedSlot, IsoDate, ProgramOverride } from '../../schema/index.ts'
-import { editorView, unaddedCueWords, type PhaseScreen, type SlotRow } from '../Program.helpers.ts'
+import { editorView, sessionJumps, sessionTargetId, unaddedCueWords, type PhaseScreen, type SlotRow } from '../Program.helpers.ts'
 import { keepSlotDraft, slotDraft, type SlotDraft } from './drafts.ts'
-import { HEADING, LABEL, Note, Problem } from './parts.tsx'
+import { HEADING, LABEL, Note, Problem, RowButton, jumpTo } from './parts.tsx'
 import { AddedExercises } from './AddedExercises.tsx'
 import { SlotEditor, editFailedWords, saveSlotEdit } from './SlotEditor.tsx'
+
+const JUMPS_ID = 'phase-sessions'
 
 /**
  * The current phase's sessions, A then B then C, each slot read-only with an Edit that opens its
@@ -21,15 +23,28 @@ export function PhaseSessions({ screen, overrides, added, today, canEdit }: { sc
 
   return (
     <div className="flex flex-col gap-10">
+      <nav id={JUMPS_ID} tabIndex={-1} aria-label="Sessions this phase" className="grid grid-cols-3 gap-2 outline-none">
+        {sessionJumps(screen.sessions).map((jump) => (
+          <RowButton key={jump.targetId} aria-label={`Go to ${jump.heading}, ${jump.count}`} onClick={() => jumpTo(jump.targetId)}>
+            <span className="block">{jump.heading}</span>
+            <span className="block text-on-dark-muted">{jump.count}</span>
+          </RowButton>
+        ))}
+      </nav>
       {screen.sessions.map((session) => (
         <section key={session.templateId} aria-label={session.heading} className="flex flex-col gap-4">
-          <h2 className={HEADING}>{session.heading}</h2>
+          <h2 id={sessionTargetId(session.templateId)} tabIndex={-1} className={`${HEADING} scroll-mt-4 outline-none`}>
+            {session.heading}
+          </h2>
           <ol className="flex flex-col gap-6">
             {session.rows.map((row) => (
               <SlotCard key={row.id} row={row} override={bySlot.get(row.id)} today={today} canEdit={canEdit} open={canEdit && open === row.id} onToggle={() => setOpen((o) => (o === row.id ? null : row.id))} />
             ))}
           </ol>
           {canEdit ? <AddedExercises templateId={session.templateId} heading={session.heading} added={added} today={today} /> : null}
+          <button type="button" onClick={() => jumpTo(JUMPS_ID)} className="tap self-start text-small text-on-dark-dim underline underline-offset-4">
+            Back to the session buttons
+          </button>
         </section>
       ))}
     </div>

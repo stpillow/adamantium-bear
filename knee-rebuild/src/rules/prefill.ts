@@ -62,9 +62,9 @@ export function prefill(input: PrefillInput): Draft {
   }
 }
 
-/** A first-time load still at 0 can't be logged: 0 would poison the history. */
-export function needsLoadPick(prescription: Prescription, showsLoad: boolean, loadDirection: 'up' | 'down', draft: Pick<Draft, 'load'>): boolean {
-  return prescription.load === null && showsLoad && loadDirection !== 'down' && draft.load <= 0
+/** A first-time load still at 0 can't be logged unless he said the bar is empty: an untouched 0 would poison the history. */
+export function needsLoadPick(prescription: Prescription, showsLoad: boolean, loadDirection: 'up' | 'down', draft: Pick<Draft, 'load'>, emptyOk = false): boolean {
+  return prescription.load === null && showsLoad && loadDirection !== 'down' && draft.load <= 0 && !emptyOk
 }
 
 /**

@@ -9,7 +9,8 @@ import { Screen } from '../components/Screen.tsx'
 import { useHistory, useSettings } from '../db/hooks.ts'
 import { addSessionMove, deleteSessionMove } from '../db/repo.ts'
 import type { Day } from '../schema/index.ts'
-import { WEEKDAY, buildMove, moveErrorSentence, movePrompt, undoErrorSentence, weekView, type DayAction, type DayRow, type MoveLine, type WeekView } from './Week.helpers.ts'
+import { askForRun } from './RunDraft.helpers.ts'
+import { WEEKDAY, buildMove, moveErrorSentence, movePrompt, runOffers, undoErrorSentence, weekView, type DayAction, type DayRow, type MoveLine, type RunOffer, type WeekView } from './Week.helpers.ts'
 
 const TITLE = 'Week'
 const LABEL = 'font-mono text-small uppercase tracking-[0.22em] text-on-dark-muted'
@@ -150,6 +151,7 @@ export function Week() {
             <DayItem
               key={row.day}
               row={row}
+              offers={runOffers({ row, today, startDate: settings.startDate, runs: history.runs.filter((r) => r.date === row.date) })}
               moving={moving}
               busy={busy}
               saving={pending?.kind === 'move' && pending.day === row.day}
@@ -213,6 +215,7 @@ function WeekNav({ view, onGo }: { view: WeekView; onGo: (week: number | null) =
 
 function DayItem({
   row,
+  offers,
   moving,
   busy,
   saving,
@@ -221,6 +224,8 @@ function DayItem({
   onSwap,
 }: {
   row: DayRow
+  /** Logging a missed run, or correcting a logged one. */
+  offers: RunOffer[]
   moving: Day | null
   busy: boolean
   /** This row's swap is the write in flight. */
@@ -255,7 +260,7 @@ function DayItem({
   )
 
   const open = (a: DayAction) => {
-    if (a.kind === 'summary') navigate({ name: 'session', workoutId: a.workoutId })
+    if (a.kind === 'summary' || a.kind === 'open') navigate({ name: 'session', workoutId: a.workoutId })
     else if (a.kind === 'preview') navigate({ name: 'preview', date: a.date })
     else navigate({ name: 'run' })
   }
@@ -276,6 +281,21 @@ function DayItem({
         <MoveControl row={row} moving={moving} busy={busy} saving={saving} onMove={onMove} onCancel={onCancel} onSwap={onSwap} />
       </div>
       {row.lateFlagNote ? <p className="text-small text-on-dark">{row.lateFlagNote}.</p> : null}
+      {/* Outside the row's own button, like the late check; hidden while a move waits. */}
+      {(moving === null ? offers : []).map((offer) => (
+        <Button
+          key={offer.kind === 'edit' ? offer.runId : offer.kind}
+          variant="quiet"
+          className="self-start"
+          aria-label={`${offer.label}, ${row.dateWords}`}
+          onClick={() => {
+            askForRun(offer.kind === 'log' ? { kind: 'log', date: offer.date } : { kind: 'edit', runId: offer.runId })
+            navigate({ name: 'run' })
+          }}
+        >
+          {offer.label}
+        </Button>
+      ))}
       {late ? (
         <Button variant="quiet" className="self-start" onClick={() => navigate({ name: 'morning', date: late.morning })}>
           {late.label}

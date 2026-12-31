@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { program } from '../program/program.ts'
 import { PLANET_FITNESS_LOCATION_ID, type Location, type MorningCheck, type Settings } from '../schema/index.ts'
 import { db } from './db.ts'
@@ -13,6 +13,10 @@ import {
   defaultSettings,
   ensureLocations,
   ensureSettings,
+  forgetSwaps,
+  readGymChange,
+  SWAP_KEY_PREFIX,
+  writeGymChange,
   getLocation,
   getLocations,
   getSettings,
@@ -28,6 +32,7 @@ import {
   setKit,
   setPresent,
   setWorkoutLocation,
+  unarchiveLocation,
   upsertSet,
 } from './repo.ts'
 
@@ -139,6 +144,41 @@ describe('the active gym and the bag', () => {
     expect((await getLocation(PLANET_FITNESS_LOCATION_ID))?.archived).toBe(false)
   })
 
+  it('brings an archived gym back as it was, and it can be made active again', async () => {
+    const gym = await hotel('planet-fitness')
+    await addExtra(gym.id, 'Sled', '2026-11-10')
+    await markOff(gym.id, 'seated-leg-press', '2026-11-11')
+    const before = await getLocation(gym.id)
+    await archiveLocation(gym.id)
+    expect(await unarchiveLocation(gym.id)).toEqual(before)
+    expect(await getLocation(gym.id)).toEqual(before)
+    await setActiveLocation(gym.id)
+    expect((await getSettings())?.activeLocationId).toBe(gym.id)
+  })
+
+  it('leaves the active gym alone, unless asked to make the gym active', async () => {
+    const gym = await hotel()
+    await archiveLocation(gym.id)
+    await unarchiveLocation(gym.id)
+    expect((await getSettings())?.activeLocationId).toBe(PLANET_FITNESS_LOCATION_ID)
+    await archiveLocation(gym.id)
+    await unarchiveLocation(gym.id, { makeActive: true })
+    expect((await getSettings())?.activeLocationId).toBe(gym.id)
+  })
+
+  it('refuses a gym whose name a new one took, writing nothing', async () => {
+    const gym = await hotel()
+    await archiveLocation(gym.id)
+    await hotel()
+    await expect(unarchiveLocation(gym.id, { makeActive: true })).rejects.toThrow('A gym on the list is already called Marriott Downtown.')
+    expect((await getLocation(gym.id))?.archived).toBe(true)
+    expect((await getSettings())?.activeLocationId).toBe(PLANET_FITNESS_LOCATION_ID)
+  })
+
+  it('refuses to bring back a gym that is not stored', async () => {
+    await expect(unarchiveLocation('loc-9')).rejects.toThrow('no location loc-9')
+  })
+
   it('sets the kit, each item once', async () => {
     await setKit(['mini-band'])
     expect((await getSettings())?.kit).toEqual(['mini-band'])
@@ -223,5 +263,53 @@ describe('foldSettings (M-U3): today’s checks folded into the settings in one 
     expect(await foldSettings('2026-11-04', flag)).toBe(true)
     expect((await getSettings())?.redFlag).toEqual({ active: true, since: '2026-11-04', items: ['locking'] })
     expect(await foldSettings('2026-11-04', flag)).toBe(false)
+  })
+})
+
+describe('the gym picked on Today, kept in local storage', () => {
+  const AT = '2026-11-05T14:00:00.000Z'
+  let store: Map<string, string>
+  beforeEach(() => {
+    store = new Map()
+    vi.stubGlobal('window', {
+      localStorage: {
+        get length() {
+          return store.size
+        },
+        key: (i: number) => [...store.keys()][i] ?? null,
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('round-trips the pick and its time', () => {
+    expect(readGymChange()).toBeNull()
+    writeGymChange('loc-1', AT)
+    expect(readGymChange()).toEqual({ locationId: 'loc-1', at: AT })
+  })
+  it('reads null for anything malformed', () => {
+    for (const raw of ['{not json', '{}', '{"locationId":"loc-1"}', '{"locationId":1,"at":"x"}', 'null']) {
+      store.set(`${SWAP_KEY_PREFIX}gym-change`, raw)
+      expect(readGymChange()).toBeNull()
+    }
+  })
+  it('reads null and writes nothing, without throwing, with no storage', () => {
+    vi.stubGlobal('window', {
+      get localStorage(): never {
+        throw new Error('denied')
+      },
+    })
+    expect(readGymChange()).toBeNull()
+    expect(() => writeGymChange('loc-1', AT)).not.toThrow()
+  })
+  it('goes with the runner’s stored swaps on a reset or an import', () => {
+    writeGymChange('loc-1', AT)
+    forgetSwaps()
+    expect(readGymChange()).toBeNull()
   })
 })

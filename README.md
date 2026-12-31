@@ -1,8 +1,10 @@
 # AI GTM Skills for Claude
 
-**61 ready-to-use AI agent skills for go-to-market operators, marketers, and small-business owners.** Sales execution, marketing, competitive intel, daily operator workflows, file utilities, and a full SMB owner-operator toolkit — all running locally in Claude Code.
+**Ready-to-use AI agent skills for go-to-market work.** Sales execution, marketing, competitive intel, daily operator workflows and file utilities, all running locally in Claude Code.
 
 Built by [Scott Wueschinski](https://linkedin.com/in/scottwueschinski) for the [Pavilion](https://www.joinpavilion.com/) AI in GTM School.
+
+This copy is tailored to one role: a presales operations director selling to government (see [ROLE-PROFILE.md](ROLE-PROFILE.md)). deal-strategy and territory-analyzer assume that role. To use them for commercial deals, change "Your Role" at the top of each SKILL.md.
 
 ---
 
@@ -14,7 +16,7 @@ If you're here from Pavilion's **Operations: Power Prompting for Revenue Teams**
 2. **The class-day move is customization, not installation.** Install before class on Tuesday so we spend Wednesday's session customizing skills together rather than configuring laptops. Pre-class Slack drop has the install paths.
 3. **The Six-Layer Power Prompt Stack** — Context → Role → Task → Constraints → Examples → Output Spec — is the framework you'll see in every `SKILL.md` file. The class walks through it once; the takeaway page below holds the field-kit version you can reference forever.
 
-> **New to this repo?** 61 skills is a lot. Don't try to learn them all in week one — jump to **[Start Here — 5 Skills](#start-here--5-skills-101)** below for the five-skill starter set that covers the full revenue motion. The other 56 will still be there when you want them.
+> **New to this repo?** There are a lot of skills here. Don't try to learn them all in week one — jump to **[Start Here — 5 Skills](#start-here--5-skills-101)** below for the five-skill starter set that covers the full revenue motion. The rest will still be there when you want them.
 
 **Class takeaway page:** [aigtmschool2026q2.vercel.app/power-prompting](https://aigtmschool2026q2.vercel.app/power-prompting) *(goes live May 27, 2026 after Session 5)*
 
@@ -22,7 +24,7 @@ If you're here from Pavilion's **Operations: Power Prompting for Revenue Teams**
 
 ## Start Here — 5 Skills (101)
 
-61 skills is a firehose. If this is your first install, ignore the other 56 for the first week and run these five. They cover the full revenue motion, every one fires on a natural phrase, and they're the same five the Session 5 demos walk through:
+If this is your first install, ignore the rest for the first week and run these five. They cover the full revenue motion, every one fires on a natural phrase, and they're the same five the Session 5 demos walk through:
 
 | Skill | Trigger phrase | When you'd reach for it |
 |---|---|---|
@@ -47,7 +49,7 @@ Before installing anything, see what these skills produce:
 | Example | What was asked | Output |
 |---------|---------------|--------|
 | [Meeting Prep](examples/meeting-prep-output.md) | "Prep me for my call with Sarah Chen at Meridian Health Systems" | Company snapshot, person brief, pain points, conversation starters, landmines |
-| [Deal Strategy](examples/deal-strategy-output.md) | "Deal strategy for NovaBridge Financial — $180K, competing against Clari" | MEDDIC assessment, stakeholder map, competitive positioning, weekly action plan |
+| [Deal Strategy](examples/deal-strategy-output.md) | "Deal strategy for NovaBridge Financial — $180K, competing against Clari" | MEDDIC assessment (from an earlier version of the skill), stakeholder map, competitive positioning, weekly action plan |
 | [Pipeline Health](examples/pipeline-health-output.md) | "Audit my pipeline. My quota is $500K this quarter." | Coverage analysis, risk flags, commit vs. upside, prioritized action list |
 | [Prospect Research](examples/prospect-research-output.md) | "Research these 3 companies and draft outreach" | Company brief, decision-maker, personalization hook, 3-sentence email |
 
@@ -55,13 +57,16 @@ Before installing anything, see what these skills produce:
 
 ## Quick Start
 
-### macOS (one command)
+### macOS
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/GTMify/aigtm/main/setup/bootstrap.sh)"
+git clone https://github.com/stpillow/adamantium-bear.git ~/claude/adamantium-bear
+~/claude/adamantium-bear/setup/bootstrap.sh
 ```
 
-This installs everything — Homebrew, Node.js, Python, Claude Code, content tools (pandoc, ffmpeg, imagemagick, poppler, tesseract, yt-dlp), public CLIs (vercel, stripe, supabase, wrangler, netlify, agent-browser), and all 61 skills. Takes about 5-7 minutes. The script then walks you through an optional Bring-Your-Own-Keys `.env` setup, and Claude launches with a 2-minute profile interview.
+If macOS offers to install the command line tools, accept, wait for it to finish, and run the commands again.
+
+This installs Homebrew, Node.js, Python, Claude Code, content tools (pandoc, ffmpeg, imagemagick, poppler, tesseract, yt-dlp), public CLIs (vercel, stripe, supabase, wrangler, netlify, agent-browser), and the skills in this repo. The script also offers an optional Bring-Your-Own-Keys `.env` setup and an optional GitHub sign-in, then launches Claude, which offers a 2-minute profile interview if you have no profile yet.
 
 See the full breakdown in [What Gets Installed](#what-gets-installed) below.
 
@@ -73,17 +78,17 @@ See the full breakdown in [What Gets Installed](#what-gets-installed) below.
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/GTMify/aigtm.git $env:USERPROFILE\claude\aigtm
-~\claude\aigtm\setup\bootstrap.ps1
+git clone https://github.com/stpillow/adamantium-bear.git $env:USERPROFILE\claude\adamantium-bear
+~\claude\adamantium-bear\setup\bootstrap.ps1
 ```
 
-Requires winget (built into Windows 11, available via App Installer on Windows 10). After setup, close and reopen your terminal, then run `claude`.
+Requires winget (built into Windows 11, available via App Installer on Windows 10). After setup, close and reopen your terminal, then run `claude "Set up my GTM profile"` from the repo folder.
 
 ### Claude Desktop / Cowork (no install required)
 
 No terminal needed. Two ways in:
 
-1. **One-shot install** — see [`COWORK.md`](COWORK.md). Either connect this repo as a Cowork knowledge source, or paste the single master prompt and unlock all 62 skills in one message.
+1. **One-shot install** — see [`COWORK.md`](COWORK.md). Either connect this repo as a Cowork knowledge source, or paste the single master prompt and unlock the whole library in one message.
 2. **Per-skill copy-paste** — open any skill folder below, copy the prompt from its **`COWORK-PROMPT.md`** file, paste into Claude, fill in the `[bracketed fields]`, and go.
 
 ---
@@ -121,7 +126,8 @@ The bootstrap script adds a line to your shell profile that auto-loads `~/.claud
 | [Referral](skills/referral/) | Warm-intro path finder with forwardable 2-message bundle | — |
 | [Post-Call Summary](skills/post-call-summary/) | Raw notes → action items + follow-up + CRM summary | — |
 | [Objection Handler](skills/objection-handler/) | Diagnose stuck deals, prescribe plays, write the messages | — |
-| [Deal Strategy](skills/deal-strategy/) | MEDDIC, stakeholder map, competitive positioning, action plan | — |
+| [Deal Strategy](skills/deal-strategy/) | MEDDPICC, procurement stage, execution quality, stakeholder map, action plan, coaching notes | — |
+| [Proposal Manager](skills/proposal-manager/) | Run a government RFP response: bid/no-bid, compliance matrix, review schedule, submission checklist | — |
 | [Proposal](skills/proposal/) | Customer-facing proposal or SOW with procurement-ready terms | STRIPE |
 | [ROI Calculator](skills/roi-calculator/) | Risk-adjusted business case with CFO Q&A | — |
 | [One-Pager](skills/one-pager/) | Forwardable champion leave-behind doc | BRANDFETCH |
@@ -130,17 +136,12 @@ The bootstrap script adds a line to your shell profile that auto-loads `~/.claud
 
 | Skill | What it does | Optional keys |
 |-------|--------------|---------------|
-| [Launch](skills/launch/) | Product/feature launch plan + content kit | — |
-| [Campaign](skills/campaign/) | Multi-channel marketing campaign builder | — |
 | [Messaging](skills/messaging/) | Positioning, value props, message hierarchy | — |
 | [PMM](skills/pmm/) | Product-marketing artifact suite | — |
-| [Programmatic SEO](skills/programmatic-seo/) | Template-based pages at scale | DATAFORSEO |
-| [SEO Audit](skills/seo-audit/) | Technical + on-page SEO diagnostic | GA4, DATAFORSEO |
 | [Website Audit](skills/website-audit/) | Buyer's-eye marketing audit of a company website with letter-graded scorecard | — |
-| [Competitor Alternatives](skills/competitor-alternatives/) | "[Competitor] alternatives" landing pages | FIRECRAWL |
+| [Design System](skills/design-system/) | Brand-customized design system in a single HTML file | — |
 | [Pricing Strategy](skills/pricing-strategy/) | Tiers, packaging, willingness-to-pay analysis | — |
 | [Marketing Psychology](skills/marketing-psychology/) | Apply mental models to campaigns and copy | — |
-| [Kit](skills/kit/) | Lead magnet content kits | — |
 
 ### Cross-Functional
 
@@ -148,10 +149,10 @@ The bootstrap script adds a line to your shell profile that auto-loads `~/.claud
 |-------|--------------|---------------|
 | [Brainstorm](skills/brainstorm/) | Structured multi-frame ideation with ranked output | EXA |
 | [Repurpose](skills/repurpose/) | Turn one asset into 5-10 derivatives across formats | — |
-| [Microsite](skills/microsite/) | Self-contained personalized HTML landing page | VERCEL, CLOUDFLARE, BRANDFETCH |
 | [Changelog](skills/changelog/) | User-facing release notes from git history | — |
 | [Decision Log](skills/decision-log/) | ADR-style decision capture | — |
 | [Roadmap](skills/roadmap/) | Prioritized roadmap with Now/Next/Later tiers | — |
+| [Test Skills](skills/test-skills/) | For maintainers of this repo: runs the skills bench in test-bench/ | — |
 
 ### Pipeline & Forecasting
 
@@ -159,7 +160,7 @@ The bootstrap script adds a line to your shell profile that auto-loads `~/.claud
 |-------|--------------|---------------|
 | [Pipeline Health](skills/pipeline-health/) | Audit pipeline for stuck deals and coverage gaps | SALESFORCE, HUBSPOT |
 | [Forecast Narrative](skills/forecast-narrative/) | Pipeline data → commit/upside/risk narrative | SALESFORCE, HUBSPOT |
-| [Territory Analyzer](skills/territory-analyzer/) | Team-level performance, coverage, whitespace | SALESFORCE, HUBSPOT |
+| [Territory Analyzer](skills/territory-analyzer/) | Team performance, coverage, presales capacity, whitespace | SALESFORCE, HUBSPOT |
 
 ### Competitive & Market Intelligence
 
@@ -181,6 +182,8 @@ The bootstrap script adds a line to your shell profile that auto-loads `~/.claud
 |-------|--------------|---------------|
 | [Board Update](skills/board-update/) | Investor update with revenue, pipeline, narrative | — |
 | [Hiring Brief](skills/hiring-brief/) | Role scope + JD + comp + interview scorecard | — |
+| [Enablement Planner](skills/enablement-planner/) | Onboarding ramps, demo certification and enablement programs for presales teams | — |
+| [Career Development](skills/career-development/) | Career ladders, development plans and promotion cases for presales teams | — |
 
 ### Daily Operations
 
@@ -202,29 +205,9 @@ The bootstrap script adds a line to your shell profile that auto-loads `~/.claud
 | [pdf](skills/pdf/) | Extract/merge/split/create/OCR PDFs | pypdf, pdfplumber, weasyprint, ocrmypdf |
 | [pptx](skills/pptx/) | Read/edit/create PowerPoint decks | python-pptx |
 
-### Running an SMB? Start Here
+### Small-Business Operations
 
-A complete fractional CFO / COO / CHRO / CMO toolkit for owners of small businesses (1-50 employees). All skills work with pasted data — no QuickBooks/Stripe/Gmail integration required. Skills touching tax, legal, or finance carry plain-English disclaimers.
-
-**Money & finance**
-
-| Skill | What it does |
-|-------|--------------|
-| [Bookkeeping Helper](skills/bookkeeping-helper/) | Categorize transactions from a pasted statement, flag anomalies, produce a monthly P&L summary |
-| [Invoice Generator](skills/invoice-generator/) | Create professional invoices with payment terms and branding |
-| [Cash Flow Forecast](skills/cash-flow-forecast/) | 13-week rolling cash projection; flags burn risk |
-| [Tax Prep Helper](skills/tax-prep-helper/) | Quarterly estimates, 1099 prep, sales-tax primer — surfaces what to send to your CPA |
-
-**Customers & growth**
-
-| Skill | What it does |
-|-------|--------------|
-| [Customer Support Triage](skills/customer-support-triage/) | Triage a batch of customer messages by urgency, draft responses, flag escalations |
-| [Review Response](skills/review-response/) | Draft on-brand replies to Google / Yelp / Trustpilot reviews |
-| [Local Marketing](skills/local-marketing/) | Google Business Profile optimization + neighborhood marketing checklist |
-| [Pricing Services](skills/pricing-services/) | Hourly vs. value vs. retainer vs. project pricing with margin math |
-
-**Team & operations**
+These work with data you paste in. The contract and hiring skills carry plain-English disclaimers.
 
 | Skill | What it does |
 |-------|--------------|
@@ -232,7 +215,6 @@ A complete fractional CFO / COO / CHRO / CMO toolkit for owners of small busines
 | [SOP Writer](skills/sop-writer/) | Turn a process description into a clean SOP with steps, owner, and exception handling |
 | [Contract Review](skills/contract-review/) | Plain-English summary + risky-clause flags for vendor, lease, MSA, NDA |
 | [Vendor Evaluation](skills/vendor-evaluation/) | Score competing quotes against a weighted rubric |
-| [Owner Dashboard](skills/owner-dashboard/) | Weekly review of revenue, cash, top issues, top wins, decisions needed |
 
 ---
 
@@ -263,18 +245,18 @@ The bootstrap script runs **10 phases** end-to-end. Here's everything it install
 | 4 | Node.js 24 | via mise / fnm |
 | 4 | Python 3.13 | via mise (macOS) |
 | 5 | **Claude Code CLI** | `@anthropic-ai/claude-code` from npm |
-| 6 | `vercel` | One-click deploys for microsites and one-pagers |
-| 6 | `stripe` | Payments CLI (used by Proposal skill) |
-| 6 | `supabase` | Supabase project + database management |
-| 6 | `wrangler` | Cloudflare Workers and Pages |
-| 6 | `netlify` | Vercel alternative for static hosting |
-| 6 | `agent-browser` | Token-efficient browser automation |
-| 7 | `.env` BYOK setup | Interactive prompts → writes `~/.claude/.env` (chmod 600) |
-| 8 | 61 GTM skills | Symlinked into `~/.claude/skills/` |
-| 9 | `gh auth login` | Interactive GitHub auth |
-| 10 | Shell configuration | Managed block in `~/.zshrc` or PowerShell profile (PATH, fzf, env auto-source, aliases) |
+| 6 | Shell configuration | Managed block in `~/.zshrc` or PowerShell profile (PATH, fzf, env auto-source, aliases) |
+| 7 | The skills in `skills/` | Symlinked into `~/.claude/skills/` |
+| 8 | `vercel` | One-click deploys for pages you generate |
+| 8 | `stripe` | Payments CLI (used by Proposal skill) |
+| 8 | `supabase` | Supabase project + database management |
+| 8 | `wrangler` | Cloudflare Workers and Pages |
+| 8 | `netlify` | Vercel alternative for static hosting |
+| 8 | `agent-browser` | Token-efficient browser automation |
+| 9 | `.env` BYOK setup | Interactive prompts → writes `~/.claude/.env` (chmod 600) |
+| 10 | `gh auth login` | Optional GitHub sign-in; the skills work without it |
 
-The script is **idempotent** — re-running it heals missing pieces without breaking anything that's already there. Run `./setup/bootstrap.sh --check` (macOS) or `.\setup\bootstrap.ps1 -Check` (Windows) for a read-only health report.
+You can run the script again at any time. It fills in what is missing. If you changed a skill folder that is a real folder in `~/.claude/skills`, it leaves that folder alone and names it. Run `./setup/bootstrap.sh --check` (macOS) or `.\setup\bootstrap.ps1 -Check` (Windows) for a read-only health report.
 
 ---
 
@@ -305,7 +287,7 @@ skills/meeting-prep/
 
 **SKILL.md** is the instruction set that tells Claude *how to think* about a task — what to research, what format to use, what to avoid, and what guardrails to follow. It's written in plain English. You can read it, edit it, and make it your own.
 
-**COWORK-PROMPT.md** is a self-contained prompt you paste directly into Claude Desktop or Cowork. Same logic, packaged as a single prompt with fill-in-the-blank fields.
+**COWORK-PROMPT.md** is a self-contained prompt you paste directly into Claude Desktop or Cowork. It is a shorter version of the skill, with fill-in-the-blank fields.
 
 ---
 

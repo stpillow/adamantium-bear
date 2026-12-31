@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { program } from '../program/program.ts'
-import { NOT_YET_WORDS, phaseExerciseIds } from '../rules/addedSlots.ts'
+import { NOT_YET_WORDS, addedFor, phaseExerciseIds } from '../rules/addedSlots.ts'
 import type { AddedSlot } from '../schema/index.ts'
 import { db } from './db.ts'
 import { defaultSettings, ensureLocations, ensureSettings, getAddedSlots, loadHistory, removeAddedSlot, resetAll, saveAddedSlot } from './repo.ts'
@@ -60,6 +60,18 @@ describe('saving an added exercise', () => {
     await saveAddedSlot(add({ id: 'added-b1', templateId: 'p1-b' }), program)
     await saveAddedSlot(add({ id: 'added-k1', sets: 2 }), program)
     expect(await getAddedSlots()).toHaveLength(7)
+  })
+
+  it('a removed one saved again (Put it back) returns with its own id and place', async () => {
+    const first = add()
+    await saveAddedSlot(first, program)
+    await saveAddedSlot(add({ id: 'added-k2' }), program)
+    await removeAddedSlot('added-k1')
+    await saveAddedSlot(first, program)
+    const catalog = new Map(program.exercises.map((e) => [e.id, e]))
+    const mine = addedFor('p1-a', await getAddedSlots(), catalog, phaseExerciseIds(program.templates, 1))
+    expect(mine.map((a) => a.id)).toEqual(['added-k1', 'added-k2'])
+    expect(mine[0]).toEqual(first)
   })
 
   it('removing one takes it off its session and leaves the rest; Reset clears them all', async () => {

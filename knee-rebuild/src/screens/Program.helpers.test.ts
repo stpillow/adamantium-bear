@@ -15,6 +15,8 @@ import {
   CUE_COUNT_FROM,
   SUBSTITUTION_ORDER_NOTE,
   addSections,
+  addedHereWords,
+  catalogSections,
   cueCountWords,
   editedDetail,
   editorView,
@@ -22,7 +24,9 @@ import {
   groupWords,
   patternWords,
   phaseScreen,
+  removedAddedWords,
   removedWords,
+  sessionJumps,
   tableLayout,
   unaddedCueWords,
 } from './Program.helpers.ts'
@@ -184,6 +188,28 @@ describe('cueCountWords', () => {
   })
 })
 
+describe('sessionJumps', () => {
+  it('gives one jump a session, with how many slots run this week', () => {
+    expect(sessionJumps(phaseScreen(settingsIn(), '2026-11-10', []).sessions)).toEqual([
+      { targetId: 'phase-p1-a', heading: 'Session A', count: '9 slots' },
+      { targetId: 'phase-p1-b', heading: 'Session B', count: '8 slots' },
+      { targetId: 'phase-p1-c', heading: 'Session C', count: '8 slots' },
+    ])
+  })
+
+  it('says 1 slot, and nothing for no sessions', () => {
+    const [first] = phaseScreen(settingsIn(), '2026-11-10', []).sessions
+    expect(sessionJumps([{ ...first!, rows: first!.rows.slice(0, 1) }])[0]?.count).toBe('1 slot')
+    expect(sessionJumps([])).toEqual([])
+  })
+})
+
+describe('removedAddedWords', () => {
+  it('says which session the exercise came off', () => {
+    expect(removedAddedWords('Dumbbell curl', 'Session A')).toBe('Removed Dumbbell curl from Session A.')
+  })
+})
+
 describe('removedWords', () => {
   it('names what came off the list', () => {
     expect(removedWords('cue', 'Feet high')).toBe('Removed the cue “Feet high”.')
@@ -226,6 +252,31 @@ describe('unaddedCueWords', () => {
     expect(unaddedCueWords('')).toBeNull()
     expect(unaddedCueWords('  \n\t ')).toBeNull()
     expect(unaddedCueWords('\u200b')).toBeNull()
+  })
+})
+
+describe('the catalog while it is open: what was added stays in its place', () => {
+  const slot = seedSlot('p1-a', 'p1a-1')
+  const wallSit = program.exercises.find((e) => e.name === 'Wall sit')!.id
+  const before = { cues: slot.cues, substitutionIds: slot.substitutionIds }
+  const after = { cues: slot.cues, substitutionIds: [...slot.substitutionIds, wallSit] }
+  const shape = (sections: ReturnType<typeof addSections>) => [sections.same, ...sections.others].map((g) => [g.heading, g.exercises.map((e) => e.name)])
+
+  it('is addSections while nothing was added', () => {
+    expect(catalogSections(slot, before, program.exercises, [])).toEqual(addSections(slot, before, program.exercises))
+  })
+
+  it('keeps the headings, names and order it had before the add', () => {
+    expect(shape(catalogSections(slot, after, program.exercises, [wallSit]))).toEqual(shape(addSections(slot, before, program.exercises)))
+  })
+
+  it('leaves out what is on the list and was not added this visit', () => {
+    expect(shape(catalogSections(slot, after, program.exercises, [])).flatMap((g) => g[1])).not.toContain('Wall sit')
+  })
+
+  it('says where the added one stands now, and nothing once it is off the list', () => {
+    expect(addedHereWords('Wall sit', ['a', 'b', 'c', wallSit], wallSit)).toBe('Added Wall sit. It is number 4 in the order.')
+    expect(addedHereWords('Wall sit', ['a'], wallSit)).toBeNull()
   })
 })
 

@@ -1,18 +1,19 @@
 import type { History } from '../db/repo.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
-import { evaluateGate, inWriteOrder, type GateContext, type GateItemResult, type GateResult } from '../rules/gates.ts'
+import { DEFAULT_WINDOW_DAYS, bestCalfRaises, evaluateGate, inWriteOrder, runMiss, windowClearsOn, type GateContext, type GateItemResult, type GateResult } from '../rules/gates.ts'
 import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord } from '../rules/history.ts'
-import { weekOf } from '../rules/calendar.ts'
+import { addDays, weekOf } from '../rules/calendar.ts'
+import { lateCheckFor, lateCheckOpenFor } from '../rules/lateCheck.ts'
 import { locationOrHome } from '../rules/locations.ts'
-import { withAddedSlots } from '../rules/addedSlots.ts'
-import { applyToTemplate, overridesBySlot } from '../rules/overrides.ts'
-import { advancePhase, advanceWaitsFor, awaitingMorningCheck, loadTestPrefill, phaseEntryWeek, type LoadTestPrefill, type LoadTestSession } from '../rules/progress.ts'
-import { lateCheckOpenFor } from '../rules/lateCheck.ts'
+import { withAddedSlots, type CarryForward, type StaysWhy } from '../rules/addedSlots.ts'
+import { applyToTemplate, editedParts, overridesBySlot } from '../rules/overrides.ts'
+import { advancePhase, advanceWaitsFor, awaitingMorningCheck, loadTestPrefill, phaseEntryWeek, phaseUndoOpen, type LoadTestPrefill, type LoadTestSession } from '../rules/progress.ts'
 import { lateFlagNotes, progressionSuspended, stopMessage, type RedFlagState } from '../rules/redFlags.ts'
 import { activeDownPeriod, lastPausedDay } from '../rules/downPeriod.ts'
 import { phaseLogsBothSides, phaseRunsExercise } from '../rules/session.ts'
 import { bestOfTrials, fastestOfTrials, meetsSymmetry, meetsTimedSymmetry, symmetryPercent, timedSymmetryPercent } from '../rules/unilateral.ts'
-import type { AclRsiEntry, DownPeriod, Exercise, Gate, GateItem, GateTest, IsoDate, Location, Phase, Program, SessionTemplate, Settings, Side } from '../schema/index.ts'
+import { ADDED_SLOTS_MAX } from '../schema/index.ts'
+import type { AclRsiEntry, DownPeriod, Exercise, Gate, GateItem, GateTest, IsoDate, Location, Phase, PhaseUndo, Program, ProgramOverride, SessionTemplate, Settings, Side, Workout } from '../schema/index.ts'
 import { lateFlagWords } from './MorningCheck.helpers.ts'
 import { dateWords, runLabel, shortDateWords, workoutLabel } from './Today.helpers.ts'
 
@@ -575,6 +576,41 @@ export function advanceQuestion(gate: Pick<Gate, 'toPhase'>, phases: readonly Ph
   return `${lead} and week bands count from this week.`
 }
 
+/** How many of a phase's slots run Shawn's cues or substitutions rather than program.md's; those edits stay with the phase (PROGRAM-QUESTIONS 119). */
+export function editedSlotCount(overrides: readonly ProgramOverride[], templates: readonly SessionTemplate[], phase: number, catalog: ReadonlyMap<string, Exercise>): number {
+  const bySlot = overridesBySlot(overrides)
+  return templates
+    .filter((t) => t.phase === phase)
+    .flatMap((t) => t.slots)
+    .filter((slot) => {
+      const parts = editedParts(slot, bySlot.get(slot.id), catalog)
+      return parts.cues || parts.substitutions
+    }).length
+}
+
+/** "A", "A and B", "A, B and C". */
+function listWords(items: readonly string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+}
+
+/** What a phase change brings along and what stays behind, one sentence a line; empty with nothing added or edited. */
+export function carryWords(input: { carry: CarryForward; edits: number; fromPhase: number; toPhase: number; exercises: readonly Exercise[] }): string[] {
+  const { carry, edits, fromPhase, toPhase, exercises } = input
+  if (toPhase === 4) return carry.stays.length > 0 || edits > 0 ? [`Phase 4’s sessions aren’t written, so your added exercises and edits stay with Phase ${fromPhase}.`] : []
+  const list = (entries: readonly { letter: string; exerciseId: string }[]) => listWords(entries.map((e) => `${exercises.find((x) => x.id === e.exerciseId)?.name ?? e.exerciseId} (Session ${e.letter})`))
+  const stays = (why: StaysWhy) => carry.stays.filter((s) => s.why === why)
+  const legs = stays('leg-work')
+  const written = stays('in-program')
+  const full = stays('full')
+  const lines: string[] = []
+  if (carry.carried.length > 0) lines.push(`Coming with you: ${list(carry.carried)}.`)
+  if (legs.length > 0) lines.push(`Staying in Phase ${fromPhase}: ${list(legs)}. Added leg work doesn’t move into a new phase on its own; add it again on Program if you want it.`)
+  if (written.length > 0) lines.push(`Already written in Phase ${toPhase}, so the added one stays behind: ${list(written)}.`)
+  if (full.length > 0) lines.push(`No room in Phase ${toPhase}: ${list(full)}. A session takes ${ADDED_SLOTS_MAX} added exercises.`)
+  if (edits > 0) lines.push(`Your cue and substitution edits on ${edits} ${edits === 1 ? 'slot stay' : 'slots stay'} with Phase ${fromPhase}. Phase ${toPhase} starts on program.md’s own.`)
+  return lines
+}
+
 /** How the inline confirm closed: Not yet, Yes (the phase advanced), or a change to the checklist under it. */
 export type ConfirmClose = 'not-yet' | 'advanced' | 'checklist'
 
@@ -593,6 +629,26 @@ export function focusAfterConfirm(closedBy: ConfirmClose): 'advance-button' | 'a
 /** What the screen says once the phase has advanced. */
 export function advancedWords(settings: Pick<Settings, 'currentPhase' | 'phaseEnteredWeek'>, phases: readonly Phase[]): string {
   return `${phaseTitle(phases, settings.currentPhase)}, entered in week ${settings.phaseEnteredWeek}.`
+}
+
+/** The offer to undo the last advance, or null when there is none to make: never on a tester account, and not once it has closed (phaseUndoOpen). */
+export function phaseBackView(mode: EngineMode, input: { settings: Settings; undo: PhaseUndo | null; workouts: readonly Workout[] }): { line: string; button: string } | null {
+  if (mode === 'tester') return null
+  const { settings, undo, workouts } = input
+  if (undo === null || !phaseUndoOpen(settings, undo, workouts)) return null
+  return {
+    line: `Advanced from Phase ${undo.fromPhase} on ${dateInWords(undo.advancedOn)}. If a test or a tick was wrong, you can go back until the first Phase ${undo.toPhase} session is started.`,
+    button: `Undo: back to Phase ${undo.fromPhase}`,
+  }
+}
+
+/** What the screen says once the advance has been undone. */
+export function wentBackWords(settings: Pick<Settings, 'currentPhase' | 'phaseEnteredWeek'>, phases: readonly Phase[]): string {
+  return `Back in ${advancedWords(settings, phases)} The tests and ticks are as you left them: save a new test, or untick the item, to correct one.`
+}
+
+export function phaseBackErrorSentence(error: unknown): string {
+  return `The phase did not go back (${errorWords(error)}). Nothing changed.`
 }
 
 /** Phase 4: no gate leads out of it yet. */
@@ -853,4 +909,73 @@ export function gatesView(input: { mode: EngineMode; today: IsoDate; settings: S
     stop: stopMessage(settings.redFlag, program.redFlags),
     lateFlags: lateFlagNotes(history.morningChecks, today, program.redFlags).map(lateFlagWords),
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// What would make a failing item pass
+// ---------------------------------------------------------------------------------------------
+
+function calfStep(item: GateItem, gate: Gate, ctx: GateContext, injuredSide: Side, program: ProgramLike): string | null {
+  const found = program.templates
+    .filter((t) => t.phase === gate.fromPhase)
+    .flatMap((t) => t.slots.map((slot) => ({ letter: t.letter, slot })))
+    .find(({ slot }) => CALF_RAISE_EXERCISE_IDS.includes(slot.exerciseId))
+  if (!found) return null
+  const { letter, slot } = found
+  const name = program.exercises.find((e) => e.id === slot.exerciseId)?.name ?? slot.exerciseId
+  const minReps = item.minReps ?? 20
+  const sentences = [`Log one set of ${minReps} or more on each side in Session ${letter}, slot ${slot.label} (${name}).`]
+  if (slot.repsMax < minReps) sentences.push(`The ${slot.repsMin}–${slot.repsMax} reps written there don’t reach ${minReps}, and a seated or standing calf raise doesn’t count.`)
+  const best = bestCalfRaises(item, ctx)
+  if (best.left !== null || best.right !== null) {
+    const sides = sideNames(injuredSide)
+    const word = (n: number | null) => (n === null ? 'none logged' : String(n))
+    sentences.push(`Best set in the last ${item.windowDays ?? DEFAULT_WINDOW_DAYS} days: ${sides.injured} ${word(best[injuredSide])}, ${sides.other} ${word(best[otherSide(injuredSide)])}.`)
+  }
+  return sentences.join(' ')
+}
+
+function runStep(item: GateItem, ctx: GateContext, today: IsoDate, startDate: IsoDate, history: HistoryLike): string {
+  const general = `It takes one run of ${item.minMiles ?? 4} miles or more at pain 3 or under, with a clean check the next morning. Let the week’s plan bring it; don’t add miles for it.`
+  const miss = runMiss(item, ctx)
+  if (!miss || miss.painOver || miss.check !== 'missing') return general
+  const day = miss.run.date
+  if (day === today) return 'Log tomorrow’s morning check: if it reads clean, this run counts.'
+  if (day === addDays(today, -1)) return 'Log this morning’s check: if it reads clean, this run counts.'
+  const late = lateCheckFor({ sessionDay: day, today, startDate, workouts: history.workouts, runs: history.runs, checks: history.morningChecks })
+  return late.ok ? `Log the morning check for ${dateInWords(late.morning)}: if it reads clean, this run counts.` : general
+}
+
+function swellingStep(item: GateItem, today: IsoDate, checks: HistoryLike['morningChecks']): string | null {
+  const window = item.windowDays ?? DEFAULT_WINDOW_DAYS
+  const flagged = checks.filter((c) => c.visibleSwelling && c.date > addDays(today, -window) && c.date <= today)
+  const clears = windowClearsOn(flagged.map((c) => c.date), window)
+  return clears === null ? null : `Clear from ${dateInWords(clears)} at the earliest, if no morning check until then flags swelling.`
+}
+
+/**
+ * For each failing item, what would make it pass, keyed by gate item id: words only, no verdict.
+ * A test, a questionnaire or a tick has its control in the row, so it gets none. Nothing on a
+ * tester account, and nothing under a red flag or a down period, when the app must not urge a run or
+ * a hard set. Kept out of gatesView.
+ */
+export function nextSteps(mode: EngineMode, input: { today: IsoDate; settings: Settings; history: HistoryLike; program: ProgramLike; aclRsiEntries: readonly AclRsiEntry[]; view: GatesView }): Record<string, string> {
+  if (mode === 'tester') return {}
+  const { today, settings, history, program, view } = input
+  if (view.kind !== 'gate' || progressionSuspended(settings.redFlag) || advanceDownPeriod(today, history.downPeriods ?? []) !== null) return {}
+  const ctx = gateContext({ today, settings, history, aclRsiEntries: input.aclRsiEntries })
+  const out: Record<string, string> = {}
+  for (const { item, pass, misses } of view.result.items) {
+    if (pass) continue
+    let words: string | null = null
+    if (item.evaluator === 'clean-weeks') {
+      const read = (misses ?? []).filter((m) => !awaitingMorningCheck(m, history.morningChecks, today))
+      const clears = windowClearsOn(read.map((m) => m.date), item.windowDays ?? DEFAULT_WINDOW_DAYS)
+      words = clears === null ? null : `Clear from ${dateInWords(clears)} at the earliest, if every session and run until then reads clean.`
+    } else if (item.evaluator === 'no-swelling' || item.evaluator === 'no-swelling-after-plyo') words = swellingStep(item, today, history.morningChecks)
+    else if (item.evaluator === 'calf-raises') words = calfStep(item, view.gate, ctx, settings.injuredSide, program)
+    else if (item.evaluator === 'run-no-reaction') words = runStep(item, ctx, today, settings.startDate, history)
+    if (words !== null) out[item.id] = words
+  }
+  return out
 }

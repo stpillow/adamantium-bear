@@ -11,7 +11,7 @@ import { gymChanges, type GymChange, type PlannedSlot } from '../rules/gymChange
 import { liftGym, swapCallAt } from '../rules/gymDay.ts'
 import { attachChecks, subjectReadings, workoutReading } from '../rules/history.ts'
 import { listedLocations } from '../rules/locations.ts'
-import { morningCheckApplies, morningReading, type Reading } from '../rules/reading.ts'
+import { morningCheckApplies, morningReading, sessionReading, type Reading } from '../rules/reading.ts'
 import { phaseWeekOf } from '../rules/session.ts'
 import {
   DOWN_PERIOD_DEFAULT_DAYS,
@@ -25,7 +25,7 @@ import {
   plannedDays,
   standingPeriod,
 } from '../rules/downPeriod.ts'
-import { runsInWeek, suggestRun, targetForWeek, type RunSuggestion } from '../rules/weekPlan.ts'
+import { runsInWeek, sessionDone, suggestRun, targetForWeek, type RunSuggestion } from '../rules/weekPlan.ts'
 import { weekMiles } from '../rules/mileage.ts'
 import { lateFlagNotes, stopMessage } from '../rules/redFlags.ts'
 import { exportNudge, loggedRange } from '../rules/backup.ts'
@@ -52,6 +52,7 @@ import type {
   RunType,
   SessionLetter,
   SessionTemplate,
+  SetLog,
   Settings,
   Side,
   Slot,
@@ -213,6 +214,85 @@ export function yesterdayReadings(today: IsoDate, history: HistoryLike, template
       const checkDone = history.morningChecks.some((c) => morningCheckApplies(c, { kind: s.kind, id: s.id, date: s.date }))
       return { label, result: s.result, checkDone }
     })
+}
+
+// ---- This morning's check, asked for before the session ----
+
+export type MorningPrompt = { kind: 'due'; line: string; button: string } | { kind: 'done'; line: string; result?: ReadingResult }
+
+/**
+ * Today's block for this morning's check: asked for, never enforced, so Start stays tappable and the
+ * engine's unknown-is-hold stands. Null before the program starts. Only a check dated today counts.
+ * A tester gets neutral words and no reading: that branch returns before any engine function.
+ */
+export function morningPrompt(input: { mode: EngineMode; today: IsoDate; settings: Settings; history: HistoryLike; program: ProgramLike }): MorningPrompt | null {
+  const { today, settings, history, program } = input
+  if (scheduledSession(today, settings.startDate, program.weeklyTemplate, history.sessionMoves).session === null) return null
+  const check = history.morningChecks.find((c) => c.date === today)
+  if (input.mode === 'tester') {
+    return check ? { kind: 'done', line: '✓ Logged.' } : { kind: 'due', line: 'Not logged yet.', button: 'Log this morning’s check' }
+  }
+  if (check) return { kind: 'done', line: '✓ Done for today.', result: morningReading(check).result }
+  const lifted = history.workouts.some((w) => w.date === today && w.status === 'finished')
+  const happened = lifted || history.runs.some((r) => r.date === today)
+  // The check is about how the knee woke up, so it names what has been done since: a session, or else the run.
+  const before = lifted ? 'session' : 'run'
+  return {
+    kind: 'due',
+    line: happened ? `Not done yet. Answer for how the knee was this morning, before today’s ${before}.` : 'Not done yet. It decides today’s loads and run, and a red flag on it stops the day.',
+    button: 'Do this morning’s check',
+  }
+}
+
+// ---- The finished-session card: what it can say before tomorrow's check ----
+
+export type FinishedReadingView = { kind: 'waiting'; mark: string; word: string; note: string } | { kind: 'reading'; result: ReadingResult; note: string | null }
+
+/**
+ * Presentation only: the engine's reading stays hold until the next-morning check exists. When that
+ * hold is only the missing check (every exercise's own sets read clean), the card says it is waiting
+ * instead of giving Hold as a verdict. Null for a tester, and with no reading.
+ */
+export function finishedReadingView(mode: EngineMode, input: { workout: Workout; setLogs: readonly SetLog[]; injuredSide: Side; reading: Reading | null; checkDone: boolean }): FinishedReadingView | null {
+  if (mode === 'tester' || !input.reading) return null
+  const { workout, setLogs, injuredSide, reading, checkDone } = input
+  if (!checkDone && reading.result === 'hold') {
+    const sets = setLogs.filter((s) => s.workoutId === workout.id)
+    const exerciseIds = [...new Set(sets.map((s) => s.exerciseId))]
+    if (exerciseIds.length > 0 && exerciseIds.every((id) => sessionReading(sets.filter((s) => s.exerciseId === id), injuredSide).result === 'clean')) {
+      return { kind: 'waiting', mark: '…', word: 'Waiting on tomorrow’s morning check', note: 'The sets read clean. Until that check is done this counts as hold.' }
+    }
+  }
+  return { kind: 'reading', result: reading.result, note: checkDone ? null : 'Tomorrow’s morning check completes this reading.' }
+}
+
+// ---- What Yesterday says when the day has no reading to show ----
+
+export interface YesterdayNote {
+  line: string
+  action: { kind: 'preview'; date: IsoDate; label: string } | { kind: 'run'; label: string } | null
+}
+
+/**
+ * Yesterday's scheduled session, after moves, when what was logged isn't it (`sessionDone`): an off
+ * day, a lift left open (its Open button is in the unfinished list), or a session with nothing
+ * logged and the way to it. Null when it is done. It reads nothing about pain, so it takes no mode.
+ */
+export function yesterdayNote(input: { today: IsoDate; settings: Settings; history: HistoryLike; program: ProgramLike }): YesterdayNote | null {
+  const { today, settings, history, program } = input
+  const date = addDays(today, -1)
+  const { session } = scheduledSession(date, settings.startDate, program.weeklyTemplate, history.sessionMoves)
+  if (session === null) return { line: 'Nothing was scheduled yesterday.', action: null }
+  const workouts = history.workouts.filter((w) => w.date === date)
+  if (sessionDone(session, history.runs.filter((r) => r.date === date), workouts)) return null
+  if (session === 'off') return { line: 'Yesterday was an off day.', action: null }
+  const label = sessionLabel(session, program.weeklyTemplateRows)
+  const nothingLogged = `${label} was scheduled yesterday; nothing is logged for it.`
+  const letter = sessionLetter(session)
+  if (letter === null) return { line: nothingLogged, action: { kind: 'run', label: 'Log a run' } }
+  if (workouts.some((w) => w.status === 'in-progress')) return { line: `${label} was started yesterday and not finished.`, action: null }
+  if (!program.templates.some((t) => t.phase === settings.currentPhase && t.letter === letter)) return { line: 'No session yesterday.', action: null }
+  return { line: nothingLogged, action: { kind: 'preview', date, label: 'See the session' } }
 }
 
 export interface OpenWorkout {
@@ -692,9 +772,13 @@ export function gymRows(locations: readonly Location[], activeId: string): GymRo
   return listedLocations(locations).map((l) => ({ id: l.id, name: l.name, active: l.id === activeId, mark: l.id === activeId ? '✓ Active' : 'Use here' }))
 }
 
-/** "Start Session A", "Resume Session A", and "Resume Session A at Marriott Downtown" when the session's gym is not the active one. */
-export function startWords(label: string, workout: Pick<Workout, 'status'> | null, gym: Pick<Location, 'id' | 'name'>, active: Pick<Location, 'id'>): string {
-  if (workout?.status !== 'in-progress' && workout?.status !== 'abandoned') return `Start ${label}`
+/**
+ * "Start Session A", "Resume Session A", and "Resume Session A at Marriott Downtown" when the
+ * session's gym is not the active one. A fresh start names its gym when `nameGym` asks (more than
+ * one gym is listed), so where it will run is never silent.
+ */
+export function startWords(label: string, workout: Pick<Workout, 'status'> | null, gym: Pick<Location, 'id' | 'name'>, active: Pick<Location, 'id'>, nameGym = false): string {
+  if (workout?.status !== 'in-progress' && workout?.status !== 'abandoned') return nameGym ? `Start ${label} at ${gym.name}` : `Start ${label}`
   return gym.id === active.id ? `Resume ${label}` : `Resume ${label} at ${gym.name}`
 }
 

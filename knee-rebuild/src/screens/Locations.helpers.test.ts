@@ -4,7 +4,7 @@ import { program } from '../program/program.ts'
 import { availableEquipment, equipmentChecklist } from '../rules/equipment.ts'
 import { newLocation } from '../rules/locations.ts'
 import type { Location } from '../schema/index.ts'
-import { archiveAsk, archivedWords, failedWords, locationRows, notHereWords, rackWords } from './Locations.helpers.ts'
+import { archiveAsk, archivedRows, archivedToggleWords, archivedWords, broughtBackWords, failedWords, locationRows, notHereWords, rackWords } from './Locations.helpers.ts'
 
 const KIT = ['ankle-strap', 'mini-band']
 const checklist = equipmentChecklist(program.equipment, program.exercises)
@@ -55,9 +55,28 @@ describe('locationRows', () => {
   })
 })
 
+describe('the archived gyms', () => {
+  it('lists only them, with the same summary a listed row gives', () => {
+    const rows = archivedRows([marriott, hotel, home], checklist, availableOf)
+    expect(rows.map((r) => [r.id, r.name])).toEqual([['loc-2', 'Hotel gym']])
+    expect(rows[0]?.summary).toMatch(/^No dumbbells · /)
+  })
+
+  it('counts them on the button that shows them', () => {
+    expect(archivedToggleWords(1, false)).toBe('Show 1 archived gym')
+    expect(archivedToggleWords(2, false)).toBe('Show 2 archived gyms')
+    expect(archivedToggleWords(2, true)).toBe('Hide archived gyms')
+  })
+
+  it('says what bringing one back came to', () => {
+    expect(broughtBackWords('Hotel gym', true)).toBe('Hotel gym is back on the list and is the active gym again.')
+    expect(broughtBackWords('Hotel gym', false)).toBe('Hotel gym is back on the list, with its equipment as it was.')
+  })
+})
+
 describe('archiving in words', () => {
   it('asks once, inline, and says what it came to', () => {
-    expect(archiveAsk('Marriott Downtown')).toBe('Archive Marriott Downtown? It leaves the lists; its sessions keep pointing at it, and nothing is deleted.')
+    expect(archiveAsk('Marriott Downtown')).toBe('Archive Marriott Downtown? It leaves the lists, and its sessions stay with it. You can bring it back from the archived gyms, under the list.')
     expect(archivedWords('Marriott Downtown', true, 'Planet Fitness')).toBe('Marriott Downtown is archived. It was the active gym, so Planet Fitness is active again.')
     expect(archivedWords('Hotel gym', false, 'Planet Fitness')).toBe('Hotel gym is archived.')
   })

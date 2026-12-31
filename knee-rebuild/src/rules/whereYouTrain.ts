@@ -182,6 +182,16 @@ export function nameTakenBy<L extends Pick<Location, 'id' | 'name' | 'archived'>
   return locations.find((l) => !l.archived && l.id !== exceptId && same(l.name)) ?? null
 }
 
+/**
+ * Why an archived gym can't come back yet: a listed gym took its name meanwhile, and two listed
+ * gyms can't share one (PROGRAM-QUESTIONS 104). Refused in words, never renamed for him. Null when
+ * the name is free.
+ */
+export function bringBackProblem<L extends Pick<Location, 'id' | 'name' | 'archived'>>(gym: L, locations: readonly L[]): string | null {
+  const taken = nameTakenBy(locations, gym.name, gym.id)
+  return taken ? `A gym on the list is already called ${taken.name}. Change this one’s name, then bring it back.` : null
+}
+
 export interface PhaseMove extends CoverageMove {
   /** The week of the phase a later block starts in (snap-downs, plyo blocks); null for a slot that runs this week. */
   fromPhaseWeek: number | null

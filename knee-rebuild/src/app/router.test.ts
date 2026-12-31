@@ -97,6 +97,8 @@ describe('a step’s own Back (M-U1)', () => {
     expect(backPops(stateFrom({ name: 'welcome', step: 'time' }), { name: 'welcome', step: 'time' })).toBe(true)
     // Set up this phone pushed the first step with the first screen under it.
     expect(backPops(stateFrom({ name: 'welcome' }), { name: 'welcome' })).toBe(true)
+    // Change on Ready pushed the step with Ready under it: Done pops back.
+    expect(backPops(stateFrom({ name: 'welcome', step: 'ready' }), { name: 'welcome', step: 'ready' })).toBe(true)
   })
   it('replaces in place for a step reached any other way: a link, a redirect, or Change from Ready', () => {
     expect(backPops(null, { name: 'welcome', step: 'time' })).toBe(false)

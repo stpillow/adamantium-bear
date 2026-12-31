@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstOpenStepOf, nextStep, openStepForSide, restAfter, sessionSteps, stepKey, type StepSlot } from './runOrder.ts'
+import { firstOpenStepOf, isLastOpenOf, nextStep, openStepForSide, restAfter, sessionSteps, stepKey, type StepSlot } from './runOrder.ts'
 
 // Session A, Phase 1, right knee: 1 leg press (3), 5 abductor (2), 6 calf (3), 7 balance (3, right only), 9 elliptical (1, optional).
 const slots: StepSlot[] = [
@@ -113,5 +113,28 @@ describe('a slot with nothing here (routed none at this gym)', () => {
   it('ends a superset round without it, so the rest comes after the last member that runs', () => {
     expect(restAfter(steps, 'a6:both:1', new Set(['a5:both:1', 'a6:both:1']), none, new Set(['a7']))).toBe(true)
     expect(restAfter(steps, 'a6:both:1', new Set(['a5:both:1', 'a6:both:1']), none)).toBe(false)
+  })
+})
+
+describe('isLastOpenOf', () => {
+  const uniSteps = sessionSteps(uni)
+  const at = (list: typeof steps, key: string) => {
+    const step = list.find((s) => s.key === key)
+    if (!step) throw new Error(key)
+    return step
+  }
+
+  it('is the only open step of its slot, both sides counted', () => {
+    const three = new Set(['b1:right:1', 'b1:left:1', 'b1:right:2'])
+    expect(isLastOpenOf(uniSteps, at(uniSteps, 'b1:left:2'), three, none)).toBe(true)
+    expect(isLastOpenOf(uniSteps, at(uniSteps, 'b1:left:2'), new Set(['b1:right:1', 'b1:left:1']), none)).toBe(false)
+  })
+
+  it('is false on a stopped slot', () => {
+    expect(isLastOpenOf(uniSteps, at(uniSteps, 'b1:left:2'), none, new Set(['b1']))).toBe(false)
+  })
+
+  it('reads one slot, not the superset', () => {
+    expect(isLastOpenOf(steps, at(steps, 'a5:both:2'), new Set(['a5:both:1', 'a6:both:1']), none)).toBe(true)
   })
 })

@@ -69,9 +69,9 @@ export function writtenDraft(input: {
   }
 }
 
-/** A set can't be logged until a load is typed, on an exercise that takes one and isn't assisted (where 0 is the hardest). */
-export function writtenLoadMissing(showsLoad: boolean, loadDirection: Exercise['loadDirection'], draft: Pick<Draft, 'load'>): boolean {
-  return showsLoad && loadDirection !== 'down' && draft.load <= 0
+/** A set can't be logged until a load is typed, on an exercise that takes one and isn't assisted (where 0 is the hardest), unless the bar is said to be empty. */
+export function writtenLoadMissing(showsLoad: boolean, loadDirection: Exercise['loadDirection'], draft: Pick<Draft, 'load'>, emptyOk = false): boolean {
+  return showsLoad && loadDirection !== 'down' && draft.load <= 0 && !emptyOk
 }
 
 /**

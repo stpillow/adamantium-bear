@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Equipment, EquipmentId, Exercise, Location, Requirement, SessionTemplate, Slot } from '../schema/index.ts'
 import { availableEquipment, type ChecklistGroup } from './equipment.ts'
-import { checklistNotHere, ifNotHere, itemOutcome, nameShows, nameTaken, nameTakenBy, newOnList, notHereWrite, phaseCoverage, rowItems, typedOutcome } from './whereYouTrain.ts'
+import { bringBackProblem, checklistNotHere, ifNotHere, itemOutcome, nameShows, nameTaken, nameTakenBy, newOnList, notHereWrite, phaseCoverage, rowItems, typedOutcome } from './whereYouTrain.ts'
 
 // Inline fixtures shaped like the seed; the live seed's rows are checked in src/screens/LocationEditor.helpers.test.ts.
 
@@ -168,6 +168,27 @@ describe('typed equipment', () => {
     expect(itemOutcome('medicine-ball', vocabulary, used, here)).toEqual({ kind: 'unused', id: 'medicine-ball' })
     expect(itemOutcome('ankle-strap', vocabulary, used, here)).toEqual({ kind: 'bag', id: 'ankle-strap' })
     expect(itemOutcome('dumbbells', vocabulary, used, new Set())).toEqual({ kind: 'rack' })
+  })
+})
+
+describe('bringBackProblem', () => {
+  const gyms = [
+    { id: 'planet-fitness', name: 'Planet Fitness', archived: false },
+    { id: 'loc-2', name: 'Hotel gym', archived: true },
+  ]
+  const hotel = gyms[1]!
+
+  it('lets an archived gym back when its name is free', () => {
+    expect(bringBackProblem(hotel, gyms)).toBeNull()
+  })
+
+  it('refuses in words when a listed gym took the name, naming it as stored', () => {
+    const all = [...gyms, { id: 'loc-3', name: 'hotel  GYM!', archived: false }]
+    expect(bringBackProblem(hotel, all)).toBe('A gym on the list is already called hotel  GYM!. Change this one’s name, then bring it back.')
+  })
+
+  it('does not count another archived gym', () => {
+    expect(bringBackProblem(hotel, [...gyms, { id: 'loc-3', name: 'Hotel gym', archived: true }])).toBeNull()
   })
 })
 

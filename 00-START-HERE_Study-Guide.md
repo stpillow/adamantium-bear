@@ -7,9 +7,8 @@ This pack contains:
 - **00-START-HERE_Study-Guide.md**: this file (per-class summaries plus the core frameworks).
 - **01-AI-Maturity-Ladder.md**: one simple model that ties the whole course together.
 - **02-Glossary-and-Exam-Prep.md**: plain-English definitions plus a self-check list.
-- **Decks/**: the presentation decks from each session.
-- **Materials/**: the prompt libraries, the Clay prompts and dataset, and reference guides.
-- **Transcripts/**: the session transcripts for review.
+
+The session decks, prompt libraries and transcripts are not in this repo. Ask the cohort for them.
 
 > These are the instructors' own materials, shared peer-to-peer within the cohort. Credit for every framework belongs to the people who taught it (named below). If you build on something, credit them too.
 
@@ -37,10 +36,10 @@ Prompting that works, run live across four GTM use cases. The **3 Pillars of Pro
 Building reusable tools in Claude, no engineering background needed. "We are moving from syntax errors to semantic intent": plain English is now a valid interface, and the constraint is clarity, not coding. The prompt formula here is **Role / Context / Task / Format** (when output is weak, one of those four is missing). The 4-step loop: find the friction, open a Project, build and iterate one change at a time, then ship or hand off. Debugging: screenshot the error, paste it back, ask for a plain-English explanation, change one thing at a time. Know when NOT to vibe-code (source-of-truth systems, anything customer-facing or regulated).
 
 ### Class 5: Agents, From Prompt to Autonomous Action (Scott Wueschinski, GTMify)
-From prompts to a skill system. The **Six-Layer Power Prompt Stack**: Context, Role, Task, Constraints, Examples, Output Spec. A prompt becomes a skill when it is saved, fires on a trigger phrase, is versioned, and is customised once and used forever. The 201 moves: chain skills into pipelines (lock the output contract, ideally JSON); promote shared context to one global file; add anti-hallucination constraints; grow an examples library; and know when NOT to use a skill. There is a public, free skill library referenced in the course (see Materials).
+From prompts to a skill system. The **Six-Layer Power Prompt Stack**: Context, Role, Task, Constraints, Examples, Output Spec. A prompt becomes a skill when it is saved, fires on a trigger phrase, is versioned, and is customised once and used forever. The 201 moves: chain skills into pipelines (lock the output contract, ideally JSON); promote shared context to one global file; add anti-hallucination constraints; grow an examples library; and know when NOT to use a skill. There is a public, free skill library referenced in the course (this repo started from it).
 
 ### Class 6: Powering GTM Process Automations (Josh Carter, 1mind)
-Wiring it into a tool. Built live in Clay: an account-intelligence pipeline that scores accounts against your ICP (0 to 50) and then chains research prompts (website intel, company and market research, news and exec signals, value angles and landmines, discovery questions, an assembled pre-call brief), re-runnable across a whole list. The line to remember: **"none of this works without clean data. AI just automates the mess, faster and at scale."** The Clay prompts and dataset are in Materials.
+Wiring it into a tool. Built live in Clay: an account-intelligence pipeline that scores accounts against your ICP (0 to 50) and then chains research prompts (website intel, company and market research, news and exec signals, value angles and landmines, discovery questions, an assembled pre-call brief), re-runnable across a whole list. The line to remember: **"none of this works without clean data. AI just automates the mess, faster and at scale."** The Clay prompts and dataset were shared with the cohort.
 
 ### Class 7: Building Your AI GTM System (Maddie Bell, Synapsa)
 The capstone: disconnected tools become one coherent system. Choose your **surface** by the real axis (are you running a task, or operating a system you built and need to control?), not "technical vs non-technical." The three surfaces: Chat (a colleague you talk to), Cowork (a colleague with hands), Code (you operate a system you built). Maddie's headline challenge: most teams "automated the volume, not the impact." The system (skills plus context plus the right surface) is the asset, not the tool.
@@ -103,6 +102,5 @@ Inputs: [paste] company URL / about page / one case study / last deck / top comp
 1. Read this guide end to end (20 minutes).
 2. Read **01-AI-Maturity-Ladder.md**. If you can explain the ladder and place yourself on it, you understand the spine of the course.
 3. Skim **02-Glossary-and-Exam-Prep.md** and tick off the terms you can define cold.
-4. Open the deck for any class where a concept still feels fuzzy (Decks/).
-5. Re-run one prompt from Materials/ against your own company so it sticks.
-                                                                                              
+4. Go back to the session deck for any class where a concept still feels fuzzy.
+5. Re-run one of the reusable prompts above against your own company so it sticks.

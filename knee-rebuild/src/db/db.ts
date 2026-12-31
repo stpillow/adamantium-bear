@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
-import type { AclRsiEntry, AddedSlot, DownPeriod, GateTest, HrSettings, IsoDateTime, KoosEntry, Location, MorningCheck, ProgramOverride, Run, SessionMove, SetLog, Settings, TimeZoneSetting, Vo2Reading, Workout } from '../schema/index.ts'
+import type { AclRsiEntry, AddedSlot, DownPeriod, GateTest, HrSettings, IsoDateTime, KoosEntry, Location, MorningCheck, PhaseUndo, ProgramOverride, Run, SessionMove, SetLog, Settings, TimeZoneSetting, Vo2Reading, Workout } from '../schema/index.ts'
 
 /**
  * The settings row, keyed so there is exactly one. It never holds `lastExportedAt`: the build
@@ -14,6 +14,9 @@ export interface ExportStampRow {
   id: 'last-export'
   at: IsoDateTime
 }
+
+/** What the last phase advance changed, in a row of its own like the export stamp, so it can be undone. */
+export type PhaseUndoRow = PhaseUndo & { id: 'phase-undo' }
 
 /**
  * The app's one IndexedDB database. Schema versions are declared here and only here.
@@ -44,8 +47,8 @@ export interface ExportStampRow {
  * Never edit a shipped version; add the next one, and keep every change additive.
  */
 export class KneeRebuildDb extends Dexie {
-  /** The settings row and, once this phone has exported, the export stamp's row. */
-  settings!: Table<SettingsRow | ExportStampRow, SettingsRow['id'] | ExportStampRow['id']>
+  /** The settings row, once this phone has exported the export stamp's row, and after a phase advance the row that can undo it. */
+  settings!: Table<SettingsRow | ExportStampRow | PhaseUndoRow, SettingsRow['id'] | ExportStampRow['id'] | PhaseUndoRow['id']>
   workouts!: EntityTable<Workout, 'id'>
   setLogs!: EntityTable<SetLog, 'id'>
   morningChecks!: EntityTable<MorningCheck, 'id'>

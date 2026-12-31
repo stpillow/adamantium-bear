@@ -32,6 +32,7 @@ import {
   type HistoryLike,
   type ProgramLike,
   dayLateFlagNote,
+  runOffers,
 } from './Week.helpers.ts'
 
 const START = '2026-11-02'
@@ -198,6 +199,10 @@ describe('day rows', () => {
     expect(statusWords('today')).toBe('● Today')
     expect(statusWords('upcoming')).toBe('Upcoming')
     expect(statusWords('off')).toBe('Off')
+    expect(statusWords('open')).toBe('… Not finished')
+  })
+  it('a past lift day with a session left open opens that session', () => {
+    expect(dayAction({ date: '2026-11-03', session: 'lift:A', status: 'open', workouts: [], openWorkoutId: 'w1' }, '2026-11-05')).toEqual({ kind: 'open', workoutId: 'w1', label: 'Open the session' })
   })
   it('a done lift day opens its summary, a finished session before an attempt left early', () => {
     const left = workout('w1', '2026-11-03', 'abandoned', 'p1-a', '2026-11-03T12:00:00Z')
@@ -218,6 +223,10 @@ describe('day rows', () => {
     expect(dayAction({ date: '2026-11-04', session: 'lift:A', status: 'today', workouts: [] }, '2026-11-04')).toEqual({ kind: 'preview', date: '2026-11-04', label: 'See the session' })
     expect(dayAction({ date: '2026-11-07', session: 'lift:C', status: 'upcoming', workouts: [] }, '2026-11-04')).toEqual({ kind: 'preview', date: '2026-11-07', label: 'See the session' })
     expect(dayAction({ date: '2026-11-08', session: 'off', status: 'off', workouts: [] }, '2026-11-04')).toBeNull()
+  })
+  it("stops offering “Log the run” on today's run day once its run is logged", () => {
+    expect(dayAction({ date: '2026-11-04', session: 'run:easy', status: 'done', workouts: [], runs: [run('r', '2026-11-04', 3)] }, '2026-11-04')).toBeNull()
+    expect(dayAction({ date: '2026-11-04', session: 'run:easy', status: 'today', workouts: [], runs: [] }, '2026-11-04')?.kind).toBe('run')
   })
   it('says what was logged: sessions, runs in miles, swaps in minutes', () => {
     const words = loggedWords({ workouts: [workout('w', '2026-11-03', 'finished', 'p1-b')], runs: [run('r', '2026-11-03', 3), run('s', '2026-11-03', 0, 1, 'rower-swap', 35), run('t', '2026-11-03', 1, 1, 'mbr')] }, PROGRAM.templates)
@@ -452,5 +461,40 @@ describe('a down period on the Week screen (Batch E, PROGRAM-QUESTIONS 183, 185)
     expect(view('2026-11-18', 2).downPeriods).toEqual(['Down period: Saturday Nov 14 to Friday Nov 20 (7 days)'])
     expect(view('2026-11-18', 4).downPeriods).toEqual([])
     expect(weekDownPeriodLines(START, 1, [P1])).toEqual([])
+  })
+})
+
+describe('runOffers', () => {
+  const today = '2026-11-20'
+  const offers = (date: string, session: 'run:easy' | 'lift:A', status: 'done' | 'missed' | 'today' | 'upcoming', runs: Run[] = [], at = today) =>
+    runOffers({ row: { date, session, status }, today: at, startDate: START, runs })
+  it('offers to log a missed run', () => {
+    expect(offers('2026-11-18', 'run:easy', 'missed')).toEqual([{ kind: 'log', date: '2026-11-18', label: 'Log this run' }])
+  })
+  it('offers to correct a logged one', () => {
+    expect(offers('2026-11-18', 'run:easy', 'done', [run('r1', '2026-11-18', 3)])).toEqual([{ kind: 'edit', runId: 'r1', label: 'Correct the run' }])
+  })
+  it('names each of two runs on a day', () => {
+    const runs = [run('r1', '2026-11-18', 3), run('r2', '2026-11-18', 0, 1, 'rower-swap', 35)]
+    expect(offers('2026-11-18', 'run:easy', 'done', runs).map((o) => o.label)).toEqual(['Correct Run: easy, 3 miles', 'Correct Rower swap, 35 minutes'])
+  })
+  it('corrects a run logged on a lift day, and offers no log there', () => {
+    expect(offers('2026-11-17', 'lift:A', 'done', [run('r1', '2026-11-17', 3)])).toEqual([{ kind: 'edit', runId: 'r1', label: 'Correct the run' }])
+    expect(offers('2026-11-17', 'lift:A', 'missed')).toEqual([])
+  })
+  it('offers another run, in words, beside the correction on today’s run day once one is logged', () => {
+    expect(offers(today, 'run:easy', 'done', [run('r1', today, 3)])).toEqual([
+      { kind: 'edit', runId: 'r1', label: 'Correct the run' },
+      { kind: 'log', date: today, label: 'Log another run' },
+    ])
+    expect(offers(today, 'lift:A', 'done', [run('r1', today, 3)]).map((o) => o.kind)).toEqual(['edit'])
+  })
+  it('offers nothing past the 14 days', () => {
+    expect(offers('2026-11-04', 'run:easy', 'missed')).toEqual([])
+    expect(offers('2026-11-04', 'run:easy', 'done', [run('r1', '2026-11-04', 3)])).toEqual([])
+  })
+  it('offers nothing for today’s run day, whose row already opens the logger, or an upcoming one', () => {
+    expect(offers(today, 'run:easy', 'today')).toEqual([])
+    expect(offers('2026-11-25', 'run:easy', 'upcoming')).toEqual([])
   })
 })

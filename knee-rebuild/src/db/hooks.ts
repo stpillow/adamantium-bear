@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db.ts'
-import { getAclRsiEntries, getAddedSlots, getHrSettings, getKoosEntries, getLocations, getProgramOverrides, getSettings, getTimeZoneSetting, getVo2Readings, loadHistory, onboardingFacts, preAccountsFacts, type History } from './repo.ts'
+import { getAclRsiEntries, getAddedSlots, getHrSettings, getKoosEntries, getLocations, getPhaseUndo, getProgramOverrides, getSettings, getTimeZoneSetting, getVo2Readings, loadHistory, onboardingFacts, preAccountsFacts, type History } from './repo.ts'
 import { locationOrHome } from '../rules/locations.ts'
 import { onboardingState, type OnboardingState } from '../rules/onboarding.ts'
-import type { AclRsiEntry, AddedSlot, HrSettings, IsoDate, KoosEntry, Location, MorningCheck, ProgramOverride, SetLog, Settings, Vo2Reading, Workout } from '../schema/index.ts'
+import type { AclRsiEntry, AddedSlot, HrSettings, IsoDate, KoosEntry, Location, MorningCheck, PhaseUndo, ProgramOverride, SetLog, Settings, Vo2Reading, Workout } from '../schema/index.ts'
 
 /** Undefined while loading; null when no settings row exists yet. */
 export function useSettings(): Settings | null | undefined {
@@ -86,6 +86,11 @@ export function useProgramOverrides(): ProgramOverride[] | undefined {
 /** The exercises Shawn added to a session (`withAddedSlots` lays them after a template's own). Undefined while loading. */
 export function useAddedSlots(): AddedSlot[] | undefined {
   return useLiveQuery(() => getAddedSlots(), [])
+}
+
+/** What the last phase advance changed (`PhaseUndo`). Undefined while loading; null when there is nothing to undo. */
+export function usePhaseUndo(): PhaseUndo | null | undefined {
+  return useLiveQuery(() => getPhaseUndo(), [])
 }
 
 /** The zone dates are counted in (M-U1) and how it was found (`getTimeZoneSetting`). Undefined while loading, so no frame counts in the wrong zone. */

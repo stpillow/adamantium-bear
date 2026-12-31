@@ -53,12 +53,27 @@ export function nameCheck(text: string, locations: readonly Pick<Location, 'id' 
   return { ok: true, name }
 }
 
+/** The name to save when the screen closes on a rename: the typed one when it would be taken and differs; otherwise null. */
+export function nameOnLeave(draft: string, location: Pick<Location, 'id' | 'name'>, locations: readonly Pick<Location, 'id' | 'name' | 'archived'>[]): string | null {
+  const check = nameCheck(draft, locations, location.id)
+  return check.ok && check.name !== location.name ? check.name : null
+}
+
 /** "12 of 60 characters", under the name field. */
 export function nameCountWords(text: string): string {
   return `${characterCount(text)} of ${NAME_MAX} characters`
 }
 
 // --- Start and rack -----------------------------------------------------------
+
+/** The refusal for a new gym whose rack has no answer yet, here and on first run's Home gym. */
+export const RACK_UNPICKED = 'Pick the heaviest dumbbell this gym has, or None.'
+
+/** Why Add is refused on New location, or null: the name first, then the rack, which is an answer only once picked (None included). */
+export function newGymProblem(check: NameCheck, rack: number | null): string | null {
+  if (!check.ok) return check.message
+  return rack === null ? RACK_UNPICKED : null
+}
 
 export const START_CHOICES: readonly { value: Location['startedFrom']; label: string }[] = [
   { value: 'planet-fitness', label: 'Start from Planet Fitness’s list' },

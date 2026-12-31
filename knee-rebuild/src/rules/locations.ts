@@ -31,6 +31,11 @@ export function listedLocations(locations: readonly Location[]): Location[] {
   return inListOrder(locations.filter((l) => !l.archived))
 }
 
+/** The gyms that have left the lists, in list order: what Where you train offers to bring back. */
+export function archivedLocations(locations: readonly Location[]): Location[] {
+  return inListOrder(locations.filter((l) => l.archived))
+}
+
 /** A new gym's id: `loc-` and the lowest number not taken. Ids never come from the name, which can change. */
 export function nextLocationId(taken: readonly string[]): string {
   let n = 1

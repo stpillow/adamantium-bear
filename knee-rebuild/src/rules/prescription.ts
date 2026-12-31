@@ -4,6 +4,7 @@ import { prescribedSets } from './deload.ts'
 import { pausedNote, type Pause } from './downPeriod.ts'
 import { effectiveSlot } from './effectiveSlot.ts'
 import { DUMBBELLS, fallbacksAfter, missingFor, slotOrder, stageCeiling, type Available, type ExerciseLookup } from './equipment.ts'
+import { nothingDone } from './stops.ts'
 
 /** Why the prescription is what it is. Every basis has a one-sentence note for the screen. */
 export type Basis =
@@ -402,8 +403,9 @@ function prescribeSideAnywhere(input: PrescriptionInput, here: Here, side: SetSi
     ...(lastStop !== undefined ? { rangeStopDeg: lastStop } : {}),
     ...(exercise.stages ? { stage: lastStage } : {}),
   }
-  const perSet = last.slice(0, sets).map((s) => ({ load: s.load, reps: value(s) }))
-  const repeat = (basis: Basis, note: string): Prescription => ({ ...carried, load: lastLoad, repsTarget: lastTarget, perSet, basis, note })
+  // A set stopped before its first rep is history (a back-off still reads it), but its 0 is no target.
+  const perSet = last.filter((s) => !nothingDone(s)).slice(0, sets).map((s) => ({ load: s.load, reps: value(s) }))
+  const repeat = (basis: Basis, note: string): Prescription => ({ ...carried, load: lastLoad, repsTarget: lastTarget, ...(perSet.length > 0 ? { perSet } : {}), basis, note })
 
   if (deload) return repeat('deload', `Deload week: ${sets} sets instead of ${slot.sets}, same loads and reps, no progression.`)
   if (input.redFlagActive) return repeat('suspended', 'Red-flag state: progression is suspended; repeat the last session exactly.')

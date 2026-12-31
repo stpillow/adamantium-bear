@@ -4,6 +4,7 @@ import { program } from '../program/program.ts'
 import { planSession } from '../app/session.ts'
 import type { History } from '../db/repo.ts'
 import { suggestRun, type RunSuggestion } from '../rules/weekPlan.ts'
+import { morningReading } from '../rules/reading.ts'
 import type { Location, MorningCheck, Run, SessionTemplate, SetLog, Settings, Workout } from '../schema/index.ts'
 import {
   NEW_LOCATION_HASH,
@@ -14,6 +15,7 @@ import {
   downPeriodView,
   earlierPhaseWords,
   extendWords,
+  finishedReadingView,
   pastMidnightWords,
   pauseReplanWords,
   exportLine,
@@ -24,6 +26,7 @@ import {
   liftChanges,
   markOffLines,
   monthDayWords,
+  morningPrompt,
   movesHeading,
   noSwapMachineWords,
   noSwapSuggestedWords,
@@ -45,6 +48,7 @@ import {
   todayView,
   todaysWorkout,
   workoutLabel,
+  yesterdayNote,
   yesterdayReadings,
   type HistoryLike,
   type ProgramLike,
@@ -494,6 +498,10 @@ describe('the Start button at a gym', () => {
     expect(startWords('Session A', { status: 'in-progress' }, MARRIOTT, HOME)).toBe('Resume Session A at Marriott Downtown')
     expect(startWords('Session A', { status: 'abandoned' }, MARRIOTT, HOME)).toBe('Resume Session A at Marriott Downtown')
   })
+  it('a fresh start names its gym when asked, as it is with more than one listed', () => {
+    expect(startWords('Session A', null, HOME, HOME, true)).toBe('Start Session A at Planet Fitness')
+    expect(startWords('Session A', null, HOME, HOME, false)).toBe('Start Session A')
+  })
 })
 
 describe('an open session from another day at a gym', () => {
@@ -830,5 +838,113 @@ describe('the down period on Today (Batch E, PROGRAM-QUESTIONS 185)', () => {
     expect(view('2027-01-05', {}, phaseThree).body).toMatchObject({ kind: 'lift', week: 10, phaseWeek: 3 })
     // After it, the same: nothing runs behind the calendar.
     expect(view('2027-01-12', { downPeriods: [P5] }, phaseThree).body).toMatchObject({ kind: 'lift', week: 11, phaseWeek: 4 })
+  })
+})
+
+// ---- This morning's check, asked for before the session ----
+
+describe('morningPrompt', () => {
+  const prompt = (today: string, h: Partial<HistoryLike> = {}, mode: 'full' | 'tester' = 'full') => morningPrompt({ mode, today, settings: settings(), history: history(h), program: PROGRAM })
+  const FIRST = 'Not done yet. It decides today’s loads and run, and a red flag on it stops the day.'
+  const AFTER = 'Not done yet. Answer for how the knee was this morning, before today’s session.'
+
+  it('asks for today’s check, only today’s counting', () => {
+    expect(prompt('2026-11-03')).toEqual({ kind: 'due', line: FIRST, button: 'Do this morning’s check' })
+    expect(prompt('2026-11-03', { morningChecks: [check('2026-11-02')] })?.kind).toBe('due')
+  })
+  it('says done, with the reading, once it is saved', () => {
+    expect(prompt('2026-11-03', { morningChecks: [check('2026-11-03')] })).toEqual({ kind: 'done', line: '✓ Done for today.', result: 'clean' })
+    const worse = check('2026-11-03', { worseThanYesterday: true })
+    expect(prompt('2026-11-03', { morningChecks: [worse] })).toMatchObject({ kind: 'done', result: morningReading(worse).result })
+  })
+  it('asks how the knee was before the session once the session has happened', () => {
+    expect(prompt('2026-11-03', { workouts: [workout('w', '2026-11-03', 'finished')] })).toMatchObject({ kind: 'due', line: AFTER })
+  })
+  it('names the run, not a session, when a run is what was logged', () => {
+    const RUN = 'Not done yet. Answer for how the knee was this morning, before today’s run.'
+    // A run day, an off day and a lift day with only a run on it.
+    for (const day of ['2026-11-04', '2026-11-08', '2026-11-03']) expect(prompt(day, { runs: [run('r', day, 1)] })).toMatchObject({ kind: 'due', line: RUN })
+    expect(prompt('2026-11-03', { runs: [run('r', '2026-11-03', 1)], workouts: [workout('w', '2026-11-03', 'finished')] })).toMatchObject({ line: AFTER })
+  })
+  it('asks on an off day, a deload week and inside a down period too; not before the start', () => {
+    expect(prompt('2026-11-08')).toMatchObject({ kind: 'due', line: FIRST })
+    expect(prompt('2026-11-24')).toMatchObject({ kind: 'due', line: FIRST })
+    expect(prompt('2026-11-10', { downPeriods: [{ id: 'dp', start: '2026-11-09', plannedEnd: '2026-11-15', declaredAt: '2026-11-09T12:00:00Z' }] })).toMatchObject({ kind: 'due', line: FIRST })
+    expect(prompt('2026-11-01')).toBeNull()
+  })
+})
+
+// ---- The finished-session card: waiting on tomorrow's check, not Hold ----
+
+describe('finishedReadingView', () => {
+  const DAY = '2026-11-03'
+  const done = workout('w', DAY, 'finished')
+  const on = (exerciseId: string, pain: number, over: Partial<SetLog> = {}): SetLog[] => [1, 2].map((n) => ({ ...set('w', n, pain), id: `w:${exerciseId}:${n}`, exerciseId, ...over }))
+  /** The reading and checkDone as todayView hands them to the screen. */
+  const card = (setLogs: SetLog[], morningChecks: MorningCheck[] = []) => {
+    const v = todayView({ mode: 'full', today: DAY, settings: settings(), history: history({ workouts: [done], setLogs, morningChecks }), program: PROGRAM })
+    if (v.written || v.body.kind !== 'lift') throw new Error('a full lift day')
+    const { reading, checkDone } = v.body
+    return { reading, view: finishedReadingView('full', { workout: done, setLogs, injuredSide: 'right', reading, checkDone }) }
+  }
+  const NOTE = 'Tomorrow’s morning check completes this reading.'
+
+  it('waits on tomorrow’s check when every set read clean, while the engine still reads hold', () => {
+    const { reading, view } = card(on('leg-press', 2))
+    expect(view).toEqual({ kind: 'waiting', mark: '…', word: 'Waiting on tomorrow’s morning check', note: 'The sets read clean. Until that check is done this counts as hold.' })
+    expect(reading?.result).toBe('hold')
+  })
+  it('keeps Hold when a set held, on one exercise or among clean ones', () => {
+    expect(card(on('leg-press', 4)).view).toEqual({ kind: 'reading', result: 'hold', note: NOTE })
+    expect(card([...on('leg-press', 2), ...on('leg-curl', 4)]).view).toEqual({ kind: 'reading', result: 'hold', note: NOTE })
+  })
+  it('keeps Back off on the day', () => {
+    expect(card(on('leg-press', 6)).view).toEqual({ kind: 'reading', result: 'back-off', note: NOTE })
+    expect(card(on('leg-press', 2, { stopped: true, stopReason: 'sharp-joint-line-pain' })).view).toEqual({ kind: 'reading', result: 'back-off', note: NOTE })
+  })
+  it('never waits with nothing logged or nothing rated', () => {
+    expect(card([]).view).toMatchObject({ kind: 'reading', result: 'hold' })
+    expect(card(on('leg-press', 2, { painDuring: undefined })).view).toMatchObject({ kind: 'reading', result: 'hold' })
+  })
+  it('gives the engine’s word alone once the check is in, and nothing with no reading', () => {
+    const { reading, view } = card(on('leg-press', 2), [check('2026-11-04')])
+    expect(view).toEqual({ kind: 'reading', result: reading?.result, note: null })
+    expect(finishedReadingView('full', { workout: done, setLogs: [], injuredSide: 'right', reading: null, checkDone: true })).toBeNull()
+  })
+})
+
+// ---- What Yesterday says when the day's session has no reading to show ----
+
+describe('yesterdayNote', () => {
+  const note = (today: string, h: Partial<HistoryLike> = {}, over: Partial<Settings> = {}) => yesterdayNote({ today, settings: settings(over), history: history(h), program: PROGRAM })
+  // Wednesday Nov 4: yesterday was Session A. Thursday: an easy run. Monday Nov 9: an off day.
+  const WED = '2026-11-04'
+  const missedLift = { line: 'Session A was scheduled yesterday; nothing is logged for it.', action: { kind: 'preview', date: '2026-11-03', label: 'See the session' } }
+
+  it('says nothing once yesterday’s session is logged', () => {
+    expect(note(WED, { workouts: [workout('w', '2026-11-03', 'finished')] })).toBeNull()
+    expect(note(WED, { workouts: [workout('w', '2026-11-03', 'abandoned')] })).toBeNull()
+    expect(note('2026-11-05', { runs: [run('r', WED, 1)] })).toBeNull()
+  })
+  it('says a lift was started and not finished, with no action of its own', () => {
+    expect(note(WED, { workouts: [workout('w', '2026-11-03', 'in-progress')] })).toEqual({ line: 'Session A was started yesterday and not finished.', action: null })
+  })
+  it('names a scheduled session with nothing logged and gives a way to it', () => {
+    expect(note(WED)).toEqual(missedLift)
+    expect(note('2026-11-05')).toEqual({ line: 'Run: easy was scheduled yesterday; nothing is logged for it.', action: { kind: 'run', label: 'Log a run' } })
+    expect(note(WED, { runs: [run('r', '2026-11-03', 1)] })).toEqual(missedLift)
+  })
+  it('says an off day was one, unless something was logged on it', () => {
+    expect(note('2026-11-09')).toEqual({ line: 'Yesterday was an off day.', action: null })
+    expect(note('2026-11-09', { runs: [run('r', '2026-11-08', 1)] })).toBeNull()
+  })
+  it('says nothing was scheduled before the program', () => {
+    expect(note(START)).toEqual({ line: 'Nothing was scheduled yesterday.', action: null })
+  })
+  it('names the session a move put on yesterday', () => {
+    expect(note(WED, { sessionMoves: [{ id: 'm', week: 1, dayA: 'tue', dayB: 'thu' }] })).toMatchObject({ line: 'Session B was scheduled yesterday; nothing is logged for it.' })
+  })
+  it('offers nothing when the phase has no session written', () => {
+    expect(note(WED, {}, { currentPhase: 4 })).toEqual({ line: 'No session yesterday.', action: null })
   })
 })

@@ -1,4 +1,5 @@
 import type { RemovedItem } from '../../rules/overrides.ts'
+import type { AddedSlot } from '../../schema/index.ts'
 
 /** What came off a slot's list and can still be put back, with the sentence that says so. */
 export type Removed = RemovedItem & { words: string }
@@ -37,7 +38,28 @@ export function keepSlotDraft<K extends keyof SlotDraft>(slotId: string, part: K
   else drafts.set(slotId, next)
 }
 
-/** Lets go of every slot's draft: after Reset all data or an import, whose lists the drafts no longer match. */
+/** The last exercise taken off a session's added list, for Put it back: the stored row whole, so it returns with its own id and place. */
+export interface RemovedAdded {
+  row: AddedSlot
+  index: number
+  words: string
+}
+
+const removedAdded = new Map<string, RemovedAdded>()
+
+/** The session's removal that can still be put back; null when there is none. */
+export function removedAddedDraft(templateId: string): RemovedAdded | null {
+  return removedAdded.get(templateId) ?? null
+}
+
+/** Keeps the session's removal across the card's unmounts; null lets it go. */
+export function keepRemovedAdded(templateId: string, value: RemovedAdded | null): void {
+  if (value) removedAdded.set(templateId, value)
+  else removedAdded.delete(templateId)
+}
+
+/** Lets go of every draft, slot and added exercise: after Reset all data or an import, whose lists the drafts no longer match. */
 export function forgetSlotDrafts(): void {
   drafts.clear()
+  removedAdded.clear()
 }

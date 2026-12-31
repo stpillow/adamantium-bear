@@ -1,6 +1,6 @@
 # Customizing Your AI GTM Skills
 
-The 16 skills in this repo work out of the box, but they work **dramatically better** when Claude knows who you are, what you sell, and who you sell to. This guide shows you how to go from generic outputs to outputs that sound like they came from someone on your team.
+The skills in this repo work out of the box, but they work **dramatically better** when Claude knows who you are, what you sell, and who you sell to. This guide shows you how to go from generic outputs to outputs that sound like they came from someone on your team.
 
 ---
 
@@ -16,7 +16,7 @@ Every time Claude Code starts a session, it reads `~/.claude/CLAUDE.md`. This fi
 | Generic conversation starters | Questions that reference your specific product's strengths against their likely pain points |
 | No competitive awareness | Flags when a prospect is using a competitor's product and suggests differentiation angles |
 
-The onboarding flow created a starter CLAUDE.md when you first launched Claude Code. Now it's time to make it great.
+If you ran the profile setup, you already have a starter CLAUDE.md. If not, open Claude Code in this repo and say "Set up my GTM profile." Now it's time to make it great.
 
 ---
 
@@ -123,6 +123,8 @@ If your CRM uses specific field names, update the output format in the skill:
 **Add your team's templates:**
 If your team has a standard deal review template or QBR format, paste it into the relevant SKILL.md and tell Claude to use that format.
 
+Put anything you want to keep in `~/.claude/CLAUDE.md` where you can: stage names, probabilities and templates work there, and no install touches them. If you do edit a skill, know what you are editing. On a Mac, `~/.claude/skills/[skill-name]` is a link into your clone of this repo, so your edit is a change to the repo: commit it, or `git pull` may stop on it. On Windows without Developer Mode it is a copy, and the bootstrap leaves a changed copy alone but no longer updates it.
+
 **Adjust stage probabilities:**
 Pipeline Health uses default stage probabilities (Discovery: 10%, Qualification: 20%, etc.). If your company uses different numbers:
 ```markdown
@@ -195,7 +197,7 @@ Add this to your `~/.claude/CLAUDE.md` and every skill will respect these constr
 |------------------------|-------------------|
 | Your role, company, ICP, competitors | `~/.claude/CLAUDE.md` |
 | A specific skill's output format | `~/.claude/skills/[skill-name]/SKILL.md` |
-| Stage probabilities for pipeline analysis | `~/.claude/skills/pipeline-health/SKILL.md` |
+| Stage probabilities for pipeline analysis | `~/.claude/CLAUDE.md`, under a "Stage Probabilities" heading |
 | Suppression lists and compliance rules | `~/.claude/CLAUDE.md` |
 | The Cowork version of a skill | Copy and edit the `COWORK-PROMPT.md` file |
 

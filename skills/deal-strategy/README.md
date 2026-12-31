@@ -1,6 +1,6 @@
 # Deal Strategy Agent
 
-Builds a strategic plan for a specific active deal — MEDDIC assessment, stakeholder map, competitive positioning, risk analysis, and a prioritized action plan.
+Builds a strategic plan for a specific active deal: procurement stage, MEDDPICC assessment, execution quality, stakeholder map, competitive positioning, risks, a prioritized action plan, and coaching notes. Written for a presales leader selling to government.
 
 ## Time saved
 
@@ -8,7 +8,7 @@ Builds a strategic plan for a specific active deal — MEDDIC assessment, stakeh
 
 ## Customization ideas
 
-- Swap MEDDIC for your team's framework (BANT, Challenger, Force Management, SPICED)
+- Add the evidence your team expects for each MEDDPICC element
 - Add your product's specific competitive differentiators for sharper positioning
 - Connect to your CRM via MCP to auto-pull deal history and contact data
 - Include your pricing matrix so the agent can flag margin risks

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { program } from '../program/program.ts'
+import type { CarryForward } from '../rules/addedSlots.ts'
 import { addDays, weekOf } from '../rules/calendar.ts'
 import { evaluateGate } from '../rules/gates.ts'
 import { attachChecks } from '../rules/history.ts'
-import { advancePhase, loadTestPrefill, phaseEntryWeek } from '../rules/progress.ts'
+import { advancePhase, loadTestPrefill, phaseEntryWeek, phaseUndoRecord } from '../rules/progress.ts'
 import { afterMorningCheck, foldTodaysChecks, progressionSuspended } from '../rules/redFlags.ts'
 import { Settings, type AclRsiEntry, type Gate, type GateTest, type IsoDate, type Location, type MorningCheck, type ProgramOverride, type Run, type SetLog, type Workout } from '../schema/index.ts'
 import {
@@ -14,10 +15,12 @@ import {
   advancedWords,
   bestWords,
   buildTest,
+  carryWords,
   clearWords,
   currentGate,
   detailWords,
   earlierTests,
+  editedSlotCount,
   enterStart,
   enterWords,
   errorWords,
@@ -32,10 +35,13 @@ import {
   lineWords,
   manualTest,
   newGateTestId,
+  nextSteps,
   noGateWords,
   openForm,
   orderedTests,
   passCountWords,
+  phaseBackErrorSentence,
+  phaseBackView,
   prefillWords,
   sameForm,
   setValue,
@@ -44,6 +50,7 @@ import {
   symmetryLine,
   testErrorSentence,
   trialName,
+  wentBackWords,
   withoutKey,
   type HistoryLike,
   type ItemView,
@@ -167,7 +174,7 @@ describe('late checks and the gates (PROGRAM-QUESTIONS 176, answered Nov 17: "if
     expect(byId(view(swollen), 'g1-clean-weeks')).toMatchObject({ pass: false, detail: '1 of 12 readings in the last 14 days read back-off. Back off on Thursday Nov 19 (Session A).' })
     // A late complaint the morning after the 4-mile run fails that item as well, in the on-time words.
     const sore = markedLate(withCheck(history, '2026-11-21', { worseThanYesterday: true }), ['2026-11-21'])
-    expect(byId(view(sore), 'g1-run')).toMatchObject({ pass: false, detail: '1 runs of 4+ miles, none with a clean morning check after.' })
+    expect(byId(view(sore), 'g1-run')).toMatchObject({ pass: false, detail: '4 miles on Friday Nov 20 doesn’t count: the morning check after it read hold.' })
   })
 
   it('a late red flag still suspends nothing: its lift reads back off for the gate, as on time, and it never locks Advance', () => {
@@ -1083,5 +1090,171 @@ describe('a red flag on a check logged late shows beside Advance, which it never
     expect(view.lateFlags).toHaveLength(1)
     expect(view.lateFlags[0]).toContain('logged late on Sunday Nov 22')
     if (!view.advance.enabled) expect(view.advance.why).not.toContain('red-flag')
+  })
+})
+
+describe('undoing a phase advance', () => {
+  const second = advancePhase(settings(), gate1, true, 4)
+  const undo = phaseUndoRecord(settings(), second, TODAY)
+
+  it('says when it advanced, how long it can go back, and what the button does', () => {
+    expect(phaseBackView('full', { settings: second, undo, workouts: [] })).toEqual({
+      line: 'Advanced from Phase 1 on Sunday Nov 22. If a test or a tick was wrong, you can go back until the first Phase 2 session is started.',
+      button: 'Undo: back to Phase 1',
+    })
+    const third = settings({ currentPhase: 3, phaseEnteredWeek: 8 })
+    const fourth = advancePhase(third, gate3, true, 12)
+    expect(phaseBackView('full', { settings: fourth, undo: phaseUndoRecord(third, fourth, '2027-01-17'), workouts: [] })).toEqual({
+      line: 'Advanced from Phase 3 on Sunday Jan 17. If a test or a tick was wrong, you can go back until the first Phase 4 session is started.',
+      button: 'Undo: back to Phase 3',
+    })
+  })
+
+  it('offers nothing on a tester account, with no record, or once a Phase 2 session is started', () => {
+    expect(phaseBackView('tester', { settings: second, undo, workouts: [] })).toBeNull()
+    expect(phaseBackView('full', { settings: second, undo: null, workouts: [] })).toBeNull()
+    expect(phaseBackView('full', { settings: second, undo, workouts: [workout('2026-11-24', { phase: 2, templateId: 'p2-a', status: 'in-progress' })] })).toBeNull()
+  })
+
+  it('says where he is after going back, and how to correct a test or a tick', () => {
+    expect(wentBackWords(settings(), PROGRAM.phases)).toBe(`Back in ${advancedWords(settings(), PROGRAM.phases)} The tests and ticks are as you left them: save a new test, or untick the item, to correct one.`)
+    expect(wentBackWords(settings(), PROGRAM.phases)).toMatch(/^Back in Phase 1: .*, entered in week 1\. The tests/)
+    expect(phaseBackErrorSentence(new Error('disk full'))).toBe('The phase did not go back (disk full). Nothing changed.')
+  })
+})
+
+describe('nextSteps', () => {
+  const GENERAL = 'It takes one run of 4 miles or more at pain 3 or under, with a clean check the next morning. Let the week’s plan bring it; don’t add miles for it.'
+  const steps = (history: HistoryLike, over: { mode?: 'full' | 'tester'; settings?: Settings; today?: IsoDate } = {}) => {
+    const s = over.settings ?? settings()
+    const today = over.today ?? TODAY
+    const mode = over.mode ?? 'full'
+    const view = gatesView({ mode, today, settings: s, history, program: PROGRAM, aclRsiEntries: [] })
+    return nextSteps(mode, { today, settings: s, history, program: PROGRAM, aclRsiEntries: [], view })
+  }
+  const sore = (history: HistoryLike, id: string): HistoryLike => ({ ...history, setLogs: history.setLogs.map((s) => (s.workoutId === id ? { ...s, painDuring: 4 } : s)) })
+  const withRun = (date: IsoDate, over: Partial<Run> = {}): HistoryLike => {
+    const history = loggedPhase1()
+    return { ...history, runs: [{ ...run(date, 'long', 4), ...over }], morningChecks: history.morningChecks.filter((c) => c.date !== addDays(date, 1)) }
+  }
+  const covering = { id: `dp-${TODAY}`, start: TODAY, plannedEnd: addDays(TODAY, 6), declaredAt: '2026-11-22T13:00:00.000Z' }
+
+  it('clean weeks: the first day the latest miss is out of the window', () => {
+    expect(steps(sore(loggedPhase1(), 'w-2026-11-17'))['g1-clean-weeks']).toBe('Clear from Tuesday Dec 1 at the earliest, if every session and run until then reads clean.')
+    expect(steps(sore(sore(loggedPhase1(), 'w-2026-11-12'), 'w-2026-11-19'))['g1-clean-weeks']).toBe('Clear from Thursday Dec 3 at the earliest, if every session and run until then reads clean.')
+  })
+
+  it('a session only waiting on its check gets no clean-weeks step, nor do passing items, a test or a tick', () => {
+    const history = loggedPhase1()
+    const waiting = { ...history, morningChecks: history.morningChecks.filter((c) => c.date !== TODAY) }
+    expect(steps(waiting)).toEqual({})
+    expect(steps(history)).toEqual({})
+  })
+
+  it('swelling: the first day the latest flagged check is out of the window', () => {
+    const history = loggedPhase1()
+    const swollen = { ...history, morningChecks: history.morningChecks.map((c) => (c.date === '2026-11-17' ? { ...c, visibleSwelling: true } : c)) }
+    const words = 'Clear from Tuesday Dec 1 at the earliest, if no morning check until then flags swelling.'
+    expect(steps(swollen, { settings: settings({ currentPhase: 2, phaseEnteredWeek: 3 }) })['g2-no-swelling']).toBe(words)
+    expect(steps(swollen, { settings: settings({ currentPhase: 3, phaseEnteredWeek: 3 }) })['g3-no-swelling-plyo']).toBe(words)
+    expect(steps(history, { settings: settings({ currentPhase: 2, phaseEnteredWeek: 3 }) })['g2-no-swelling']).toBeUndefined()
+  })
+
+  it('calf raises: the slot to log it on, why the written reps fall short, and the best set per side', () => {
+    const phase2 = settings({ currentPhase: 2, phaseEnteredWeek: 3 })
+    const logged = workout('2026-11-21', { templateId: 'p2-a', phase: 2 })
+    const calf = (side: SetLog['side'], reps: number) => set(logged.id, 'single-leg-calf-raise-step', side, 1, 0, { slotId: 'p2a-6', reps, loadUnit: 'none' })
+    const lead = 'Log one set of 20 or more on each side in Session A, slot 6 (Single-leg calf raise on a step). The 12–15 reps written there don’t reach 20, and a seated or standing calf raise doesn’t count.'
+    const history = loggedPhase1()
+    const withSets = (sets: SetLog[]) => steps({ ...history, workouts: [...history.workouts, logged], setLogs: [...history.setLogs, ...sets] }, { settings: phase2 })['g2-calf-raises']
+    expect(withSets([calf('right', 15), calf('left', 13)])).toBe(`${lead} Best set in the last 14 days: Right · injured 15, Left 13.`)
+    expect(withSets([calf('right', 15)])).toBe(`${lead} Best set in the last 14 days: Right · injured 15, Left none logged.`)
+    expect(withSets([])).toBe(lead)
+  })
+
+  it('the run: tomorrow’s, this morning’s or a late check when only the check is missing', () => {
+    expect(steps(withRun(TODAY))['g1-run']).toBe('Log tomorrow’s morning check: if it reads clean, this run counts.')
+    expect(steps(withRun('2026-11-21'))['g1-run']).toBe('Log this morning’s check: if it reads clean, this run counts.')
+    expect(steps(withRun('2026-11-20'))['g1-run']).toBe('Log the morning check for Saturday Nov 21: if it reads clean, this run counts.')
+  })
+
+  it('the run: otherwise what it takes, without asking for more miles', () => {
+    const history = loggedPhase1()
+    expect(steps({ ...history, runs: [] })['g1-run']).toBe(GENERAL)
+    expect(steps(withRun(TODAY, { maxPain: 4 }))['g1-run']).toBe(GENERAL)
+    expect(steps(withRun('2026-11-03'))['g1-run']).toBe(GENERAL)
+    const held = { ...history, morningChecks: history.morningChecks.map((c) => (c.date === '2026-11-21' ? { ...c, worseThanYesterday: true } : c)) }
+    expect(steps(held)['g1-run']).toBe(GENERAL)
+  })
+
+  it('says nothing on a tester account, under a red flag or a down period, or in Phase 4', () => {
+    const failing = sore(loggedPhase1(), 'w-2026-11-17')
+    expect(Object.keys(steps(failing))).not.toEqual([])
+    expect(steps(failing, { mode: 'tester' })).toEqual({})
+    expect(steps(failing, { settings: settings({ redFlag: { active: true, since: TODAY, items: ['locking'] } }) })).toEqual({})
+    expect(steps({ ...failing, downPeriods: [covering] })).toEqual({})
+    expect(steps(failing, { settings: settings({ currentPhase: 4, phaseEnteredWeek: 12 }) })).toEqual({})
+  })
+})
+
+describe('what comes along at a phase change', () => {
+  const none: CarryForward = { rows: [], carried: [], stays: [] }
+  const name = (id: string) => program.exercises.find((e) => e.id === id)?.name ?? id
+  const words = (carry: Partial<CarryForward>, edits = 0, fromPhase = 1) => carryWords({ carry: { ...none, ...carry }, edits, fromPhase, toPhase: fromPhase + 1, exercises: program.exercises })
+
+  it('says nothing with nothing added or edited', () => {
+    expect(words({})).toEqual([])
+    expect(words({}, 0, 3)).toEqual([])
+  })
+
+  it('names what comes, what stays and why, in order', () => {
+    expect(
+      words(
+        {
+          carried: [
+            { letter: 'A', exerciseId: 'db-curl' },
+            { letter: 'A', exerciseId: 'lateral-raise' },
+            { letter: 'C', exerciseId: 'ab-rollout' },
+          ],
+          stays: [
+            { letter: 'B', exerciseId: 'seated-leg-curl', why: 'leg-work' },
+            { letter: 'A', exerciseId: 'face-pull', why: 'in-program' },
+            { letter: 'C', exerciseId: 'db-curl', why: 'full' },
+          ],
+        },
+        1,
+      ),
+    ).toEqual([
+      `Coming with you: ${name('db-curl')} (Session A), ${name('lateral-raise')} (Session A) and ${name('ab-rollout')} (Session C).`,
+      `Staying in Phase 1: ${name('seated-leg-curl')} (Session B). Added leg work doesn’t move into a new phase on its own; add it again on Program if you want it.`,
+      `Already written in Phase 2, so the added one stays behind: ${name('face-pull')} (Session A).`,
+      `No room in Phase 2: ${name('db-curl')} (Session C). A session takes 6 added exercises.`,
+      'Your cue and substitution edits on 1 slot stay with Phase 1. Phase 2 starts on program.md’s own.',
+    ])
+    expect(words({}, 2)).toEqual(['Your cue and substitution edits on 2 slots stay with Phase 1. Phase 2 starts on program.md’s own.'])
+  })
+
+  it('into Phase 4 is one line', () => {
+    const line = ['Phase 4’s sessions aren’t written, so your added exercises and edits stay with Phase 3.']
+    expect(words({ stays: [{ letter: 'A', exerciseId: 'db-curl', why: 'not-written' }] }, 2, 3)).toEqual(line)
+    expect(words({}, 1, 3)).toEqual(line)
+  })
+
+  it('counts the edited slots of the phase asked for, not an edit equal to program.md’s own', () => {
+    const catalog = new Map(program.exercises.map((e) => [e.id, e]))
+    const slotOf = (templateId: string, i: number) => {
+      const slot = program.templates.find((t) => t.id === templateId)?.slots[i]
+      if (!slot) throw new Error('no slot')
+      return slot
+    }
+    const first = slotOf('p1-a', 0)
+    const overrides: ProgramOverride[] = [
+      { slotId: first.id, cues: ['slow on the way down'], editedOn: TODAY },
+      { slotId: slotOf('p1-a', 1).id, cues: [...slotOf('p1-a', 1).cues], substitutionIds: [...slotOf('p1-a', 1).substitutionIds], editedOn: TODAY },
+      { slotId: slotOf('p2-a', 0).id, cues: ['knees out'], editedOn: TODAY },
+    ]
+    expect(editedSlotCount(overrides, program.templates, 1, catalog)).toBe(1)
+    expect(editedSlotCount(overrides, program.templates, 2, catalog)).toBe(1)
+    expect(editedSlotCount(overrides, program.templates, 3, catalog)).toBe(0)
   })
 })

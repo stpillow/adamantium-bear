@@ -2,8 +2,8 @@ import { exerciseById } from '../../program/program.ts'
 import type { SessionCompliance } from '../../rules/compliance.ts'
 import type { EngineMode } from '../../rules/engineMode.ts'
 import { sessionReading } from '../../rules/reading.ts'
-import type { ReadingResult, SessionTemplate, SetLog, Side } from '../../schema/index.ts'
-import { loadWords, showsLoad, sideWords, stopReasonLabel } from '../SessionRunner.helpers.ts'
+import type { ReadingResult, SessionTemplate, SetLog, Side, Workout } from '../../schema/index.ts'
+import { durationWords, loadWords, showsLoad, sideWords, stopReasonLabel } from '../SessionRunner.helpers.ts'
 
 /*
  * The Summary's set count in words (Batch B, PROGRAM-QUESTIONS 163). The count itself comes from
@@ -92,4 +92,21 @@ export function summaryBlocks(mode: EngineMode, template: SessionTemplate, logge
     const reading = sessionReading(block.sets, injuredSide)
     return { ...base, reading: { result: reading.result, because: reading.reasons.length > 0 ? reading.reasons.join('; ') : null } }
   })
+}
+
+/**
+ * The Summary's first line. With minutes stored it says no length: the effort line below says the
+ * one training load uses, and the clock span from start to finish would be a second, different one.
+ */
+export function summaryLead(workout: Pick<Workout, 'status' | 'startedAt' | 'finishedAt' | 'durationMinutes' | 'maxPainDuring'>): string {
+  const duration = workout.durationMinutes !== undefined ? null : durationWords(workout.startedAt, workout.finishedAt)
+  const length = duration ? ` · ${duration}` : ''
+  if (workout.status === 'abandoned') return `Ended early${length}. The sets logged before the end count.`
+  return `Finished${length}${workout.maxPainDuring !== undefined ? ` · max pain ${workout.maxPainDuring}` : ''}.`
+}
+
+/** What Carry on does, before the confirm. */
+export function carryOnWords(mode: EngineMode, setCount: number): string {
+  const words = `Reopens today’s session with its ${setCount} ${setCount === 1 ? 'set' : 'sets'} kept. When you finish it again it asks max pain, effort and minutes again.`
+  return mode === 'tester' ? words : `${words} Until then the next session can’t read it.`
 }

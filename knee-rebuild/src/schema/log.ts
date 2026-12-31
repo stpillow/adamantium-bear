@@ -487,3 +487,21 @@ export const AddedSlot = z
   })
   .refine((a) => a.repsMax >= a.repsMin, { message: 'the top of the range is not below the bottom', path: ['repsMax'] })
 export type AddedSlot = z.infer<typeof AddedSlot>
+
+/**
+ * What the last phase advance changed, so it can be undone until the new phase's first session
+ * starts. A row of its own in the settings table, as the export stamp is, because older builds
+ * parse the settings row strictly (PROGRAM-QUESTIONS 132). It belongs to the phone; a backup
+ * leaves it out.
+ */
+export const PhaseUndo = z.strictObject({
+  fromPhase: z.number().int().min(1).max(3),
+  fromEnteredWeek: z.number().int().min(1),
+  toPhase: z.number().int().min(2).max(4),
+  toEnteredWeek: z.number().int().min(1),
+  startDate: IsoDate,
+  advancedOn: IsoDate,
+  /** Added exercises the advance brought along, which going back takes off again. */
+  carriedSlotIds: z.array(id).default([]),
+})
+export type PhaseUndo = z.infer<typeof PhaseUndo>

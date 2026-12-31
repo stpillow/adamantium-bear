@@ -67,3 +67,10 @@ describe('pain helpers', () => {
     expect(painRewriteAllowed([set({ painDuring: 1 }), set({ painDuring: 3 })])).toBe(false)
   })
 })
+
+describe('needsLoadPick with an empty bar', () => {
+  it('lets a first-time 0 through only when he said the bar is empty', () => {
+    expect(needsLoadPick(rx({ load: null }), true, 'up', { load: 0 })).toBe(true)
+    expect(needsLoadPick(rx({ load: null }), true, 'up', { load: 0 }, true)).toBe(false)
+  })
+})

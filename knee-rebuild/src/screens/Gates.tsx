@@ -3,21 +3,26 @@ import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
 import { useToday } from '../app/today.ts'
+import { carryForward } from '../rules/addedSlots.ts'
 import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
-import { useAclRsiEntries, useHistory, useLocations, useSettings } from '../db/hooks.ts'
-import { addGateTest, saveSettings, type History } from '../db/repo.ts'
-import type { AclRsiEntry, GateItem, IsoDate, Location, Settings } from '../schema/index.ts'
+import { useAclRsiEntries, useHistory, useLocations, usePhaseUndo, useSettings } from '../db/hooks.ts'
+import { addGateTest, saveAdvance, savePhaseBack, type History } from '../db/repo.ts'
+import type { AclRsiEntry, GateItem, IsoDate, Location, PhaseUndo, Settings } from '../schema/index.ts'
 import { gateEvidenceLines, rationaleView } from './Evidence.helpers.ts'
+import { clearGateDrafts, dropOtherGateDrafts, readGateDrafts, writeGateDrafts } from './Gates.drafts.ts'
 import {
   advanceErrorSentence,
   advanceSettings,
   advancedWords,
   bestWords,
   buildTest,
+  carryWords,
   clearWords,
+  currentGate,
+  editedSlotCount,
   enterStart,
   enterWords,
   focusAfterConfirm,
@@ -26,12 +31,17 @@ import {
   gatesView,
   manualTest,
   newGateTestId,
+  nextSteps,
+  phaseBackErrorSentence,
+  phaseBackView,
+  sameForm,
   setValue,
   symmetryLine,
   testErrorSentence,
   tickErrorSentence,
   trialName,
   trialsIntro,
+  wentBackWords,
   withoutKey,
   type ConfirmClose,
   type GatesView,
@@ -43,13 +53,14 @@ import {
 import { GateCitation } from './program/Evidence.tsx'
 
 const TITLE = 'Gates'
+const CATALOG = new Map(PROGRAM.exercises.map((e) => [e.id, e]))
 const LABEL = 'font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted'
 const HEADING = 'font-sans text-h3 font-medium text-on-dark'
 const SECTION = 'flex flex-col gap-3'
 
 type GateBody = Extract<GatesView, { kind: 'gate' }>
 type Side = 'injured' | 'other'
-type Pending = { kind: 'tick'; itemId: string; value: boolean } | { kind: 'test'; itemId: string } | { kind: 'advance' }
+type Pending = { kind: 'tick'; itemId: string; value: boolean } | { kind: 'test'; itemId: string } | { kind: 'advance' } | { kind: 'undo' }
 
 /**
  * The gate out of the current phase: each item evaluated live from what is logged, manual items as
@@ -63,8 +74,9 @@ export function Gates() {
   const locations = useLocations()
   // The ACL-RSI entries ride into the gate rule through gatesView, never through History (Batch A).
   const aclRsiEntries = useAclRsiEntries()
+  const undo = usePhaseUndo()
 
-  if (settings === undefined || history === undefined || locations === undefined || aclRsiEntries === undefined) {
+  if (settings === undefined || history === undefined || locations === undefined || aclRsiEntries === undefined || undo === undefined) {
     return (
       <Screen title={TITLE} lead="Opening storage…">
         <p className="text-body text-on-dark-dim">Reading the sessions, runs, morning checks and tests logged on this phone.</p>
@@ -81,13 +93,21 @@ export function Gates() {
       </Screen>
     )
   }
-  return <GateScreen today={today} settings={settings} history={history} locations={locations} aclRsiEntries={aclRsiEntries} />
+  return <GateScreen today={today} settings={settings} history={history} locations={locations} aclRsiEntries={aclRsiEntries} undo={undo} />
 }
 
-function GateScreen({ today, settings, history, locations, aclRsiEntries }: { today: IsoDate; settings: Settings; history: History; locations: readonly Location[]; aclRsiEntries: readonly AclRsiEntry[] }) {
+function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }: { today: IsoDate; settings: Settings; history: History; locations: readonly Location[]; aclRsiEntries: readonly AclRsiEntry[]; undo: PhaseUndo | null }) {
   const { mode } = useEngineMode()
+  const gateNow = currentGate(PROGRAM.gates, settings.currentPhase)
+  /** What was typed and not saved earlier today (Gates.drafts.ts), read once as the screen opens. */
+  const [opened] = useState(() => {
+    dropOtherGateDrafts(window.localStorage, today)
+    return readGateDrafts(window.localStorage, today, gateNow)
+  })
+  /** The items whose values came back from earlier today and are still unsaved. */
+  const [kept, setKept] = useState<readonly string[]>(() => [...new Set([...Object.keys(opened.forms), ...Object.keys(opened.notes)])])
   /** Symmetry forms being typed, by gate item id; an item with no draft shows its opening form. */
-  const [drafts, setDrafts] = useState<Record<string, SymmetryForm>>({})
+  const [drafts, setDrafts] = useState<Record<string, SymmetryForm>>(opened.forms)
   /** The write in flight, so only the control that made it says "Saving…". */
   const [pending, setPending] = useState<Pending | null>(null)
   /** A refused write, one sentence, by gate item id or "advance". */
@@ -95,13 +115,13 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
   /** The last saved test's line, by gate item id, until its form is touched again. */
   const [saved, setSaved] = useState<Record<string, string>>({})
   /** The optional one-line "how it looked" note being typed, by gate item id (hop tests only): words, never a measurement. */
-  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [notes, setNotes] = useState<Record<string, string>>(opened.notes)
   /**
    * The form each item last saved, by gate item id. A saved form stays on screen as its draft, never
    * back to the session prefill, and Save waits until a value changes (formBlocker), so a double tap
    * can't write the prefill as a newer test that wins.
    */
-  const [lastSaved, setLastSaved] = useState<Record<string, SymmetryForm>>({})
+  const [lastSaved, setLastSaved] = useState<Record<string, SymmetryForm>>(opened.lastSaved)
   const [confirming, setConfirming] = useState(false)
   const [advanced, setAdvanced] = useState<string | null>(null)
   /** How the confirm last closed, read when it does (focusAfterConfirm). */
@@ -118,6 +138,11 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
     if (focusAfterConfirm('advanced') === 'advanced-line') advancedLine.current?.focus()
   }, [advanced])
 
+  useEffect(() => {
+    if (mode !== 'full' || !gateNow) return
+    writeGateDrafts(window.localStorage, today, gateNow, { forms: drafts, lastSaved, notes })
+  }, [mode, gateNow, today, drafts, lastSaved, notes])
+
   // Kept at the same place in both bodies below, so the region stays mounted from gate 3 into Phase 4.
   const advancedStatus = (
     <p ref={advancedLine} role="status" tabIndex={-1} className={advanced ? 'text-body text-on-dark' : 'sr-only'}>
@@ -129,10 +154,48 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
   const takenIds = history.gateTests.map((t) => t.id)
   const setError = (key: string, text: string | null) => setErrors((all) => (text === null ? withoutKey(all, key) : { ...all, [key]: text }))
 
+  // Offered in both bodies below, so Phase 4, which has no gate, is not a dead end.
+  const back = phaseBackView(mode, { settings, undo, workouts: history.workouts })
+  const phaseBack = back ? (
+    <section aria-label="Undo the phase advance" className="flex flex-col gap-3 rounded-sm border border-on-dark-faint p-4">
+      <p className="text-body text-on-dark">{back.line}</p>
+      <Button wide disabled={pending !== null} onClick={() => void goBack()}>
+        {pending?.kind === 'undo' ? 'Going back…' : back.button}
+      </Button>
+      {errors.undo ? (
+        <p role="alert" className="text-body text-on-dark">
+          {errors.undo}
+        </p>
+      ) : null}
+    </section>
+  ) : null
+
+  async function goBack() {
+    if (pending) return
+    setPending({ kind: 'undo' })
+    setError('undo', null)
+    try {
+      const settingsBack = await savePhaseBack()
+      closedBy.current = 'advanced'
+      setConfirming(false)
+      setDrafts({})
+      setLastSaved({})
+      setSaved({})
+      setNotes({})
+      setKept([])
+      setAdvanced(wentBackWords(settingsBack, PROGRAM.phases))
+    } catch (e: unknown) {
+      setError('undo', phaseBackErrorSentence(e))
+    } finally {
+      setPending(null)
+    }
+  }
+
   if (view.kind === 'no-gate') {
     return (
       <Screen title={TITLE} lead={view.line}>
         {advancedStatus}
+        {phaseBack}
         <p className="text-body text-on-dark-dim">No gate leads out of Phase {settings.currentPhase} yet, so there is nothing to check here.</p>
         <Button wide onClick={() => navigate({ name: 'today' })}>
           Today
@@ -177,6 +240,13 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
     )
   }
 
+  const steps = nextSteps(mode, { today, settings, history, program: PROGRAM, aclRsiEntries, view })
+
+  // What Yes, advance would bring along and leave behind (PROGRAM-QUESTIONS 119), said under the question.
+  const moving = { fromPhase: settings.currentPhase, toPhase: gate.toPhase }
+  const edits = editedSlotCount(history.programOverrides ?? [], PROGRAM.templates, moving.fromPhase, CATALOG)
+  const carryNotes = carryWords({ carry: carryForward({ added: history.addedSlots ?? [], ...moving, templates: PROGRAM.templates, catalog: CATALOG }), edits, ...moving, exercises: PROGRAM.exercises })
+
   async function tick(item: GateItem, value: boolean) {
     if (pending) return
     // new Date() only stamps the id, so two ticks on one day keep the order they were made in.
@@ -218,6 +288,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
       setDrafts((all) => ({ ...all, [item.id]: form }))
       setLastSaved((all) => ({ ...all, [item.id]: form }))
       setNotes((all) => withoutKey(all, item.id))
+      setKept((all) => all.filter((id) => id !== item.id))
       setSaved((all) => ({ ...all, [item.id]: `Saved. ${symmetryLine(formBest(form, entry.timed), entry.threshold, entry.trials === null, entry.timed)}` }))
     } catch (e: unknown) {
       setError(item.id, testErrorSentence(e))
@@ -234,13 +305,17 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
       // advancePhase refuses a gate that doesn't pass or doesn't lead to the next phase; the refusal is shown in words.
       // The week is phaseEntryWeek's, through the view: next week once this week's lifts have begun (PROGRAM-QUESTIONS 113).
       const next = advanceSettings(body, settings)
-      await saveSettings(next)
+      const carry = await saveAdvance(next, today, PROGRAM)
       closedBy.current = 'advanced'
       setConfirming(false)
       setDrafts({})
       setLastSaved({})
       setSaved({})
-      setAdvanced(advancedWords(next, PROGRAM.phases))
+      setNotes({})
+      setKept([])
+      clearGateDrafts(window.localStorage)
+      // Read again once the phase has changed, in the announced status line.
+      setAdvanced([advancedWords(next, PROGRAM.phases), ...carryWords({ carry, edits, ...moving, exercises: PROGRAM.exercises })].join(' '))
     } catch (e: unknown) {
       setError('advance', advanceErrorSentence(e))
     } finally {
@@ -251,6 +326,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
   return (
     <Screen title={TITLE} lead={gate.title}>
       {advancedStatus}
+      {phaseBack}
       <p role="status" aria-live="polite" className="text-lead text-on-dark">
         {view.countLine}
       </p>
@@ -276,12 +352,14 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
             <ItemRow
               key={row.item.id}
               row={row}
+              next={steps[row.item.id] ?? null}
               pending={pending}
               error={errors[row.item.id] ?? null}
               saved={saved[row.item.id] ?? null}
               form={row.kind === 'symmetry' ? formFor(row.item.id, row.entry) : null}
               lastSaved={row.kind === 'symmetry' ? savedFor(row.item.id, row.entry) : null}
               note={notes[row.item.id] ?? ''}
+              kept={kept.includes(row.item.id)}
               onNote={(text) => setNotes((all) => ({ ...all, [row.item.id]: text }))}
               onTick={(value) => void tick(row.item, value)}
               onEdit={(side, index, value) => {
@@ -325,6 +403,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
 
       <AdvanceBlock
         body={view}
+        notes={carryNotes}
         confirming={confirming && view.advance.enabled}
         saving={pending?.kind === 'advance'}
         busy={pending !== null}
@@ -346,24 +425,29 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
 
 function ItemRow({
   row,
+  next,
   pending,
   error,
   saved,
   form,
   lastSaved,
   note,
+  kept,
   onNote,
   onTick,
   onEdit,
   onSave,
 }: {
   row: ItemView
+  /** What would make a failing item pass (nextSteps), or null. */
+  next: string | null
   pending: Pending | null
   error: string | null
   saved: string | null
   form: SymmetryForm | null
   lastSaved: SymmetryForm | null
   note: string
+  kept: boolean
   onNote: (text: string) => void
   onTick: (value: boolean) => void
   onEdit: (side: Side, index: number, value: Trial) => void
@@ -386,6 +470,7 @@ function ItemRow({
         <p className="text-body text-on-dark">{row.item.text}</p>
       )}
       <p className="text-small text-on-dark-dim">{row.detail}</p>
+      {next ? <p className="text-small text-on-dark">Next: {next}</p> : null}
       <WhyThisTest itemId={row.item.id} />
       {ticking ? <p className="text-small text-on-dark-muted">Saving…</p> : null}
       {error ? (
@@ -406,6 +491,7 @@ function ItemRow({
           busy={pending !== null}
           saved={saved}
           note={note}
+          kept={kept}
           onNote={onNote}
           onEdit={onEdit}
           onSave={onSave}
@@ -456,6 +542,7 @@ function SymmetryBlock({
   busy,
   saved,
   note,
+  kept,
   onNote,
   onEdit,
   onSave,
@@ -467,6 +554,7 @@ function SymmetryBlock({
   busy: boolean
   saved: string | null
   note: string
+  kept: boolean
   onNote: (text: string) => void
   onEdit: (side: Side, index: number, value: Trial) => void
   onSave: () => void
@@ -482,6 +570,7 @@ function SymmetryBlock({
         {symmetryLine(best, entry.threshold, entry.trials === null, entry.timed)}
       </p>
       {entry.trials !== null ? <NoteField itemKey={entry.key ?? 'test'} note={note} onNote={onNote} /> : null}
+      {kept && !saved && !(lastSaved && sameForm(form, lastSaved) && note.trim() === '') ? <p className="text-small text-on-dark-muted">Kept from earlier today, not saved yet.</p> : null}
       <Button wide disabled={blocker !== null || busy} onClick={onSave}>
         {saving ? 'Saving…' : (blocker ?? 'Save this test')}
       </Button>
@@ -669,6 +758,7 @@ function EarlierTests({ entry }: { entry: SymmetryEntry }) {
 
 function AdvanceBlock({
   body,
+  notes,
   confirming,
   saving,
   busy,
@@ -679,6 +769,8 @@ function AdvanceBlock({
   onYes,
 }: {
   body: GateBody
+  /** What comes along and what stays (carryWords); empty with nothing added or edited. */
+  notes: readonly string[]
   confirming: boolean
   saving: boolean
   busy: boolean
@@ -712,6 +804,11 @@ function AdvanceBlock({
           <p data-confirm-question tabIndex={-1} className="text-body text-on-dark">
             {body.question}
           </p>
+          {notes.map((note) => (
+            <p key={note} className="text-small text-on-dark-dim">
+              {note}
+            </p>
+          ))}
           <div className="flex flex-wrap gap-3">
             <Button variant="primary" disabled={busy} onClick={onYes}>
               {saving ? 'Saving…' : 'Yes, advance'}

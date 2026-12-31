@@ -105,3 +105,14 @@ describe('sessionPhaseWeek: the week of its phase a stored session fell in, when
     expect(sessionPhaseWeek({ phase: 2, week: 4 }, { currentPhase: 2, phaseEnteredWeek: 5 })).toBeNull()
   })
 })
+
+describe('a stop before the first rep', () => {
+  it('is not a done set, but the exercise ran and stopped', () => {
+    const sets = [
+      { slotId: 's1', stopped: false, reps: 10 },
+      { slotId: 's1', stopped: false, reps: 10 },
+      { slotId: 's1', stopped: true, reps: 0 },
+    ]
+    expect(sessionCompliance({ slots: [slot('s1', 3)], workout: plain, sets, phaseWeek: 1 })).toMatchObject({ prescribed: 3, logged: 2, stopped: 1, extra: 0 })
+  })
+})

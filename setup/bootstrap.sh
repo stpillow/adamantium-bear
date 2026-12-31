@@ -1,34 +1,31 @@
 #!/bin/bash
-# bootstrap.sh — One-command Claude Code + AI GTM Skills setup
+# bootstrap.sh — Claude Code + AI GTM Skills setup for a Mac
 #
 # Usage:
-#   From a blank Mac (nothing installed):
-#     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/GTMify/aigtm/main/setup/bootstrap.sh)"
-#
-#   From a local clone:
-#     ./setup/bootstrap.sh
+#   git clone https://github.com/stpillow/adamantium-bear.git ~/claude/adamantium-bear
+#   ~/claude/adamantium-bear/setup/bootstrap.sh
 #
 #   Flags:
 #     --check      Read-only health report (no changes)
-#     --yes        Skip confirmation prompt
+#     --yes        Skip confirmation prompts (never starts a login)
 #     --no-launch  Don't auto-launch claude at the end (for CI / scripted runs)
 #     --help       Show this help
 #
-# What this installs:
+# What this installs, in order:
 #   Phase 1: Xcode Command Line Tools + Git
 #   Phase 2: Homebrew (macOS package manager)
 #   Phase 3: Developer tools (mise, jq, gh, fzf, bat, ripgrep, fd, tree, direnv,
 #            httpie, pandoc, poppler, imagemagick, ffmpeg, tesseract, yt-dlp)
 #   Phase 4: Node.js 24 + Python 3.13 (via mise)
 #   Phase 5: Claude Code CLI
-#   Phase 6: Public CLIs (vercel, stripe, supabase, wrangler, netlify, agent-browser)
-#   Phase 7: Bring Your Own Keys (.env setup)
-#   Phase 8: AI GTM Skills (linked to ~/.claude/skills/)
-#   Phase 9: GitHub authentication
-#   Phase 10: Shell configuration
+#   Phase 6: Shell configuration
+#   Phase 7: AI GTM Skills (linked to ~/.claude/skills/)
+#   Phase 8: Public CLIs, optional (vercel, stripe, supabase, wrangler, netlify, agent-browser)
+#   Phase 9: Bring Your Own Keys, optional (.env setup)
+#   Phase 10: GitHub, optional
 #
-# After setup, run 'claude' to start. On first launch, Claude walks you
-# through a 2-minute profile setup — your role, company, ICP, and competitors.
+# After setup, run 'claude' to start. If you have no GTM profile yet, the script
+# offers to set one up at the end (2 minutes, and optional).
 
 # ── No set -e — we handle errors explicitly ───────────────────
 
@@ -36,7 +33,6 @@
 MISE_NODE_VERSION="24"
 MISE_PYTHON_VERSION="3.13"
 CLAUDE_DIR="$HOME/.claude"
-WORKSPACE="$HOME/claude"
 TOTAL_PHASES=10
 FAILED=0
 
@@ -53,20 +49,24 @@ ok()     { echo -e "  ${GREEN}✓${NC} $1"; }
 warn()   { echo -e "  ${YELLOW}!${NC} $1"; }
 fail()   { echo -e "  ${RED}✗${NC} $1"; FAILED=$((FAILED + 1)); }
 info()   { echo -e "  ${BLUE}→${NC} $1"; }
-phase()  { echo -e "\n${BOLD}[$1/$TOTAL_PHASES]${NC} ${BOLD}$2${NC}"; }
+phase()  { CURRENT_STEP="$1 of $TOTAL_PHASES ($2)"; echo -e "\n${BOLD}[$1/$TOTAL_PHASES]${NC} ${BOLD}$2${NC}"; }
 
 # ── Detect environment ─────────────────────────────────────────
-# Are we running from a local clone, or piped from curl?
+# The script installs the skills that sit next to it, so it runs from a clone only.
 SCRIPT_SOURCE="${BASH_SOURCE[0]:-}"
+REPO_DIR=""
 if [ -n "$SCRIPT_SOURCE" ] && [ -f "$SCRIPT_SOURCE" ]; then
-  SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_SOURCE")" && pwd)"
-  REPO_DIR="$(dirname "$SCRIPT_DIR")"
-  FROM_CURL=false
-else
-  # Running from curl — no local files yet
-  REPO_DIR=""
-  FROM_CURL=true
+  REPO_DIR="$(dirname "$(cd "$(dirname "$SCRIPT_SOURCE")" && pwd)")"
 fi
+if [ -z "$REPO_DIR" ] || [ ! -d "$REPO_DIR/skills" ]; then
+  echo "This script has to run from a copy of the repository. Run:"
+  echo "  git clone https://github.com/stpillow/adamantium-bear.git ~/claude/adamantium-bear"
+  echo "  ~/claude/adamantium-bear/setup/bootstrap.sh"
+  exit 1
+fi
+SCRIPT_PATH="$REPO_DIR/setup/bootstrap.sh"
+LOG_FILE="$CLAUDE_DIR/bootstrap.log"
+CURRENT_STEP=""
 
 # ── PATH management ───────────────────────────────────────────
 # Build PATH progressively as we install tools. Never rely on
@@ -86,19 +86,21 @@ add_to_path() {
 # ── Detection helpers ──────────────────────────────────────────
 has_cmd() { command -v "$1" &>/dev/null; }
 
-# Run a command with error capture. On failure, print what went
-# wrong and a recovery hint.
-run_or_fail() {
-  local description="$1"
-  shift
-  if "$@" 2>&1; then
-    return 0
-  else
-    local exit_code=$?
-    fail "$description (exit code $exit_code)"
-    echo -e "    ${DIM}Command: $*${NC}"
-    return $exit_code
-  fi
+# Run a command quietly, keeping what it said for show_why.
+run_logged() {
+  echo "\$ $*" >> "$LOG_FILE"
+  "$@" >> "$LOG_FILE" 2>&1
+}
+show_why() {
+  echo "    Last lines from the installer:"
+  tail -n 3 "$LOG_FILE" | sed 's/^/      /'
+  echo "    Full log: $LOG_FILE"
+}
+on_interrupt() {
+  echo
+  echo "  Stopped during step $CURRENT_STEP. The steps before it have run."
+  echo "  To carry on, run: $SCRIPT_PATH"
+  exit 130
 }
 
 # ── Argument parsing ───────────────────────────────────────────
@@ -112,7 +114,7 @@ while [[ $# -gt 0 ]]; do
     --yes|-y)     AUTO_YES=true; shift ;;
     --no-launch)  NO_LAUNCH=true; shift ;;
     --help|-h)
-      head -29 "${BASH_SOURCE[0]}" | tail -27
+      sed -n '2,/^$/p' "$SCRIPT_PATH" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -139,6 +141,10 @@ run_check() {
     fi
   }
 
+  check_optional() {
+    if has_cmd "$2"; then ok "$1"; else warn "$1: not installed (optional)"; fi
+  }
+
   phase 1 "Xcode CLT + Git"
   check "Xcode CLT"   "xcode-select -p &>/dev/null"
   check "git"          "has_cmd git"
@@ -163,46 +169,7 @@ run_check() {
   phase 5 "Claude Code"
   check "Claude Code"  "has_cmd claude"
 
-  phase 6 "Public CLIs (optional)"
-  check "vercel"       "has_cmd vercel"
-  check "stripe"       "has_cmd stripe"
-  check "supabase"     "has_cmd supabase"
-  check "wrangler"     "has_cmd wrangler"
-  check "agent-browser" "has_cmd agent-browser"
-
-  phase 7 ".env file"
-  if [ -f "$CLAUDE_DIR/.env" ]; then
-    ok ".env present at ~/.claude/.env"
-  else
-    warn "No ~/.claude/.env yet — most skills work without it"
-  fi
-
-  phase 8 "Skills"
-  local skill_count=0
-  if [ -d "$CLAUDE_DIR/skills" ]; then
-    skill_count=$(find "$CLAUDE_DIR/skills" -maxdepth 1 -mindepth 1 \( -type d -o -type l \) 2>/dev/null | wc -l | tr -d ' ')
-  fi
-  if [ "$skill_count" -ge 16 ]; then
-    ok "Skills installed ($skill_count linked)"
-  elif [ "$skill_count" -gt 0 ]; then
-    warn "Only $skill_count skills linked (expected 16+)"
-    issues=$((issues + 1))
-  else
-    fail "No skills installed"
-    issues=$((issues + 1))
-  fi
-
-  phase 9 "GitHub auth"
-  if gh auth status &>/dev/null 2>&1; then
-    local gh_user
-    gh_user=$(gh auth status 2>&1 | grep -oE 'Logged in to github.com as [^ ]+' | awk '{print $NF}')
-    ok "Authenticated as ${gh_user:-unknown}"
-  else
-    fail "Not authenticated — run: gh auth login"
-    issues=$((issues + 1))
-  fi
-
-  phase 10 "Shell + profile"
+  phase 6 "Shell + profile"
   if [ -f "$HOME/.zshrc" ] && grep -q "AIGTM_BOOTSTRAP_START" "$HOME/.zshrc"; then
     ok "Shell configured"
   else
@@ -212,12 +179,56 @@ run_check() {
   if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
     ok "Personal profile (~/.claude/CLAUDE.md)"
   else
-    warn "Profile not created yet — launch claude to set up"
+    warn "Profile not created yet. In this repo, run: claude \"Set up my GTM profile\""
+  fi
+
+  phase 7 "Skills"
+  local total=0 missing="" missing_count=0 skill_dir skill_name
+  for skill_dir in "$REPO_DIR/skills"/*/; do
+    [ -d "$skill_dir" ] || continue
+    total=$((total + 1))
+    skill_name=$(basename "$skill_dir")
+    if [ ! -f "$CLAUDE_DIR/skills/$skill_name/SKILL.md" ]; then
+      missing="${missing:+$missing, }$skill_name"
+      missing_count=$((missing_count + 1))
+    fi
+  done
+  if [ "$total" -gt 0 ] && [ "$missing_count" -eq 0 ]; then
+    ok "All skills from this repo are installed"
+  elif [ "$missing_count" -eq "$total" ]; then
+    fail "No skills installed"
+    issues=$((issues + 1))
+  else
+    warn "Missing skills: $missing"
+    issues=$((issues + 1))
+  fi
+
+  phase 8 "Public CLIs (optional)"
+  check_optional "vercel"        vercel
+  check_optional "stripe"        stripe
+  check_optional "supabase"      supabase
+  check_optional "wrangler"      wrangler
+  check_optional "agent-browser" agent-browser
+
+  phase 9 ".env file"
+  if [ -f "$CLAUDE_DIR/.env" ]; then
+    ok ".env present at ~/.claude/.env"
+  else
+    warn "No ~/.claude/.env yet — most skills work without it"
+  fi
+
+  phase 10 "GitHub, optional"
+  if gh auth status &>/dev/null; then
+    local gh_user
+    gh_user=$(gh auth status 2>&1 | grep -oE 'Logged in to github.com as [^ ]+' | awk '{print $NF}')
+    ok "Authenticated as ${gh_user:-unknown}"
+  else
+    warn "GitHub not connected (optional). To connect, run: gh auth login"
   fi
 
   echo
   if [ "$issues" -gt 0 ]; then
-    echo -e "${YELLOW}$issues issue(s) found.${NC} Run ${BOLD}bootstrap.sh${NC} to fix."
+    echo -e "${YELLOW}$issues issue(s) found.${NC} Run ${BOLD}$SCRIPT_PATH${NC} to fix."
     exit 1
   else
     echo -e "${GREEN}All checks passed. Run 'claude' to start.${NC}"
@@ -231,6 +242,15 @@ if [ "$MODE" = "check" ]; then
   echo "═══════════════════════════════════════════════════"
   run_check
 fi
+
+if [ "$(uname -s)" != "Darwin" ]; then
+  echo 'This script sets up a Mac. On Windows, run setup\bootstrap.ps1 in PowerShell.'
+  exit 1
+fi
+
+trap on_interrupt INT
+mkdir -p "$CLAUDE_DIR"
+: > "$LOG_FILE"
 
 # ══════════════════════════════════════════════════════════════
 #  INSTALL MODE
@@ -330,10 +350,11 @@ brew_install() {
     ok "$pkg already installed"
   else
     info "Installing $pkg..."
-    if brew install "$pkg" &>/dev/null; then
+    if run_logged brew install "$pkg"; then
       ok "$pkg installed"
     else
       fail "$pkg installation failed"
+      show_why
       echo "    Try: brew install $pkg"
     fi
   fi
@@ -351,7 +372,7 @@ brew_install direnv
 brew_install httpie http
 
 # Content / file-processing tools (used by docx, pdf, xlsx, pptx, one-pager,
-# microsite, proposal, kit, post-call-summary, contract-review skills)
+# proposal, post-call-summary, contract-review skills)
 brew_install pandoc
 brew_install poppler pdftotext
 brew_install imagemagick magick
@@ -371,10 +392,11 @@ else
     ok "Node.js already installed via mise"
   else
     info "Installing Node.js $MISE_NODE_VERSION (this may take a minute)..."
-    if mise install "node@$MISE_NODE_VERSION" &>/dev/null && mise use --global "node@$MISE_NODE_VERSION" &>/dev/null; then
+    if run_logged mise install "node@$MISE_NODE_VERSION" && run_logged mise use --global "node@$MISE_NODE_VERSION"; then
       ok "Node.js $MISE_NODE_VERSION installed"
     else
       fail "Node.js installation failed"
+      show_why
       echo "    Try: mise install node@$MISE_NODE_VERSION && mise use --global node@$MISE_NODE_VERSION"
     fi
   fi
@@ -384,10 +406,11 @@ else
     ok "Python already installed via mise"
   else
     info "Installing Python $MISE_PYTHON_VERSION (this may take a minute)..."
-    if mise install "python@$MISE_PYTHON_VERSION" &>/dev/null && mise use --global "python@$MISE_PYTHON_VERSION" &>/dev/null; then
+    if run_logged mise install "python@$MISE_PYTHON_VERSION" && run_logged mise use --global "python@$MISE_PYTHON_VERSION"; then
       ok "Python $MISE_PYTHON_VERSION installed"
     else
       fail "Python installation failed"
+      show_why
       echo "    Try: mise install python@$MISE_PYTHON_VERSION && mise use --global python@$MISE_PYTHON_VERSION"
     fi
   fi
@@ -416,10 +439,9 @@ else
     echo "    Ensure Node.js installed successfully in Phase 4"
   else
     info "Installing Claude Code..."
-    if npm install -g @anthropic-ai/claude-code 2>&1 | tail -3; then
+    if run_logged npm install -g @anthropic-ai/claude-code; then
       # Verify it actually worked
       # npm global bin might not be on PATH yet
-      local npm_prefix
       npm_prefix=$(npm config get prefix 2>/dev/null)
       [ -n "$npm_prefix" ] && [ -d "$npm_prefix/bin" ] && add_to_path "$npm_prefix/bin"
 
@@ -431,217 +453,14 @@ else
       fi
     else
       fail "Claude Code installation failed"
+      show_why
       echo "    Try: npm install -g @anthropic-ai/claude-code"
     fi
   fi
 fi
 
-# ── Phase 6: Public CLIs ───────────────────────────────────────
-phase 6 "Public CLIs (vercel, stripe, supabase, wrangler, netlify, agent-browser)"
-
-npm_install_global() {
-  local pkg="$1" cmd="${2:-$1}"
-  if has_cmd "$cmd"; then
-    ok "$cmd already installed"
-  else
-    info "Installing $pkg via npm..."
-    if npm install -g "$pkg" >/dev/null 2>&1; then
-      if has_cmd "$cmd"; then
-        ok "$cmd installed"
-      else
-        warn "$pkg installed but '$cmd' not on PATH yet"
-      fi
-    else
-      warn "$pkg install failed — skip (optional)"
-    fi
-  fi
-}
-
-if has_cmd npm; then
-  npm_install_global vercel
-  npm_install_global stripe
-  npm_install_global supabase
-  npm_install_global wrangler
-  npm_install_global netlify-cli netlify
-  npm_install_global agent-browser
-else
-  warn "npm not available — skipping public CLI installs"
-fi
-
-# ── Phase 7: Interactive .env setup (BYOK) ─────────────────────
-phase 7 "Bring Your Own Keys (.env setup)"
-
-ENV_FILE="$CLAUDE_DIR/.env"
-ENV_EXAMPLE="$REPO_DIR/setup/env.example"
-
-mkdir -p "$CLAUDE_DIR"
-
-if [ -f "$ENV_FILE" ]; then
-  ok ".env already exists at $ENV_FILE (skipping interactive setup)"
-elif $AUTO_YES; then
-  if [ -f "$ENV_EXAMPLE" ]; then
-    cp "$ENV_EXAMPLE" "$ENV_FILE"
-    chmod 600 "$ENV_FILE"
-    ok "Copied env.example to $ENV_FILE (auto-yes mode — edit manually to fill keys)"
-  else
-    warn "env.example not found in repo — skipping .env scaffold"
-  fi
-else
-  echo
-  echo "  Most skills work without any API keys — Claude's built-in WebSearch"
-  echo "  handles research. But some skills can be supercharged with your own"
-  echo "  keys (Apollo, Hunter, Firecrawl, Vercel, Stripe, etc.)."
-  echo
-  echo -en "  ${BOLD}Set up .env with your API keys now?${NC} [y/N] "
-  read -r env_answer
-
-  case "$env_answer" in
-    [Yy]*)
-      if [ -f "$ENV_EXAMPLE" ]; then
-        cp "$ENV_EXAMPLE" "$ENV_FILE"
-        chmod 600 "$ENV_FILE"
-        ok "Copied template to $ENV_FILE"
-
-        echo
-        echo "  I'll prompt you for the most common keys. Press Enter to skip any."
-        echo "  All values are stored locally in $ENV_FILE (chmod 600, gitignored)."
-        echo
-
-        prompt_key() {
-          local var="$1" desc="$2"
-          echo -en "    ${BLUE}$var${NC} ($desc): "
-          read -r value
-          if [ -n "$value" ]; then
-            awk -v k="$var" -v v="$value" '
-              $0 ~ "^"k"=" { print k"="v; next }
-              { print }
-            ' "$ENV_FILE" > "${ENV_FILE}.tmp" && mv "${ENV_FILE}.tmp" "$ENV_FILE"
-            ok "Set $var"
-          fi
-        }
-
-        prompt_key "ANTHROPIC_API_KEY" "Anthropic API"
-        prompt_key "OPENAI_API_KEY" "OpenAI API"
-        prompt_key "FIRECRAWL_API_KEY" "Firecrawl (web scraping)"
-        prompt_key "SERPER_API_KEY" "Serper (Google search)"
-        prompt_key "APOLLO_API_KEY" "Apollo (B2B contacts)"
-        prompt_key "HUNTER_API_KEY" "Hunter (email finder)"
-        prompt_key "HUBSPOT_API_KEY" "HubSpot CRM"
-        prompt_key "VERCEL_TOKEN" "Vercel (deploys)"
-        prompt_key "STRIPE_SECRET_KEY" "Stripe"
-
-        chmod 600 "$ENV_FILE"
-        ok ".env saved (chmod 600)"
-        echo
-        echo "  ${DIM}Edit $ENV_FILE anytime to add more keys.${NC}"
-      else
-        fail "env.example not found at $ENV_EXAMPLE"
-      fi
-      ;;
-    *)
-      info "Skipped .env setup — you can copy setup/env.example to ~/.claude/.env later"
-      ;;
-  esac
-fi
-
-# ── Phase 8: Repo + Skills ────────────────────────────────────
-phase 8 "AI GTM Skills"
-
-# If we came from curl, clone the repo first
-if $FROM_CURL; then
-  REPO_DIR="$WORKSPACE/aigtm"
-  if [ -d "$REPO_DIR/.git" ]; then
-    ok "Repo already cloned at $REPO_DIR"
-  else
-    if has_cmd gh; then
-      info "Cloning AI GTM repo..."
-      mkdir -p "$WORKSPACE"
-      if gh repo clone GTMify/aigtm "$REPO_DIR" -- --quiet 2>/dev/null; then
-        ok "Cloned to $REPO_DIR"
-      else
-        # Fallback to git clone (repo may be public)
-        if git clone https://github.com/GTMify/aigtm.git "$REPO_DIR" --quiet 2>/dev/null; then
-          ok "Cloned to $REPO_DIR"
-        else
-          fail "Could not clone repo"
-          echo "    Try: git clone https://github.com/GTMify/aigtm.git $REPO_DIR"
-        fi
-      fi
-    elif has_cmd git; then
-      info "Cloning AI GTM repo..."
-      mkdir -p "$WORKSPACE"
-      if git clone https://github.com/GTMify/aigtm.git "$REPO_DIR" --quiet 2>/dev/null; then
-        ok "Cloned to $REPO_DIR"
-      else
-        fail "Could not clone repo — you may need GitHub access"
-        echo "    Try: gh auth login, then re-run this script"
-      fi
-    else
-      fail "Neither gh nor git available — cannot clone repo"
-    fi
-  fi
-fi
-
-# Link skills
-mkdir -p "$CLAUDE_DIR/skills"
-local_skills_dir="$REPO_DIR/skills"
-
-if [ -d "$local_skills_dir" ]; then
-  skill_count=0
-  for skill_dir in "$local_skills_dir"/*/; do
-    [ -d "$skill_dir" ] || continue
-    skill_name=$(basename "$skill_dir")
-    target="$CLAUDE_DIR/skills/$skill_name"
-
-    # Create or update symlink
-    if [ -L "$target" ]; then
-      ln -sfn "$skill_dir" "$target"
-    elif [ -d "$target" ]; then
-      # Directory exists (not a symlink) — skip to avoid overwriting
-      continue
-    else
-      ln -sfn "$skill_dir" "$target"
-    fi
-    skill_count=$((skill_count + 1))
-  done
-
-  if [ "$skill_count" -ge 16 ]; then
-    ok "Linked $skill_count skills to ~/.claude/skills/"
-  elif [ "$skill_count" -gt 0 ]; then
-    warn "Linked $skill_count skills (expected 16)"
-  else
-    fail "No skills found in $local_skills_dir"
-  fi
-else
-  fail "Skills directory not found at $local_skills_dir"
-  if $FROM_CURL; then
-    echo "    The repo clone may have failed in an earlier step."
-  fi
-fi
-
-# ── Phase 9: GitHub auth ──────────────────────────────────────
-phase 9 "GitHub authentication"
-
-if gh auth status &>/dev/null 2>&1; then
-  local_gh_user=$(gh auth status 2>&1 | grep -oE 'Logged in to github.com as [^ ]+' | awk '{print $NF}')
-  ok "Authenticated as ${local_gh_user:-unknown}"
-else
-  if has_cmd gh; then
-    info "Let's connect your GitHub account."
-    info "A browser window will open — log in and authorize the CLI."
-    echo
-    if gh auth login --web --git-protocol https 2>&1; then
-      ok "GitHub authenticated"
-    else
-      warn "GitHub auth skipped — you can do this later with: gh auth login"
-    fi
-  else
-    warn "gh CLI not installed — skipping GitHub auth"
-  fi
-fi
-
-# ── Phase 10: Shell configuration ─────────────────────────────
-phase 10 "Shell configuration"
+# ── Phase 6: Shell configuration ─────────────────────────────
+phase 6 "Shell configuration"
 
 zshrc="$HOME/.zshrc"
 managed_block=$(cat << 'SHELL_BLOCK'
@@ -714,6 +533,190 @@ else
   ok "Updated ~/.zshrc"
 fi
 
+# ── Phase 7: Skills ────────────────────────────────────
+phase 7 "AI GTM Skills"
+
+# Link skills
+mkdir -p "$CLAUDE_DIR/skills"
+local_skills_dir="$REPO_DIR/skills"
+
+if [ -d "$local_skills_dir" ]; then
+  ready=0; found=0; kept_names=""
+  for skill_dir in "$local_skills_dir"/*/; do
+    [ -d "$skill_dir" ] || continue
+    found=$((found + 1))
+    skill_dir="${skill_dir%/}"
+    skill_name=$(basename "$skill_dir")
+    target="$CLAUDE_DIR/skills/$skill_name"
+    if [ -L "$target" ]; then
+      # A link holds no work of the user's, so pointing it here loses nothing.
+      old_target=$(readlink "$target")
+      [ "${old_target%/}" = "$skill_dir" ] || info "Relinked $skill_name (it pointed to $old_target)"
+      ln -sfn "$skill_dir" "$target"
+    elif [ -e "$target" ]; then
+      # A real folder is the user's. Never replace it.
+      if ! diff -rq -x .DS_Store "$skill_dir" "$target" &>/dev/null; then
+        kept_names="${kept_names:+$kept_names, }$skill_name"
+        continue
+      fi
+    else
+      ln -s "$skill_dir" "$target"
+    fi
+    ready=$((ready + 1))
+  done
+  if [ "$found" -eq 0 ]; then
+    fail "No skills found in $local_skills_dir"
+  else
+    ok "Skills ready in ~/.claude/skills: $ready"
+  fi
+  if [ -n "$kept_names" ]; then
+    warn "Kept your own copy (not updated): $kept_names"
+    echo "    To get this repo's version of one, rename or delete that folder in ~/.claude/skills,"
+    echo "    then run this script again."
+  fi
+else
+  fail "Skills directory not found at $local_skills_dir"
+fi
+
+# ── Phase 8: Public CLIs (optional) ───────────────────────────────────────
+phase 8 "Public CLIs, optional (vercel, stripe, supabase, wrangler, netlify, agent-browser)"
+
+npm_install_global() {
+  local pkg="$1" cmd="${2:-$1}"
+  if has_cmd "$cmd"; then
+    ok "$cmd already installed"
+  else
+    info "Installing $pkg via npm..."
+    if run_logged npm install -g "$pkg"; then
+      if has_cmd "$cmd"; then
+        ok "$cmd installed"
+      else
+        warn "$pkg installed but '$cmd' not on PATH yet"
+      fi
+    else
+      warn "$pkg install failed — skip (optional)"
+      show_why
+    fi
+  fi
+}
+
+if has_cmd npm; then
+  npm_install_global vercel
+  npm_install_global stripe
+  npm_install_global supabase
+  npm_install_global wrangler
+  npm_install_global netlify-cli netlify
+  npm_install_global agent-browser
+else
+  warn "npm not available — skipping public CLI installs"
+fi
+
+# ── Phase 9: Interactive .env setup (BYOK) ─────────────────────
+phase 9 "Bring Your Own Keys, optional (.env setup)"
+
+ENV_FILE="$CLAUDE_DIR/.env"
+ENV_EXAMPLE="$REPO_DIR/setup/env.example"
+
+mkdir -p "$CLAUDE_DIR"
+
+if [ -f "$ENV_FILE" ]; then
+  ok ".env already exists at $ENV_FILE (skipping interactive setup)"
+elif $AUTO_YES; then
+  if [ -f "$ENV_EXAMPLE" ]; then
+    cp "$ENV_EXAMPLE" "$ENV_FILE"
+    chmod 600 "$ENV_FILE"
+    ok "Copied env.example to $ENV_FILE (auto-yes mode — edit manually to fill keys)"
+  else
+    warn "env.example not found in repo — skipping .env scaffold"
+  fi
+else
+  echo
+  echo "  Most skills work without any API keys — Claude's built-in WebSearch"
+  echo "  handles research. But some skills can be supercharged with your own"
+  echo "  keys (Apollo, Hunter, Firecrawl, Vercel, Stripe, etc.)."
+  echo
+  echo -en "  ${BOLD}Set up .env with your API keys now?${NC} [y/N] "
+  read -r env_answer
+
+  case "$env_answer" in
+    [Yy]*)
+      if [ -f "$ENV_EXAMPLE" ]; then
+        cp "$ENV_EXAMPLE" "$ENV_FILE"
+        chmod 600 "$ENV_FILE"
+        ok "Copied template to $ENV_FILE"
+
+        echo
+        echo "  I'll prompt you for the most common keys. Press Enter to skip any."
+        echo "  All values are stored locally in $ENV_FILE (chmod 600)."
+        echo "  Keys stay hidden as you type or paste."
+        echo
+
+        prompt_key() {
+          local var="$1" desc="$2"
+          echo -en "    ${BLUE}$var${NC} ($desc): "
+          read -rs value
+          echo
+          if [ -n "$value" ]; then
+            awk -v k="$var" -v v="$value" '
+              $0 ~ "^"k"=" { print k"="v; next }
+              { print }
+            ' "$ENV_FILE" > "${ENV_FILE}.tmp" && mv "${ENV_FILE}.tmp" "$ENV_FILE"
+            ok "Set $var"
+          fi
+        }
+
+        prompt_key "FIRECRAWL_API_KEY" "Firecrawl (web scraping)"
+        prompt_key "SERPER_API_KEY" "Serper (Google search)"
+        prompt_key "APOLLO_API_KEY" "Apollo (B2B contacts)"
+        prompt_key "HUNTER_API_KEY" "Hunter (email finder)"
+        prompt_key "HUBSPOT_API_KEY" "HubSpot CRM"
+        prompt_key "VERCEL_TOKEN" "Vercel (deploys)"
+        prompt_key "STRIPE_SECRET_KEY" "Stripe"
+
+        chmod 600 "$ENV_FILE"
+        ok ".env saved (chmod 600)"
+        echo
+        echo "  ${DIM}Edit $ENV_FILE anytime to add more keys.${NC}"
+      else
+        fail "env.example not found at $ENV_EXAMPLE"
+      fi
+      ;;
+    *)
+      info "Skipped .env setup — you can copy setup/env.example to ~/.claude/.env later"
+      ;;
+  esac
+fi
+
+# ── Phase 10: GitHub (optional) ───────────────────────────────
+phase 10 "GitHub, optional"
+
+if ! has_cmd gh; then
+  warn "gh CLI not installed — skipping GitHub auth"
+elif gh auth status &>/dev/null; then
+  local_gh_user=$(gh auth status 2>&1 | grep -oE 'Logged in to github.com as [^ ]+' | awk '{print $NF}')
+  ok "Authenticated as ${local_gh_user:-unknown}"
+elif $AUTO_YES; then
+  info "Skipped GitHub. To do it later, run: gh auth login"
+else
+  echo "  Optional. The skills work without it."
+  echo -en "  ${BOLD}Connect your GitHub account now?${NC} [y/N] "
+  read -r gh_answer
+  case "$gh_answer" in
+    [Yy]*)
+      info "A browser window will open — log in and authorize the CLI."
+      echo
+      if gh auth login --web --git-protocol https 2>&1; then
+        ok "GitHub connected"
+      else
+        warn "GitHub not connected. To do it later, run: gh auth login"
+      fi
+      ;;
+    *)
+      info "Skipped GitHub. To do it later, run: gh auth login"
+      ;;
+  esac
+fi
+
 # ══════════════════════════════════════════════════════════════
 #  SUMMARY
 # ══════════════════════════════════════════════════════════════
@@ -724,13 +727,15 @@ if [ "$FAILED" -eq 0 ]; then
   echo -e "  ${GREEN}Setup complete.${NC} All $TOTAL_PHASES phases passed."
 else
   echo -e "  ${YELLOW}Setup finished with $FAILED issue(s).${NC}"
-  echo -e "  Run ${BOLD}bootstrap.sh --check${NC} to see what needs fixing."
+  echo -e "  Run ${BOLD}$SCRIPT_PATH --check${NC} to see what needs fixing."
 fi
 echo "═══════════════════════════════════════════════════"
 echo
-echo -e "  ${BOLD}Next:${NC} Claude Code will launch and walk you"
-echo "  through a quick profile setup (2 minutes)."
-echo
+if [ ! -f "$CLAUDE_DIR/CLAUDE.md" ] && has_cmd claude; then
+  echo -e "  ${BOLD}Next:${NC} Claude Code opens and asks a few questions"
+  echo "  to set up your profile (2 minutes, and you can skip it)."
+  echo
+fi
 echo "  Your AI GTM skills are ready to use — just ask:"
 echo -e "    ${DIM}\"Prep me for my call with Acme Corp\"${NC}"
 echo -e "    ${DIM}\"Audit my pipeline\"${NC}"
@@ -743,13 +748,18 @@ if $NO_LAUNCH; then
   exit 0
 fi
 
-# If repo exists, launch claude from it so CLAUDE.md onboarding triggers
-if [ -n "$REPO_DIR" ] && [ -d "$REPO_DIR" ]; then
-  echo -e "  Launching Claude Code..."
-  echo
-  cd "$REPO_DIR"
-  exec zsh -l -c "cd '$REPO_DIR' && claude"
+if ! has_cmd claude; then
+  echo "  Claude Code is not installed yet, so there is nothing to launch."
+  echo "  Fix the step above marked ✗, then run: $SCRIPT_PATH"
+  exit 1
+fi
+
+# Launch claude from the repo. With no profile yet, ask to set one up.
+echo -e "  Launching Claude Code..."
+echo
+cd "$REPO_DIR"
+if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
+  exec zsh -l -c 'cd "$1" && exec claude' zsh "$REPO_DIR"
 else
-  echo -e "  Reloading your shell..."
-  exec zsh -l
+  exec zsh -l -c 'cd "$1" && exec claude "$2"' zsh "$REPO_DIR" "Set up my GTM profile"
 fi

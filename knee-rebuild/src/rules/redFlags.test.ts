@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MorningCheck } from '../schema/index.ts'
-import { NO_RED_FLAG, afterMorningCheck, clearRedFlag, foldTodaysChecks, lateFlagNote, lateFlagNotes, progressionSuspended, stopMessage } from './redFlags.ts'
+import { NO_RED_FLAG, afterMorningCheck, clearRedFlag, foldTodaysChecks, lateFlagNote, lateFlagNotes, progressionSuspended, releaseWrongTap, stopMessage, stoppedToday, wrongTapOpen } from './redFlags.ts'
 
 const check = (redFlags: string[], date = '2026-11-04'): MorningCheck => ({
   id: 'm1', date, appliesTo: null, stiffnessUnder30Min: true, worseThanYesterday: false, visibleSwelling: false, warmth: false, painChangePoints: 0, redFlags,
@@ -76,5 +76,45 @@ describe('a red flag on a check logged late is a note, never the stop (Batch D, 
     // Nov 18 shows through Dec 2 (today - 14) and is gone on Dec 3.
     expect(lateFlagNotes(checks, '2026-12-02', catalog).map((n) => n.date)).toEqual(['2026-11-18'])
     expect(lateFlagNotes(checks, '2026-12-03', catalog)).toEqual([])
+  })
+})
+
+describe('a wrong tap on today’s check', () => {
+  const today = '2026-11-04'
+  const on = afterMorningCheck(NO_RED_FLAG, check(['locking']))
+
+  it('is open once today’s check, saved again, has no flag', () => {
+    expect(wrongTapOpen(on, [check([])], today)).toBe(true)
+  })
+  it('is not open while today’s check has any flag, a partial untick included', () => {
+    expect(wrongTapOpen(on, [check(['locking'])], today)).toBe(false)
+    const two = afterMorningCheck(NO_RED_FLAG, check(['locking', 'numbness']))
+    expect(wrongTapOpen(two, [check(['numbness'])], today)).toBe(false)
+    expect(wrongTapOpen(on, [check([]), { ...check(['locking']), id: 'm2' }], today)).toBe(false)
+  })
+  it('needs the stop on, and a check dated today saved on its own morning', () => {
+    expect(wrongTapOpen(NO_RED_FLAG, [check([])], today)).toBe(false)
+    expect(wrongTapOpen(on, [], today)).toBe(false)
+    expect(wrongTapOpen(on, [check([], '2026-11-03')], today)).toBe(false)
+    expect(wrongTapOpen(on, [{ ...check([]), loggedOn: '2026-11-05' }], today)).toBe(false)
+  })
+  it('is never open for a stop that began on an earlier day, or with no start date', () => {
+    expect(wrongTapOpen({ active: true, since: '2026-11-03', items: ['locking'] }, [check([])], today)).toBe(false)
+    expect(wrongTapOpen({ active: true, items: ['locking'] }, [check([])], today)).toBe(false)
+  })
+  it('releases with a note, or returns the same object', () => {
+    expect(releaseWrongTap(on, [check([])], today, 'Ticked by mistake')).toEqual({ active: false, items: [], clearedOn: today, clearNote: 'Ticked by mistake' })
+    expect(releaseWrongTap(on, [check(['locking'])], today, 'Ticked by mistake')).toBe(on)
+    expect(() => releaseWrongTap(on, [check([])], today, ' ')).toThrow()
+  })
+  it('stays released until a flag is ticked again, which stops the day again', () => {
+    const released = releaseWrongTap(on, [check([])], today, 'Ticked by mistake')
+    expect(foldTodaysChecks(released, [check([])], today)).toBe(released)
+    expect(afterMorningCheck(released, check(['numbness']))).toEqual({ active: true, since: today, items: ['numbness'] })
+  })
+  it('knows a stop that began today', () => {
+    expect(stoppedToday(on, today)).toBe(true)
+    expect(stoppedToday(on, '2026-11-05')).toBe(false)
+    expect(stoppedToday(NO_RED_FLAG, today)).toBe(false)
   })
 })

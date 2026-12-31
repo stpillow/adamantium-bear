@@ -88,7 +88,7 @@ import { RICH_TODAY, RICH_TODAYS, richAclRsi, richHistory, richHome, richKoos, r
 import { aclRsiLead, aclRsiSavedLine } from '../screens/AclRsi.helpers.ts'
 import { gatesView } from '../screens/Gates.helpers.ts'
 import { changesView, coverageWeek, rackNote, templatesAsRun, usedByWords } from '../screens/LocationEditor.helpers.ts'
-import { afterSave, withTodaysFlags, checkResultView, existingCheckLine, formIntros, formWords, lateChanges, lateFormLine, lateResultView, nextTimeView, tagIntro } from '../screens/MorningCheck.helpers.ts'
+import { afterSave, withTodaysFlags, checkResultView, existingCheckLine, formIntros, formWords, kneeQuestions, saveWords, emptyForm, afterWrongTap, stopCheckOffer, wrongTapView, dayMovedWords, lateChanges, lateFormLine, lateResultView, nextTimeView, tagIntro } from '../screens/MorningCheck.helpers.ts'
 import { logLateNote, previewDayLine, previewSlotsFor, previewView } from '../screens/Preview.helpers.ts'
 import { phaseScreen, programControls } from '../screens/Program.helpers.ts'
 import { bestSetsView, exerciseView, fitnessFormView, progressLead, progressView } from '../screens/Progress.helpers.ts'
@@ -109,7 +109,7 @@ import { lastTimeFor, lastTimeLine, plateLine } from '../screens/session/CardCon
 import { discardWords, endWords } from '../screens/session/EndPanels.helpers.ts'
 import { complianceLine, summaryBlocks } from '../screens/session/Summary.helpers.ts'
 import { keptDownPeriodWords, phaseNote, redFlagView, settingsOnImportWords, sideNote } from '../screens/Settings.helpers.ts'
-import { liftPlanView, modeLine, ownFlagLines, todayView, yesterdayLogged } from '../screens/Today.helpers.ts'
+import { liftPlanView, modeLine, ownFlagLines, morningPrompt, finishedReadingView, todayView, yesterdayLogged } from '../screens/Today.helpers.ts'
 import { weekView } from '../screens/Week.helpers.ts'
 
 const MODE: EngineMode = 'tester'
@@ -170,7 +170,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   '/src/rules/gymLoads.ts': ['isRackCapped', 'withoutRackCapped'],
   '/src/rules/downPeriod.ts': ['coveringPeriod', 'standingPeriod', 'downPeriodWords', 'declareProblem', 'newDownPeriod', 'extendProblem', 'endProblem', 'resumeProblem', 'extended', 'endedEarly', 'resumed', 'lastPausedDay', 'plannedDays', 'latestEnd'],
   '/src/rules/extensions.ts': ['isExtraSlotId'],
-  '/src/rules/gymDay.ts': ['liftGym', 'lastLoggedGym', 'gymToOffer', 'runSwapGym'],
+  '/src/rules/gymDay.ts': ['liftGym', 'lastLoggedGym', 'gymToOffer', 'runSwapGym', 'gymForNewLift'],
   '/src/rules/compliance.ts': ['sessionCompliance', 'sessionPhaseWeek'],
 }
 
@@ -415,6 +415,7 @@ function runTesterMode(): unknown[] {
     for (const today of RICH_TODAYS) {
       const view = todayView({ mode: MODE, today, settings, history: richHistory, program: PROGRAM })
       push(view, yesterdayLogged(today, richHistory, PROGRAM.templates), ownFlagLines(today, richHistory.morningChecks, PROGRAM.redFlags))
+      push(morningPrompt({ mode: MODE, today, settings, history: richHistory, program: PROGRAM }))
       if (view.body.kind === 'lift' && view.body.template) {
         for (const gym of richLocations) {
           for (const minutes of [null, 30, 75]) {
@@ -428,6 +429,8 @@ function runTesterMode(): unknown[] {
         push(loggerView({ mode: MODE, today: RICH_TODAY, picked: { date: today, type: null }, settings, history: richHistory, program: PROGRAM, gym: { name: location.name, available: sessionModule.availableAt({ location, kit: settings.kit }) } }))
       }
     }
+    const done = richHistory.workouts.find((w) => w.status === 'finished')
+    if (done) push(finishedReadingView(MODE, { workout: done, setLogs: richHistory.setLogs, injuredSide: settings.injuredSide, reading: null, checkDone: true }))
     for (const week of [1, 2, 3, 4, 5, 6, 14]) push(weekView({ mode: MODE, today: RICH_TODAY, selected: week, settings, history: richHistory, program: PROGRAM }))
     const progressed = progressView({ mode: MODE, today: RICH_TODAY, settings, history: richHistory, program: PROGRAM, hrSettings: { id: 'heart-rate', maxHr: 185, restingHr: 52 }, vo2Readings: [{ date: '2026-12-01', vo2: 44 }], koosEntries: richKoos })
     // Training load and its warning are kept for testers in words, unchanged (the decision): shape-checked, but their words are their own.
@@ -448,9 +451,15 @@ function runTesterMode(): unknown[] {
     expect(after).toBe(settings)
     expect(withTodaysFlags(MODE, settings, richHistory.morningChecks, RICH_TODAY)).toBe(settings)
     push(checkResultView(MODE, { check: todaysCheck, settings: after }, PROGRAM), lateResultView(MODE, lateCheckRecord, PROGRAM))
+    expect(wrongTapView(MODE, { settings, checks: richHistory.morningChecks, today: RICH_TODAY })).toBeNull()
+    expect(stopCheckOffer(MODE, settings, RICH_TODAY)).toBeNull()
+    expect(afterWrongTap(MODE, settings, richHistory.morningChecks, RICH_TODAY, PROGRAM.redFlags)).toBe(settings)
+    push(saveWords({ mode: MODE, late: false, form: { ...emptyForm(), redFlags: ['locking'] }, catalog: PROGRAM.redFlags }))
+    push(dayMovedWords(MODE, { openedOn: addDays(RICH_TODAY, -1), today: RICH_TODAY, saved: false, draft: { ...emptyForm(), redFlags: ['locking'] }, offered: true }))
     push(lateChanges(MODE, { check: lateCheckRecord, today: RICH_TODAY, settings, history: richHistory, program: PROGRAM }))
     for (const workout of richHistory.workouts) push(nextTimeView(MODE, { subject: { kind: 'workout', workout }, settings, history: richHistory, gym: { location: richHome, kit: settings.kit }, program: PROGRAM }))
     push(existingCheckLine(MODE, todaysCheck), formWords(false, MODE), formWords(true, MODE), formIntros(MODE, false, PROGRAM), formIntros(MODE, true, PROGRAM), tagIntro(MODE), lateFormLine(MODE))
+    push(kneeQuestions(false, MODE), kneeQuestions(true, MODE), saveWords({ mode: MODE, late: false, form: emptyForm(), catalog: PROGRAM.redFlags }))
 
     // Preview, the planner and the runner.
     for (const template of PROGRAM.templates) {

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { onboardAsShawn } from './firstRun.ts'
+import { answerFine } from './morning.ts'
 
 /*
  * The smoke test (docs/m6-brief.md section 3): the built app, served by `vite preview`, run the way
@@ -151,7 +152,7 @@ test('Session A at week 1, the morning check, and Session A at week 2', async ({
   await expect(yesterday).toContainText('Session A')
   await yesterday.getByRole('button', { name: 'Morning check' }).click()
   await expect(page.getByRole('heading', { name: 'Morning check', level: 1 })).toBeVisible()
-  await page.getByRole('switch', { name: /Stiffness gone within 30 minutes/ }).click()
+  await answerFine(page)
   await page.getByRole('button', { name: 'Save check' }).click()
   await expect(page.getByText("Saved. For yesterday's Session A, Tuesday Nov 3.")).toBeVisible()
   await expect(page.getByRole('region', { name: 'Reading' })).toContainText('Clean')

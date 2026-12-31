@@ -388,6 +388,8 @@ test('Apple Health: leaving while a run’s heart rate is read hands nothing to 
   await page.clock.runFor(500)
   await expect(page.getByRole('heading', { level: 1, name: /week/i })).toBeVisible()
   await page.evaluate(() => (window.location.hash = '#/run'))
+  // Heart rate sits under More details, which names what is filled in: nothing is, and the field is empty.
+  await page.getByRole('button', { name: 'More details: heart rate, Strava link, note' }).click()
   await expect(page.getByRole('textbox', { name: /^Average/ })).toHaveValue('')
 })
 

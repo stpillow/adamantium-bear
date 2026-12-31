@@ -26,6 +26,7 @@ import {
   lackWords,
   markedWords,
   nameCheck,
+  nameOnLeave,
   nameCountWords,
   extraTooLongWords,
   outcomeWords,
@@ -39,6 +40,7 @@ import {
   templatesAsRun,
   typedWords,
   usedByWords,
+  newGymProblem,
 } from './LocationEditor.helpers.ts'
 
 const KIT = ['ankle-strap', 'mini-band']
@@ -111,6 +113,22 @@ describe('nameCheck', () => {
     expect(nameCheck('🏨'.repeat(60), gyms, null).ok).toBe(true)
     expect(nameCountWords('🏨'.repeat(60))).toBe('60 of 60 characters')
     expect(nameCheck('🏨'.repeat(61), gyms, null)).toEqual({ ok: false, message: 'That is 61 characters; a gym’s name fits in 60.' })
+  })
+})
+
+describe('nameOnLeave', () => {
+  const gyms = [
+    { id: 'planet-fitness', name: 'Planet Fitness', archived: false },
+    { id: 'loc-1', name: 'Marriott Downtown', archived: false },
+  ]
+  const marriott = gyms[1]!
+
+  it('gives a changed name, trimmed', () => {
+    expect(nameOnLeave('  Hilton Midtown ', marriott, gyms)).toBe('Hilton Midtown')
+  })
+
+  it('gives nothing for the same name, a blank one, one too long or one another listed gym has', () => {
+    for (const draft of ['Marriott Downtown', ' Marriott Downtown ', '   ', 'x'.repeat(61), 'planet fitness']) expect(nameOnLeave(draft, marriott, gyms), draft).toBeNull()
   })
 })
 
@@ -408,5 +426,17 @@ describe('typed equipment past 80 characters (M4b review)', () => {
   it('is refused in words before anything is written, counted as the schema counts', () => {
     expect(extraTooLongWords('x'.repeat(112))).toBe('That is 112 characters; typed equipment fits in 80. Shorten it to the name of the equipment.')
     expect(extraTooLongWords(`  ${'🏨'.repeat(81)}  `)).toBe('That is 81 characters; typed equipment fits in 80. Shorten it to the name of the equipment.')
+  })
+})
+
+describe('newGymProblem', () => {
+  it('refuses a new gym until the rack is answered, None included', () => {
+    const ok = { ok: true as const, name: 'Hotel gym' }
+    expect(newGymProblem(ok, null)).toBe('Pick the heaviest dumbbell this gym has, or None.')
+    expect(newGymProblem(ok, 0)).toBeNull()
+    expect(newGymProblem(ok, 50)).toBeNull()
+  })
+  it('says the name’s problem first', () => {
+    expect(newGymProblem({ ok: false, message: 'Name it.' }, null)).toBe('Name it.')
   })
 })
