@@ -8,12 +8,12 @@ import { IS_IOS_APP } from '../app/shell.ts'
 import { canonicalZone, deviceTimeZone, supportedTimeZones, useTimeZone } from '../app/timeZone.ts'
 import { useToday } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
-import { Choice, Note, Section } from '../components/FormParts.tsx'
+import { Note, Section } from '../components/FormParts.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
 import { exportBackup, markExported, replaceAll } from '../db/backup.ts'
-import { useHrSettings, useSettings, useTimeZoneSetting } from '../db/hooks.ts'
+import { useHistory, useHrSettings, useSettings, useTimeZoneSetting } from '../db/hooks.ts'
 import { getSettings, resetAll, saveHrSettings, saveSettings, saveSettingsAndMoves, saveTimeZone } from '../db/repo.ts'
 import { backupFileName, backupText, summarize, type Backup, type BackupSummary } from '../rules/backup.ts'
 import { timeZoneChange } from '../rules/calendar.ts'
@@ -21,6 +21,7 @@ import type { HrSettings, IsoDate, IsoDateTime, Settings as SettingsRecord } fro
 import { forgetFirstRunDraft, leaveNotice } from './firstRun.ts'
 import { forgetSlotDrafts } from './program/drafts.ts'
 import { AccountSection } from './settings/account.tsx'
+import { InjuredSideSection } from './settings/injuredSide.tsx'
 import { ImportSection, LINK_BUTTON, StartDatePicker } from './settings/parts.tsx'
 import {
   DUMBBELLS_LINE,
@@ -38,11 +39,9 @@ import {
   hrUnsetWords,
   phaseNote,
   RESET_CONFIRM,
-  sideNote,
   REST_MAX,
   REST_MIN,
   REST_STEP,
-  SIDES,
   clearedSettings,
   errorWords,
   heldWords,
@@ -55,7 +54,6 @@ import {
   restTimerWords,
   shareFailure,
   shareRoute,
-  sideWords,
   checkStartDate,
   deloadWeeksLine,
   startDateChange,
@@ -126,6 +124,7 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
   const today = useToday()
   const timeZone = useTimeZone()
   const zoneSetting = useTimeZoneSetting()
+  const history = useHistory()
   const [draft, setDraft] = useState(stored)
   const draftRef = useRef(stored)
   const storedRef = useRef(stored)
@@ -354,23 +353,14 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
     <Screen title={TITLE} lead="Each change saves on its own; a Saved word confirms it.">
       {flagFirst ? redFlag : null}
 
-      <Section label="Injured side" saved={savedField === 'injuredSide'} problem={problemFor('injuredSide')} held={held}>
-        <div role="radiogroup" aria-label="Injured side" className="flex flex-col gap-2">
-          {SIDES.map((side) => (
-            <Choice
-              key={side}
-              label={sideWords(side)}
-              selected={draft.injuredSide === side}
-              selectedWord="Injured"
-              disabled={hold !== null}
-              onSelect={() => {
-                if (draft.injuredSide !== side) void save({ injuredSide: side }, 'injuredSide')
-              }}
-            />
-          ))}
-        </div>
-        <Note>{sideNote(mode)}</Note>
-      </Section>
+      <InjuredSideSection
+        side={draft.injuredSide}
+        history={history}
+        saved={savedField === 'injuredSide'}
+        problem={problemFor('injuredSide')}
+        held={held}
+        onSave={(side) => void save({ injuredSide: side }, 'injuredSide')}
+      />
 
       <StartDateSection
         key={draft.startDate}

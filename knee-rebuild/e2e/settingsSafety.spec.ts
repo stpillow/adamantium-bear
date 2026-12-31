@@ -85,3 +85,32 @@ test('a finished session offers an export until one is made', async ({ page }) =
   await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible()
   await expect(page.getByText('This session is only on this phone.')).toHaveCount(0)
 })
+
+const knee = (page: Page, side: 'Left' | 'Right') => page.getByRole('radio', { name: new RegExp(`^${side} knee`) })
+const sideQuestion = (page: Page) => page.getByRole('group', { name: 'Change the injured side?' })
+
+test('with nothing logged the injured side saves on one tap', async ({ page }) => {
+  await openSettings(page)
+  await knee(page, 'Left').click()
+  await expect(knee(page, 'Left')).toHaveAttribute('aria-checked', 'true')
+  await expect(sideQuestion(page)).toHaveCount(0)
+})
+
+test('once a set is logged the injured side asks first', async ({ page }) => {
+  await openSettings(page)
+  await importChanged(page, withOneSession)
+
+  await knee(page, 'Left').click()
+  await expect(sideQuestion(page)).toBeVisible()
+  await expect(knee(page, 'Right')).toHaveAttribute('aria-checked', 'true')
+  await sideQuestion(page).getByRole('button', { name: 'Keep the right knee' }).click()
+  await expect(sideQuestion(page)).toHaveCount(0)
+  await expect(knee(page, 'Right')).toHaveAttribute('aria-checked', 'true')
+
+  await knee(page, 'Left').click()
+  await sideQuestion(page).getByRole('button', { name: 'Yes, the left knee is injured' }).click()
+  await expect(knee(page, 'Left')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('region', { name: 'Injured side' }).getByText('Saved', { exact: false }).first()).toBeVisible()
+  await page.reload()
+  await expect(knee(page, 'Left')).toHaveAttribute('aria-checked', 'true')
+})

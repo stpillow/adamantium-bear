@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sessionBackupLine } from './safety.helpers.ts'
+import { sessionBackupLine, sideChangeAsks, sideChangeWords } from './safety.helpers.ts'
 
 const NY = 'America/New_York'
 const TODAY = '2026-11-20'
@@ -28,5 +28,47 @@ describe('sessionBackupLine', () => {
   })
   it('uses no word of the engine', () => {
     expect(line({})).not.toMatch(ENGINE_WORDS)
+  })
+})
+
+describe('sideChangeAsks', () => {
+  it('asks while the log is still loading', () => {
+    expect(sideChangeAsks(undefined)).toBe(true)
+  })
+  it('saves on one tap with nothing logged', () => {
+    expect(sideChangeAsks({ setLogs: [], gateTests: [] })).toBe(false)
+  })
+  it('asks once a set or a gate test is logged', () => {
+    expect(sideChangeAsks({ setLogs: [{}], gateTests: [] })).toBe(true)
+    expect(sideChangeAsks({ setLogs: [], gateTests: [{}] })).toBe(true)
+  })
+})
+
+describe('sideChangeWords', () => {
+  it('full mode: the order, the budget, the symmetry, and that no set changes', () => {
+    expect(sideChangeWords('full', 'left', 'right', false)).toEqual({
+      lines: [
+        'This would change the injured knee from the left knee to the right knee.',
+        'From then on the right leg logs first and its reps set the left leg’s budget. Symmetry worked out from logged sets turns the other way round, past sessions included.',
+        'No logged set changes: each keeps the leg it was logged on.',
+      ],
+      yes: 'Yes, the right knee is injured',
+      keep: 'Keep the left knee',
+    })
+  })
+  it('full mode with gate tests: their numbers stay as entered', () => {
+    const words = sideChangeWords('full', 'right', 'left', true)
+    expect(words.lines[0]).toBe('This would change the injured knee from the right knee to the left knee.')
+    expect(words.lines[1]).toContain('the left leg logs first and its reps set the right leg’s budget')
+    expect(words.lines).toHaveLength(4)
+    expect(words.lines[3]).toBe('Saved gate tests keep their numbers as entered for the injured and the other leg, so they won’t match the new side.')
+    expect(words.yes).toBe('Yes, the left knee is injured')
+    expect(words.keep).toBe('Keep the right knee')
+  })
+  it('tester mode: no budget, no gates, no word of the engine', () => {
+    const words = sideChangeWords('tester', 'left', 'right', true)
+    expect(words.lines).toHaveLength(3)
+    expect(words.lines[1]).toBe('From then on the right leg logs first. Symmetry worked out from logged sets turns the other way round, past sessions included.')
+    for (const line of [...words.lines, words.yes, words.keep]) expect(line).not.toMatch(ENGINE_WORDS)
   })
 })
