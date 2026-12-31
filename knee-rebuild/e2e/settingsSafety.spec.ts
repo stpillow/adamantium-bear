@@ -128,3 +128,21 @@ test('a new start date says what it changes before it saves', async ({ page }) =
   await page.getByRole('button', { name: 'Save start date' }).click()
   await expect(page.getByText('Week 1 starts Monday Nov 9, in 6 days.')).toBeVisible()
 })
+
+test('the reset confirm says what is at stake', async ({ page }) => {
+  await openSettings(page)
+  await importChanged(page, withOneSession)
+  const reset = page.getByRole('region', { name: 'Reset' })
+
+  await reset.getByRole('button', { name: 'Reset all data' }).click()
+  await expect(reset).toContainText('This phone holds 1 set')
+  await expect(reset).toContainText('What was logged since then isn’t in that file.')
+  await reset.getByRole('button', { name: 'Export first' }).click()
+  await expect(page.getByRole('region', { name: 'Export', exact: true })).toBeInViewport()
+  await exported(page)
+
+  await expect(reset.getByRole('button', { name: 'Export first' })).toHaveCount(0)
+  await expect(reset).toContainText('Last export: today.')
+  await reset.getByRole('button', { name: 'Yes, erase everything' }).click()
+  await expect(page.getByText('Everything on this phone was erased. The setup questions come next.')).toBeVisible()
+})

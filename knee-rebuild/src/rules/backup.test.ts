@@ -12,6 +12,7 @@ import {
   backupText,
   buildBackup,
   daysSinceExport,
+  exportCover,
   exportDay,
   exportNudge,
   importStamp,
@@ -758,5 +759,36 @@ describe('what was logged after the last export', () => {
   })
   it('compares instants, not text', () => {
     expect(loggedAfterExport(EXPORTED, ['2026-11-20T07:30:00-05:00'])).toBe(true)
+  })
+})
+
+describe('whether the last export covers the log', () => {
+  const NY = 'America/New_York'
+  const empty = { workouts: [], runs: [], morningChecks: [], gateTests: [], setLogs: [], vo2Readings: [], koosEntries: [], aclRsiEntries: [] }
+  const oneRun = { ...empty, runs: [{ ...tables().runs[0]!, date: '2026-11-10' }] }
+
+  it('nothing logged', () => {
+    expect(exportCover(empty, undefined, NY)).toBe('nothing-logged')
+    expect(exportCover(empty, '2026-11-09T15:00:00.000Z', NY)).toBe('nothing-logged')
+  })
+  it('never exported', () => {
+    expect(exportCover(oneRun, undefined, NY)).toBe('never-exported')
+  })
+  it('compares the newest day with the export’s day, in the user’s zone', () => {
+    expect(exportCover(oneRun, '2026-11-09T15:00:00.000Z', NY)).toBe('behind')
+    expect(exportCover(oneRun, '2026-11-10T23:00:00.000Z', NY)).toBe('covered')
+    expect(exportCover(oneRun, '2026-11-10T03:00:00.000Z', NY)).toBe('behind')
+  })
+  it('a set logged after the export, the same day', () => {
+    const phone = {
+      ...empty,
+      workouts: [{ ...tables().workouts[1]!, date: '2026-11-10' }],
+      setLogs: [{ ...tables().setLogs[0]!, loggedAt: '2026-11-10T20:00:00.000Z' }],
+    }
+    expect(exportCover(phone, '2026-11-10T18:00:00.000Z', NY)).toBe('behind')
+  })
+  it('a questionnaire entry dated after the export', () => {
+    const phone = { ...empty, koosEntries: [{ ...tables().koosEntries[0]!, date: '2026-11-12' }] }
+    expect(exportCover(phone, '2026-11-10T23:00:00.000Z', NY)).toBe('behind')
   })
 })

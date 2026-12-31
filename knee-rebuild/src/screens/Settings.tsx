@@ -12,10 +12,10 @@ import { Note, Section } from '../components/FormParts.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
-import { exportBackup, markExported, replaceAll } from '../db/backup.ts'
+import { exportBackup, markExported, readStored, replaceAll } from '../db/backup.ts'
 import { useHistory, useHrSettings, useSettings, useTimeZoneSetting } from '../db/hooks.ts'
 import { getSettings, resetAll, saveHrSettings, saveSettings, saveSettingsAndMoves, saveTimeZone, type History } from '../db/repo.ts'
-import { backupFileName, backupText, loggedRange, summarize, type Backup, type BackupSummary } from '../rules/backup.ts'
+import { backupFileName, backupText, exportCover, loggedRange, summarize, type Backup, type BackupSummary, type StoredContents } from '../rules/backup.ts'
 import { timeZoneChange } from '../rules/calendar.ts'
 import { startDateEffect } from '../rules/moves.ts'
 import type { HrSettings, IsoDate, IsoDateTime, Settings as SettingsRecord } from '../schema/index.ts'
@@ -23,7 +23,7 @@ import { forgetFirstRunDraft, leaveNotice } from './firstRun.ts'
 import { forgetSlotDrafts } from './program/drafts.ts'
 import { AccountSection } from './settings/account.tsx'
 import { InjuredSideSection } from './settings/injuredSide.tsx'
-import { startDatePreviewLines } from './settings/safety.helpers.ts'
+import { alsoErasedWords, resetStakes, startDatePreviewLines } from './settings/safety.helpers.ts'
 import { ImportSection, LINK_BUTTON, StartDatePicker } from './settings/parts.tsx'
 import {
   DUMBBELLS_LINE,
@@ -450,6 +450,10 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
       <ResetSection
         step={resetStep}
         result={resetResult}
+        today={today}
+        timeZone={timeZone}
+        lastExportedAt={draft.lastExportedAt}
+        onExportFirst={openSettingsAtExport}
         held={hold === 'import' ? held : null}
         onArm={() => {
           setResetResult(null)
@@ -799,13 +803,21 @@ function RedFlagSection({
 function ResetSection({
   step,
   result,
+  today,
+  timeZone,
+  lastExportedAt,
   held,
+  onExportFirst,
   onArm,
   onDisarm,
   onErase,
 }: {
   step: ResetStep
   result: ResetResult | null
+  today: IsoDate
+  timeZone: string
+  lastExportedAt: IsoDateTime | undefined
+  onExportFirst: () => void
   /** Why Reset waits, while an import writes; null otherwise. */
   held: string | null
   onArm: () => void
@@ -813,6 +825,13 @@ function ResetSection({
   onErase: () => void
 }) {
   const said = useRef<HTMLDivElement>(null)
+  // What the phone holds, counted afresh each time the confirm opens.
+  const [phone, setPhone] = useState<StoredContents | 'reading' | 'failed'>('reading')
+  const arm = () => {
+    setPhone('reading')
+    onArm()
+    readStored().then(setPhone, () => setPhone('failed'))
+  }
   useEffect(() => {
     // Centered, so the tab bar fixed along the bottom never covers it.
     if (result) said.current?.scrollIntoView({ block: 'center' })
@@ -820,13 +839,20 @@ function ResetSection({
   return (
     <Section label="Reset" saved={false} problem={null} held={held}>
       {step === 'idle' ? (
-        <Button wide disabled={held !== null} onClick={onArm}>
+        <Button wide disabled={held !== null} onClick={arm}>
           Reset all data
         </Button>
       ) : (
         <>
+          <ResetStakes phone={phone} lastExportedAt={lastExportedAt} today={today} timeZone={timeZone} />
           <p className="text-body text-on-dark">{RESET_CONFIRM}</p>
-          <Button wide disabled={step === 'erasing' || held !== null} onClick={onErase}>
+          {phone !== 'reading' && (phone === 'failed' || resetStakes(exportCover(phone, lastExportedAt, timeZone), lastExportedAt, today, timeZone).offerExport) ? (
+            <Button variant="primary" wide disabled={step === 'erasing'} onClick={onExportFirst}>
+              Export first
+            </Button>
+          ) : null}
+          {/* A phone whose rows can't be counted can still be reset; only the count in progress waits. */}
+          <Button wide disabled={step === 'erasing' || held !== null || phone === 'reading'} onClick={onErase}>
             {step === 'erasing' ? 'Erasing…' : 'Yes, erase everything'}
           </Button>
           <Button variant="quiet" wide disabled={step === 'erasing'} onClick={onDisarm}>
@@ -846,6 +872,30 @@ function ResetSection({
         ) : null}
       </div>
     </Section>
+  )
+}
+
+/** What a reset would erase, above its confirm: the counts on this phone and how the last export stands. */
+function ResetStakes({ phone, lastExportedAt, today, timeZone }: { phone: StoredContents | 'reading' | 'failed'; lastExportedAt: IsoDateTime | undefined; today: IsoDate; timeZone: string }) {
+  if (phone === 'reading') return <Note>Reading what’s on this phone…</Note>
+  if (phone === 'failed') {
+    return (
+      <>
+        <p className="text-body text-on-dark">What’s on this phone couldn’t be counted.</p>
+        <p className="text-body text-on-dark">{lastExportWords(lastExportedAt, today, timeZone)}</p>
+      </>
+    )
+  }
+  const summary = summarize(phone)
+  const also = alsoErasedWords(summary.counts)
+  const { lead, line } = resetStakes(exportCover(phone, lastExportedAt, timeZone), lastExportedAt, today, timeZone)
+  return (
+    <>
+      {lead ? <p className="text-lead font-medium text-on-dark">{lead}</p> : null}
+      <p className="text-body text-on-dark">This phone holds {holdsLine(summary)}</p>
+      {also ? <p className="text-body text-on-dark">{also}</p> : null}
+      {line ? <p className="text-body text-on-dark-dim">{line}</p> : null}
+    </>
   )
 }
 

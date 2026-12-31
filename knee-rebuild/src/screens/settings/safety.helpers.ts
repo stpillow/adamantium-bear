@@ -1,4 +1,4 @@
-import { loggedAfterExport } from '../../rules/backup.ts'
+import { TABLE_WORDS, loggedAfterExport, type BackupSummary, type ExportCover } from '../../rules/backup.ts'
 import { daysBetween } from '../../rules/calendar.ts'
 import type { EngineMode } from '../../rules/engineMode.ts'
 import type { StartDateEffect } from '../../rules/moves.ts'
@@ -74,4 +74,30 @@ export function startDatePreviewLines(effect: StartDateEffect, today: IsoDate, t
   else if (movesDropped > 1) lines.push(`${movesDropped} session moves would be dropped, since they are for weeks before the new week 1. Changing the date back won’t bring them back.`)
   if (phaseWeekLost) lines.push('This phase was entered before the new week 1, so it would count from week 1. Changing the date back won’t undo that.')
   return lines
+}
+
+/**
+ * What the reset confirm says about the last export: `lead` when the phone holds something the file
+ * lacks (with the way to Export offered), otherwise the quieter `line`.
+ */
+export function resetStakes(cover: ExportCover, lastExportedAt: IsoDateTime | undefined, today: IsoDate, timeZone: string): { lead: string | null; line: string | null; offerExport: boolean } {
+  const last = lastExportWords(lastExportedAt, today, timeZone)
+  if (cover === 'never-exported') return { lead: 'No export from this phone yet, so this is the only copy.', line: null, offerExport: true }
+  if (cover === 'behind') return { lead: `${last} What was logged since then isn’t in that file.`, line: null, offerExport: true }
+  if (cover === 'covered') return { lead: null, line: `${last} Anything logged or changed after that file was written isn’t in it.`, offerExport: false }
+  return { lead: null, line: last, offerExport: false }
+}
+
+/** "a", "a and b", "a, b and c". */
+function listWords(words: readonly string[]): string {
+  if (words.length <= 1) return words[0] ?? ''
+  return `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`
+}
+
+/** The readings and questionnaires the counts line leaves out, which a reset erases too; null with none. */
+export function alsoErasedWords(counts: BackupSummary['counts']): string | null {
+  const words = (['vo2Readings', 'koosEntries', 'aclRsiEntries'] as const)
+    .filter((table) => counts[table] > 0)
+    .map((table) => `${counts[table]} ${counts[table] === 1 ? TABLE_WORDS[table].one : TABLE_WORDS[table].many}`)
+  return words.length === 0 ? null : `Plus ${listWords(words)}.`
 }

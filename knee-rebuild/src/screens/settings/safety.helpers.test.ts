@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { sessionBackupLine, sideChangeAsks, sideChangeWords, startDatePreviewLines } from './safety.helpers.ts'
+import { BACKUP_TABLES, type BackupTable } from '../../rules/backup.ts'
+import { alsoErasedWords, resetStakes, sessionBackupLine, sideChangeAsks, sideChangeWords, startDatePreviewLines } from './safety.helpers.ts'
 
 const NY = 'America/New_York'
 const TODAY = '2026-11-20'
@@ -121,5 +122,34 @@ describe('startDatePreviewLines', () => {
     expect(startDatePreviewLines({ ...effect, phaseWeekLost: true }, '2026-12-09', '2026-11-09')[1]).toBe(
       'This phase was entered before the new week 1, so it would count from week 1. Changing the date back won’t undo that.',
     )
+  })
+})
+
+describe('resetStakes', () => {
+  const stakes = (cover: Parameters<typeof resetStakes>[0], at?: string) => resetStakes(cover, at, TODAY, NY)
+
+  it('never exported leads with it and offers the export', () => {
+    expect(stakes('never-exported')).toEqual({ lead: 'No export from this phone yet, so this is the only copy.', line: null, offerExport: true })
+  })
+  it('behind leads with the age of the export', () => {
+    expect(stakes('behind', '2026-11-11T15:00:00.000Z')).toEqual({ lead: 'Last export: 9 days ago. What was logged since then isn’t in that file.', line: null, offerExport: true })
+  })
+  it('covered says it quietly, with no extra button', () => {
+    expect(stakes('covered', '2026-11-20T15:00:00.000Z')).toEqual({ lead: null, line: 'Last export: today. Anything logged or changed after that file was written isn’t in it.', offerExport: false })
+  })
+  it('nothing logged says when the last export was', () => {
+    expect(stakes('nothing-logged')).toEqual({ lead: null, line: 'No export from this phone yet.', offerExport: false })
+  })
+})
+
+describe('alsoErasedWords', () => {
+  const counts = (over: Partial<Record<BackupTable, number>>) => ({ ...(Object.fromEntries(BACKUP_TABLES.map((t) => [t, 0])) as Record<BackupTable, number>), ...over })
+
+  it('is nothing with no readings or questionnaires', () => {
+    expect(alsoErasedWords(counts({ setLogs: 4 }))).toBeNull()
+  })
+  it('names the three the counts line leaves out', () => {
+    expect(alsoErasedWords(counts({ koosEntries: 2, aclRsiEntries: 1, vo2Readings: 3 }))).toBe('Plus 3 VO2 max readings, 2 KOOS entries and 1 ACL-RSI entry.')
+    expect(alsoErasedWords(counts({ koosEntries: 1 }))).toBe('Plus 1 KOOS entry.')
   })
 })
