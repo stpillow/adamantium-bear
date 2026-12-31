@@ -33,6 +33,7 @@ import {
   type CardModel,
   type SwapChoice,
 } from '../SessionRunner.helpers.ts'
+import { plateLine } from './CardContext.helpers.ts'
 import { DoneBar } from './DoneBar.tsx'
 import { asksPainAgain, painAgainLabel } from './DoneBar.helpers.ts'
 import { GymNotes, type GymAction, type RackAsk } from './GymNotes.tsx'
@@ -46,6 +47,8 @@ export interface ActiveCardProps {
   route: SlotRoute
   /** What the card shows and how its set opens (`cardModel`): the engine's prescription, or program.md's written cell. */
   model: CardModel
+  /** What the last session logged for the exercise and side on the card, in words (`lastTimeLine`); null with no earlier session. Display only. */
+  lastTime: string | null
   /** The open step to log in this slot, or null when the slot is only being looked at. */
   step: Step | null
   /** A logged set being corrected, or null. */
@@ -122,6 +125,8 @@ export function ActiveCard(props: ActiveCardProps) {
   // Asks on an untouched 0 that would block, unless a set of this exercise already logged answered it.
   const asksEmpty =
     !editing && draft !== null && draft.load === 0 && takesEmpty(exercise) && loadBlocked(props.mode, model, draft) && !emptyAnswered(exercise, slotSets, false)
+  // One side's plates for the load in the field on a plate-loaded lift (Batch G, display only): it follows the stepper.
+  const plates = hasLoad && draft !== null && !blockedOnLoad ? plateLine(draft.load, exercise) : null
   const pain = props.painPerSet ? (draft?.pain ?? null) : props.exercisePain
   const blockedOnPain = !editing && step !== null && pain === null
   const sideNote = sideLine(planSlot.unilateral, exercise.unilateral)
@@ -291,6 +296,8 @@ export function ActiveCard(props: ActiveCardProps) {
 
         {model.ramp && !editing && step?.setNumber === 1 && slotSets.length === 0 ? <p className="text-small text-on-dark wrap-anywhere">{model.ramp}</p> : null}
 
+        {props.lastTime && !editing ? <p className="text-small text-on-dark-dim wrap-anywhere">{props.lastTime}</p> : null}
+
         {draft && (step || editing) ? (
           <div aria-label={editing ? `Editing set ${editing.setNumber}` : 'Next set'} className="flex flex-col gap-4">
             <p className="font-mono text-label uppercase tracking-[0.22em] text-on-dark">
@@ -352,6 +359,7 @@ export function ActiveCard(props: ActiveCardProps) {
             {hasLoad ? (
               <Stepper label={loadLabel(exercise)} value={draft.load} step={loadStep(exercise)} min={0} max={loadMax(exercise, props.rackLb)} onChange={(v) => set({ load: v })} />
             ) : null}
+            {plates ? <p className="text-small text-on-dark wrap-anywhere">{plates}</p> : null}
             {blockedOnLoad ? <p className="text-small text-on-dark">{model.loadLine}</p> : null}
             {asksEmpty ? (
               <Button className="self-start" aria-pressed={empty} onClick={() => setEmpty((v) => !v)}>
