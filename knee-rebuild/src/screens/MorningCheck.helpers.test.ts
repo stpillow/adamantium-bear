@@ -36,6 +36,7 @@ import {
   weekLateFlagWords,
   checkId,
   dateWords,
+  dayMovedWords,
   draftWords,
   emptyForm,
   errorWords,
@@ -259,6 +260,31 @@ describe('the line over restored answers', () => {
   it('says nothing is saved yet, or that the saved check stays', () => {
     expect(draftWords(false)).toBe('Your unsaved answers are back. Nothing is saved until you tap Save.')
     expect(draftWords(true)).toBe('Your unsaved changes are back. The saved check stays until you save again.')
+  })
+})
+
+describe('the day changing under an open check', () => {
+  const at = { openedOn: '2026-11-03', today: '2026-11-04', saved: false, draft: null, offered: false }
+  const draft = { ...emptyForm(), warmth: false }
+  const flagged = { ...draft, redFlags: ['locking'] }
+  const unsaved = 'A new day: this check is for Wednesday Nov 4. Your answers for Tuesday Nov 3 were not saved'
+
+  it('says nothing on the same day, or with nothing saved or typed', () => {
+    expect(dayMovedWords('full', { ...at, today: '2026-11-03', saved: true })).toBeNull()
+    expect(dayMovedWords('full', at)).toBeNull()
+  })
+  it('says the saved check stands', () => {
+    const words = 'A new day: this check is for Wednesday Nov 4. The check for Tuesday Nov 3 is saved as it was.'
+    expect(dayMovedWords('full', { ...at, saved: true })).toBe(words)
+    expect(dayMovedWords('full', { ...at, saved: true, draft })).toBe(words)
+  })
+  it('says unsaved answers were not saved, and where they wait', () => {
+    expect(dayMovedWords('full', { ...at, draft, offered: true })).toBe(`${unsaved}; they wait in that morning’s check.`)
+    expect(dayMovedWords('full', { ...at, draft })).toBe(`${unsaved}.`)
+  })
+  it('asks again for an unsaved red flag, in full mode', () => {
+    expect(dayMovedWords('full', { ...at, draft: flagged })).toBe(`${unsaved}. A red flag was ticked in them: if it is still happening, tick it here.`)
+    expect(dayMovedWords('tester', { ...at, draft: flagged })).toBe(`${unsaved}.`)
   })
 })
 

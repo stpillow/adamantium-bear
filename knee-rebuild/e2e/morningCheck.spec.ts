@@ -160,3 +160,24 @@ test('an unsaved check survives leaving the screen and a reload, and saving clea
   await expect(page.getByRole('radio', { name: /Yes, or none$/ })).toBeChecked()
   await expect(back).toHaveCount(0)
 })
+
+test('a result left open overnight becomes a blank form for the new morning', async ({ page }) => {
+  await openCheck(page)
+  await answerFine(page)
+  await page.getByRole('button', { name: 'Save check' }).click()
+  await expect(page.getByRole('region', { name: 'Reading' })).toBeVisible()
+  await page.clock.fastForward('24:00:00')
+  await expect(page.getByText('A new day: this check is for Thursday Nov 5. The check for Wednesday Nov 4 is saved as it was.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Reading' })).toHaveCount(0)
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Answer the knee questions first' })).toBeDisabled()
+})
+
+test('yesterday’s unsaved answers are never carried into today’s check', async ({ page }) => {
+  await openCheck(page)
+  await page.getByRole('radiogroup', { name: /^Visible swelling/ }).getByRole('radio', { name: /Yes$/ }).click()
+  await page.getByRole('radiogroup', { name: /^Warmth/ }).getByRole('radio', { name: /No$/ }).click()
+  await page.clock.fastForward('24:00:00')
+  await expect(page.getByText('A new day: this check is for Thursday Nov 5. Your answers for Wednesday Nov 4 were not saved.')).toBeVisible()
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+})

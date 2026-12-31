@@ -299,6 +299,20 @@ export function draftWords(alreadySaved: boolean): string {
   return alreadySaved ? 'Your unsaved changes are back. The saved check stays until you save again.' : 'Your unsaved answers are back. Nothing is saved until you tap Save.'
 }
 
+/**
+ * The line when the day changes under an open check: it now asks about the new morning, and what
+ * became of the old one. Null on the same day, or when nothing was saved or typed for the old one.
+ */
+export function dayMovedWords(mode: EngineMode, input: { openedOn: IsoDate; today: IsoDate; saved: boolean; draft: CheckForm | null; offered: boolean }): string | null {
+  const { openedOn, today, saved, draft, offered } = input
+  if (openedOn === today || (!saved && draft === null)) return null
+  const lead = `A new day: this check is for ${dateWords(today)}.`
+  if (saved) return `${lead} The check for ${dateWords(openedOn)} is saved as it was.`
+  const waiting = offered ? '; they wait in that morning’s check.' : '.'
+  const flag = mode !== 'tester' && draft !== null && draft.redFlags.length > 0 ? ' A red flag was ticked in them: if it is still happening, tick it here.' : ''
+  return `${lead} Your answers for ${dateWords(openedOn)} were not saved${waiting}${flag}`
+}
+
 /** Ticks or unticks one entry of a list (a red flag, a tag), leaving the others. */
 export function toggleFlag(flags: readonly string[], id: string): string[] {
   return flags.includes(id) ? flags.filter((f) => f !== id) : [...flags, id]

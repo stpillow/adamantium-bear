@@ -27,6 +27,7 @@ import {
   type CheckForm,
   type CheckSubject,
   dateWords,
+  dayMovedWords,
   draftWords,
   emptyForm,
   errorWords,
@@ -37,6 +38,7 @@ import {
   formWords,
   kneeQuestions,
   lateChanges,
+  lateCheckOffer,
   lateFormLine,
   lateRefusalWords,
   lateResultView,
@@ -90,6 +92,8 @@ export function MorningCheck({ date }: { date?: string } = {}) {
   const [saved, setSaved] = useState<Saved | null>(null)
   const [lateSaved, setLateSaved] = useState<LateSaved | null>(null)
   const [view, setView] = useState<'form' | 'result'>('form')
+  // The day the screen opened on, to say so when it changes underneath.
+  const [openedOn] = useState<IsoDate>(today)
 
   if (settings === undefined || history === undefined || activeLocation === undefined || (settings !== null && activeLocation === null)) {
     return (
@@ -111,11 +115,13 @@ export function MorningCheck({ date }: { date?: string } = {}) {
   // The result stays first: the live history refreshes after a save, and a past morning's offer
   // then reads "already saved"; the screen must not remount to that refusal.
   if (view === 'result' && lateSaved) return <LateResult mode={mode} saved={lateSaved} />
-  if (view === 'result' && saved) {
+  // A result from an earlier day never stands in for today's check.
+  const current = saved !== null && saved.check.date === today ? saved : null
+  if (view === 'result' && current) {
     return (
       <Result
         mode={mode}
-        saved={saved}
+        saved={current}
         location={activeLocation}
         today={today}
         onReleased={(next) => setSaved((s) => (s ? { ...s, settings: next } : s))}
@@ -145,12 +151,26 @@ export function MorningCheck({ date }: { date?: string } = {}) {
 
   const yesterday = addDays(today, -1)
   const subject = subjectFor(history.workouts, history.runs, yesterday)
-  const existing = saved?.check ?? history.morningChecks.find((c) => c.date === today) ?? null
-  // No key on the form: the live history refreshes the moment its own first write lands, and a
-  // remount then would wipe the form and the sentence about a second write (the red-flag state)
-  // that failed. The form reads `initial` once, on mount, so it keeps its state across that refresh.
+  const existing = current?.check ?? history.morningChecks.find((c) => c.date === today) ?? null
+
+  let notice: DayNotice | undefined
+  if (today !== openedOn && existing === null) {
+    const draft = readCheckDraft(window.localStorage, openedOn)
+    const checked = history.morningChecks.some((c) => c.date === openedOn)
+    // The offer takes the session's day, the day before the morning it describes.
+    const offer = lateCheckOffer({ date: addDays(openedOn, -1), today, startDate: settings.startDate, history })
+    const words = dayMovedWords(mode, { openedOn, today, saved: checked, draft, offered: offer !== null })
+    if (words !== null) notice = { words, offer: draft !== null ? offer : null }
+  }
+
+  // Keyed on the date alone: the live history refreshes the moment the form's own first write lands,
+  // and a remount then would wipe the form and the sentence about a second write (the red-flag state)
+  // that failed. Only a new day remounts it, and then a fresh form is what is wanted. The form reads
+  // `initial` once, on mount, so it keeps its state across that refresh.
   return (
     <CheckFormScreen
+      key={today}
+      notice={notice}
       mode={mode}
       initial={existing}
       today={today}
@@ -164,6 +184,12 @@ export function MorningCheck({ date }: { date?: string } = {}) {
       }}
     />
   )
+}
+
+/** What the form says after the day changed under it, with the way to the old morning's late check. */
+interface DayNotice {
+  words: string
+  offer: { morning: IsoDate; label: string } | null
 }
 
 /** A short mono label over a group, the way the components label their own states. */
@@ -189,8 +215,10 @@ function CheckFormScreen({
   subject,
   settings,
   history,
+  notice,
   onSaved,
 }: {
+  notice?: DayNotice
   mode: EngineMode
   initial: CheckRecord | null
   today: IsoDate
@@ -239,6 +267,7 @@ function CheckFormScreen({
 
   return (
     <Screen title={TITLE} lead={subjectWords(subject, yesterday, PROGRAM.templates)}>
+      {notice ? <DayMoved notice={notice} /> : null}
       {existing?.kind === 'reading' ? (
         <p className="flex flex-wrap items-center gap-2 text-small text-on-dark-dim">
           <span>Already checked in this morning:</span>
@@ -258,6 +287,18 @@ function CheckFormScreen({
 
       <SaveBar line={words.line} label={saving ? 'Saving…' : words.label} disabled={saving || !words.ready} error={error} onPress={() => void save()} />
     </Screen>
+  )
+}
+
+function DayMoved({ notice }: { notice: DayNotice }) {
+  const { words, offer } = notice
+  return (
+    <div className="flex flex-col gap-3">
+      <p role="status" className="text-body text-on-dark">
+        {words}
+      </p>
+      {offer ? <Button onClick={() => navigate({ name: 'morning', date: offer.morning })}>{offer.label}</Button> : null}
+    </div>
   )
 }
 
