@@ -62,7 +62,7 @@ export function RescueExport({ exporter }: { exporter: RescueExporter }) {
         setNotice(rescueExportWords({ kind: outcome.kind }))
       }
     } catch (e) {
-      setError(rescueExportWords({ kind: 'share-failed', reason: e }))
+      setError(rescueExportWords({ kind: exporter.downloads ? 'share-failed' : 'share-retry', reason: e }))
     } finally {
       setBusy(false)
     }

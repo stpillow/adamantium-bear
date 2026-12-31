@@ -6,8 +6,10 @@ import { serveDist, type StaticServer } from './staticServer.ts'
 
 /*
  * The iPhone app's build (dist-ios/, docs/ios-app.md) in Chromium, talking through Capacitor's own iOS
- * bridge script to a stand-in for the Swift side. It proves what the app asks iOS for and when, under
- * the page's own content security policy. It can't prove what iOS does with it: that the alert
+ * bridge script to a stand-in for the Swift side. It proves what the app asks iOS for and when. The
+ * files are served under vercel.json's header as well as the page's own policy, so the stricter of the
+ * two decides here; on the phone the page's own is the only one, which is why one test below holds
+ * the two to the same sources. It can't prove what iOS does with it: that the alert
  * sounds with the phone locked, that the share sheet saves the file and that the web view runs
  * the page are checks on a phone (docs/ios-app.md).
  */
@@ -153,6 +155,40 @@ test('the web build ships nothing of Capacitor, and the iPhone build no service 
   expect((await readdir(at('../dist-ios'))).filter((n) => /sw\.js|workbox|webmanifest/.test(n))).toEqual([])
 })
 
+/** A policy as directive -> sources, sorted. */
+function directives(policy: string): Record<string, string[]> {
+  return Object.fromEntries(
+    policy
+      .split(';')
+      .map((d) => d.trim().split(/\s+/))
+      .filter(([name]) => name)
+      .map(([name, ...sources]) => [name, sources.sort()]),
+  )
+}
+
+test('the iPhone app’s own policy allows what the web app’s header allows, and no more', async () => {
+  const vercel = JSON.parse(await readFile(at('../vercel.json'), 'utf8')) as { headers: { headers: { key: string; value: string }[] }[] }
+  const header = vercel.headers.flatMap((h) => h.headers).find((h) => h.key === 'Content-Security-Policy')?.value ?? ''
+  // The build writes each quote in the attribute as an entity; the browser reads it back as a quote.
+  const meta = (/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(await readFile(at('../dist-ios/index.html'), 'utf8'))?.[1] ?? '').replaceAll('&#39;', "'")
+  expect(meta).not.toContain('&')
+  // A meta tag can't say frame-ancestors; the app has no manifest or worker, and nothing to upgrade from.
+  const HEADER_ONLY = ['frame-ancestors', 'upgrade-insecure-requests', 'manifest-src', 'worker-src']
+  const web = Object.fromEntries(Object.entries(directives(header)).filter(([name]) => !HEADER_ONLY.includes(name)))
+  // capacitor://localhost is the app's own address, named beside 'self' (vite.config.ts).
+  const app = Object.fromEntries(Object.entries(directives(meta)).map(([name, sources]) => [name, sources.filter((s) => s !== 'capacitor://localhost')]))
+  expect(app).toEqual(web)
+})
+
+test('the app’s code not starting says so in the app’s own words, with nothing about fetching or a connection', async ({ page }) => {
+  await asIphone(page)
+  await page.route(/\/assets\/App-[^/]+\.js$/, (route) => route.abort())
+  await page.goto(server.url)
+  await expect(page.getByRole('heading', { level: 1, name: 'The app did not load' })).toBeVisible()
+  await expect(page.getByText('The app’s code did not start, so it has not opened. Everything already saved stays on this phone.')).toBeVisible()
+  await expect(page.getByText(/fetched|needs a connection/)).toHaveCount(0)
+})
+
 test('a moved log runs the full engine without a server, and the rest alert follows the rest', async ({ page }) => {
   const asked = await movedIn(page)
   await page.getByRole('button', { name: /^(Resume|Continue) / }).click()
@@ -240,6 +276,10 @@ test('Export goes through the share sheet, and a closed sheet is not an export',
   await setPhone(page, { shareFails: null })
   await page.getByRole('button', { name: 'Share the file' }).click()
   await expect(page.getByText(/went to the share sheet/)).toBeVisible()
+  // The app's own line about the log, and not the web app's about what a browser has promised.
+  const section = page.getByRole('region', { name: 'Export' })
+  await expect(section).toContainText('Deleting the app deletes the log')
+  await expect(section).not.toContainText('The browser')
 
   const { calls } = await phone(page)
   const written = calls.findLast((c) => c.method === 'writeFile')?.options

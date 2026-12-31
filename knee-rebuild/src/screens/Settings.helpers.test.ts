@@ -641,4 +641,9 @@ describe('what the browser says about keeping the log, beside Export', () => {
   it('says nothing when the browser can’t be asked', () => {
     expect(storageKeptWords(null)).toBeNull()
   })
+
+  it('says nothing in the iPhone app, which has no browser and says its own line about deleting the app', () => {
+    expect(storageKeptWords(false, true)).toBeNull()
+    expect(storageKeptWords(true, true)).toBeNull()
+  })
 })

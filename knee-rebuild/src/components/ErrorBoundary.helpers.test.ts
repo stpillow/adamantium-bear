@@ -69,6 +69,16 @@ describe('bootFailedWords: what shows when the app’s own code could not be fet
       next: 'Reload tries again. After an update the first load needs a connection.',
     })
   })
+
+  it('in the iPhone app, which fetches nothing, says the code did not start and what to do if Reload does not help', () => {
+    const app = bootFailedWords(true)
+    expect(app).toEqual({
+      title: 'The app did not load',
+      sentence: 'The app’s code did not start, so it has not opened. Everything already saved stays on this phone.',
+      next: 'Reload tries again. If it stays like this, install the app again from Xcode: installing over it keeps the log.',
+    })
+    expect(`${app.sentence} ${app.next}`).not.toMatch(/fetch|connection|update/i)
+  })
 })
 
 describe('index.html: the screen the page carries until the app’s first render replaces it', () => {

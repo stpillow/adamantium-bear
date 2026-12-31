@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react'
 import { navigate, parseHash, type Route } from '../app/router.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { Button } from './Button.tsx'
 import { Screen } from './Screen.tsx'
 import { bootFailedWords, crashWords } from './ErrorBoundary.helpers.ts'
@@ -79,7 +80,7 @@ export function CrashScreen({ screen, onToday, onReload, exporter }: { screen: R
 
 /** The app's code did not load (main.tsx): what happened in words and Reload, the one way on. */
 export function BootFailed({ onReload }: { onReload: () => void }) {
-  const words = bootFailedWords()
+  const words = bootFailedWords(IS_IOS_APP)
   return (
     <Screen title={words.title} lead={words.sentence}>
       <p className="text-body text-on-dark">{words.next}</p>

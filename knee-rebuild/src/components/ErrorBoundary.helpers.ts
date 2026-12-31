@@ -71,7 +71,15 @@ export function storageFailedWords(reason: string, updateReady: boolean): CrashW
  * words and Reload, instead of a blank screen. Nothing has rendered, so nothing was written and
  * there is no Today to go to. Never the error's message: that is for the console.
  */
-export function bootFailedWords(): CrashWords {
+export function bootFailedWords(iosApp = false): CrashWords {
+  // The iPhone app carries its code with it: nothing is fetched and no connection helps, so it says what is true there.
+  if (iosApp) {
+    return {
+      title: 'The app did not load',
+      sentence: 'The app’s code did not start, so it has not opened. Everything already saved stays on this phone.',
+      next: 'Reload tries again. If it stays like this, install the app again from Xcode: installing over it keeps the log.',
+    }
+  }
   return {
     title: 'The app did not load',
     sentence: 'Part of the app could not be fetched, so it has not opened. Everything already saved stays on this phone.',

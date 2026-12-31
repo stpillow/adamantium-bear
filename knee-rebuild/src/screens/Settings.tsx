@@ -887,7 +887,7 @@ function ExportSection({
       gone = true
     }
   }, [])
-  const keptWords = storageKeptWords(persistent)
+  const keptWords = storageKeptWords(persistent, IS_IOS_APP)
 
   // Opened from Today's export line: start at this section, once. While mounted, a second ask
   // (the moved notice's Export JSON on this screen, M-D1) scrolls here directly: the route can't change.

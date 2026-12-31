@@ -308,8 +308,9 @@ export function lastExportWords(lastExportedAt: IsoDateTime | undefined, today: 
  * a browser that hasn't marked it persistent may clear it when space runs short or the app goes long
  * unused. Null when the browser can't be asked: nothing is said rather than guessed.
  */
-export function storageKeptWords(persistent: boolean | null): string | null {
-  if (persistent === null) return null
+export function storageKeptWords(persistent: boolean | null, iosApp = false): string | null {
+  // The iPhone app has no browser to ask, and says its own line: deleting the app deletes the log.
+  if (iosApp || persistent === null) return null
   return persistent
     ? 'The browser has marked this phone’s log as kept: it won’t be cleared to make room. An export is still the only copy off this phone.'
     : 'The browser hasn’t promised to keep this phone’s log: it can be cleared if the phone runs short of space or the app goes long unused. An export is the copy that survives.'
