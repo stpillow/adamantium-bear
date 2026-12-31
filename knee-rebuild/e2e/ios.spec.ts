@@ -142,7 +142,10 @@ test('a moved log runs the full engine without a server, and the rest alert foll
   const now = () => page.evaluate(() => Date.now())
   await expect.poll(() => pending(page)).not.toBeNull()
 
+  const before = await pending(page)
   await logASet(page)
+  // The alert is set after the write lands, so wait for it to move instead of reading it once.
+  await expect.poll(() => pending(page)).not.toBe(before)
   const first = await pending(page)
   const loggedAt = await now()
   expect(first).toBeGreaterThan(loggedAt)
