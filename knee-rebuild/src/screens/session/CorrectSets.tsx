@@ -29,6 +29,7 @@ function SetEditor({
   sets,
   painPerSet,
   busy,
+  error,
   onSave,
   onRemove,
   onBack,
@@ -37,6 +38,8 @@ function SetEditor({
   sets: readonly SetLog[]
   painPerSet: boolean
   busy: boolean
+  /** The last write's failure, said beside the button that was tapped. */
+  error: string | null
   onSave: (draft: Draft, stop: StopReason | null) => void
   onRemove: () => void
   onBack: () => void
@@ -78,6 +81,11 @@ function SetEditor({
       <Button variant="primary" wide disabled={busy} onClick={() => onSave(draft, stop)}>
         Save set {set.setNumber}
       </Button>
+      {error ? (
+        <p role="alert" className="text-body text-on-dark wrap-anywhere">
+          {error}
+        </p>
+      ) : null}
       <Button variant="quiet" onClick={onBack}>
         Back without saving
       </Button>
@@ -186,6 +194,7 @@ export function CorrectSets({
                     sets={sets}
                     painPerSet={painPerSet}
                     busy={busy}
+                    error={error}
                     onSave={(draft, stop) => void write(correctionChange({ original: row.set, sets, draft, stop, painPerSet }))}
                     onRemove={() => void write({ put: [], remove: [row.set.id] })}
                     onBack={() => select(null)}
@@ -196,11 +205,6 @@ export function CorrectSets({
           })}
         </div>
       ))}
-      {error ? (
-        <p role="alert" className="text-body text-on-dark wrap-anywhere">
-          {error}
-        </p>
-      ) : null}
       <Button
         variant="quiet"
         onClick={() => {

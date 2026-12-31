@@ -59,3 +59,32 @@ test('a session finished with sets left is carried on the same day and finished 
   await finish(page)
   await expect(summary.getByRole('listitem').filter({ hasText: 'Leg press, both legs' })).toBeVisible()
 })
+
+test('a correction that fails to save says so inside the editor and keeps the draft', async ({ page }) => {
+  await logOneSet(page)
+  await finish(page)
+  const summary = page.getByRole('region', { name: 'Summary' })
+  await summary.getByRole('button', { name: 'Correct a logged set' }).click()
+  const correct = summary.getByRole('region', { name: 'Correct a logged set' })
+  await correct.getByRole('button', { name: /Set 1/ }).click()
+  const editor = correct.getByLabel('Correcting set 1')
+  const pain = editor.getByRole('group', { name: /^Pain, this/ }).getByRole('button', { name: '1', exact: true })
+  await pain.click()
+
+  await page.evaluate(() => {
+    const real = IDBObjectStore.prototype.put
+    Object.assign(window, { restorePut: () => (IDBObjectStore.prototype.put = real) })
+    IDBObjectStore.prototype.put = () => {
+      throw new Error('disk full')
+    }
+  })
+  await editor.getByRole('button', { name: 'Save set 1' }).click()
+  await expect(editor.getByRole('alert')).toContainText('Not saved:')
+  await expect(correct.getByRole('alert')).toHaveCount(1)
+  await expect(pain).toHaveAttribute('aria-pressed', 'true')
+
+  await page.evaluate(() => (window as unknown as { restorePut: () => void }).restorePut())
+  await editor.getByRole('button', { name: 'Save set 1' }).click()
+  await expect(correct.getByRole('status')).toContainText('Saved.')
+  await expect(correct.getByRole('alert')).toHaveCount(0)
+})
