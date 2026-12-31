@@ -158,12 +158,15 @@ export function summaryWorkout(workouts: readonly Workout[]): Workout | null {
 
 export type DayAction = { kind: 'summary'; workoutId: string; label: string } | { kind: 'open'; workoutId: string; label: string } | { kind: 'run'; label: string } | { kind: 'preview'; date: IsoDate; label: string }
 
-/** What tapping a day does: a day with a finished or abandoned lift opens its summary; a past lift left open opens it; today's run day opens the run logger. */
-export function dayAction(day: Pick<WeekDay, 'date' | 'session' | 'status' | 'workouts'> & { openWorkoutId?: string | null }, today: IsoDate): DayAction | null {
+/**
+ * What tapping a day does: a day with a finished or abandoned lift opens its summary; a past lift left open opens it; today's run day
+ * opens the run logger until a run is logged (after that the offers under the row correct it or log another, `runOffers`).
+ */
+export function dayAction(day: Pick<WeekDay, 'date' | 'session' | 'status' | 'workouts'> & { openWorkoutId?: string | null; runs?: readonly Run[] }, today: IsoDate): DayAction | null {
   const workout = summaryWorkout(day.workouts.filter((w) => w.status === 'finished' || w.status === 'abandoned'))
   if (workout) return { kind: 'summary', workoutId: workout.id, label: 'Open the summary' }
   if (day.status === 'open' && day.openWorkoutId) return { kind: 'open', workoutId: day.openWorkoutId, label: 'Open the session' }
-  if (day.date === today && runTypeFor(day.session) !== null) return { kind: 'run', label: 'Log the run' }
+  if (day.date === today && runTypeFor(day.session) !== null && !day.runs?.length) return { kind: 'run', label: 'Log the run' }
   // A lift day with nothing logged yet opens a preview of the session it holds, past, today or ahead.
   if (day.session.startsWith('lift:')) return { kind: 'preview', date: day.date, label: 'See the session' }
   return null
@@ -184,13 +187,18 @@ export type RunOffer = { kind: 'log'; date: IsoDate; label: string } | { kind: '
 
 /**
  * What a day's row offers about runs, inside the days the logger takes: correct each run logged that
- * day, or log a missed run day. Today's unlogged run is the row's own tap (`dayAction`).
+ * day, or log a missed run day. Today's unlogged run is the row's own tap (`dayAction`); once it is
+ * logged, a second one is offered here as another run.
  */
 export function runOffers(input: { row: Pick<DayRow, 'date' | 'session' | 'status'>; today: IsoDate; startDate: IsoDate; runs: readonly Run[] }): RunOffer[] {
   const { row, today, startDate } = input
   if (!dateChoices(today, startDate).includes(row.date)) return []
   const runs = input.runs.filter((r) => r.date === row.date)
-  if (runs.length > 0) return runs.map((r) => ({ kind: 'edit', runId: r.id, label: runs.length === 1 ? 'Correct the run' : `Correct ${runWords(r)}` }))
+  if (runs.length > 0) {
+    const edits: RunOffer[] = runs.map((r) => ({ kind: 'edit', runId: r.id, label: runs.length === 1 ? 'Correct the run' : `Correct ${runWords(r)}` }))
+    const another = row.date === today && runTypeFor(row.session) !== null
+    return another ? [...edits, { kind: 'log', date: row.date, label: 'Log another run' }] : edits
+  }
   return row.status === 'missed' && runTypeFor(row.session) !== null ? [{ kind: 'log', date: row.date, label: 'Log this run' }] : []
 }
 

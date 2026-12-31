@@ -224,6 +224,10 @@ describe('day rows', () => {
     expect(dayAction({ date: '2026-11-07', session: 'lift:C', status: 'upcoming', workouts: [] }, '2026-11-04')).toEqual({ kind: 'preview', date: '2026-11-07', label: 'See the session' })
     expect(dayAction({ date: '2026-11-08', session: 'off', status: 'off', workouts: [] }, '2026-11-04')).toBeNull()
   })
+  it("stops offering “Log the run” on today's run day once its run is logged", () => {
+    expect(dayAction({ date: '2026-11-04', session: 'run:easy', status: 'done', workouts: [], runs: [run('r', '2026-11-04', 3)] }, '2026-11-04')).toBeNull()
+    expect(dayAction({ date: '2026-11-04', session: 'run:easy', status: 'today', workouts: [], runs: [] }, '2026-11-04')?.kind).toBe('run')
+  })
   it('says what was logged: sessions, runs in miles, swaps in minutes', () => {
     const words = loggedWords({ workouts: [workout('w', '2026-11-03', 'finished', 'p1-b')], runs: [run('r', '2026-11-03', 3), run('s', '2026-11-03', 0, 1, 'rower-swap', 35), run('t', '2026-11-03', 1, 1, 'mbr')] }, PROGRAM.templates)
     expect(words).toEqual(['Session B finished', 'Run: easy, 3 miles', 'Rower swap, 35 minutes', 'Run: MBR, 1 mile'])
@@ -477,6 +481,13 @@ describe('runOffers', () => {
   it('corrects a run logged on a lift day, and offers no log there', () => {
     expect(offers('2026-11-17', 'lift:A', 'done', [run('r1', '2026-11-17', 3)])).toEqual([{ kind: 'edit', runId: 'r1', label: 'Correct the run' }])
     expect(offers('2026-11-17', 'lift:A', 'missed')).toEqual([])
+  })
+  it('offers another run, in words, beside the correction on today’s run day once one is logged', () => {
+    expect(offers(today, 'run:easy', 'done', [run('r1', today, 3)])).toEqual([
+      { kind: 'edit', runId: 'r1', label: 'Correct the run' },
+      { kind: 'log', date: today, label: 'Log another run' },
+    ])
+    expect(offers(today, 'lift:A', 'done', [run('r1', today, 3)]).map((o) => o.kind)).toEqual(['edit'])
   })
   it('offers nothing past the 14 days', () => {
     expect(offers('2026-11-04', 'run:easy', 'missed')).toEqual([])
