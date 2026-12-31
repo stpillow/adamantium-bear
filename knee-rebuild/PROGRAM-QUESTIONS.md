@@ -544,9 +544,17 @@ Numbers 241 to 244 are skipped: another open pull request held them when this wa
 - The account is not asked again when the installed app comes back to the front (rob-9). PROMPT section 7 item 7 lists the moments; this would add one.
 - Keeping the screen awake during a session (the Screen Wake Lock API; Safari has it in a home-screen app from iOS 18.4). `Permissions-Policy` was left open for it. New behaviour, and M6's own QA line is "with the screen locked between sets".
 - Today puts Pause progression above the session and its Start button. Moving the day's one action to the top is a layout decision about a Batch E feature.
-- Type-aware lint (`oxlint-tsgolint`, for floating promises): a new devDependency. Sixteen sites the new lint rules would flag are listed in docs/ci.md with those rule families off, each to be decided on its own.
+- Type-aware lint (`oxlint-tsgolint`, for floating promises): a new devDependency. Seventeen sites the new lint rules would flag are listed in docs/ci.md with those rule families off, each to be decided on its own.
 - One screen-reader note left from an axe sweep of every screen: a row in the runner's "This session" is named "Slot 2: Seated leg curl · 3 × 12–15, RPE 7" and then its status and cue, which now says everything the row shows, but not word for word in the row's own order (the row shows "2", not "Slot 2:"), so axe's reading of WCAG 2.5.3 still flags it. A word-for-word name reads worse aloud. The other two notes from that sweep are fixed: "Time you have" is an h2 on the runner, and KOOS's second Pain block is no longer a second landmark named Pain. Contrast, 44 px targets, 16 px fields and a 320 px viewport all passed.
 - Zod probes for `eval` at start; the CSP refuses it, as it should, and reports it on every load. `z.config({ jitless: true })` would stop the probe.
+
+266. **Where this pass meets the iPhone app** (Dec 31; the app landed in `dev` while this pass was open, and the two were reviewed together after the merge). Readings taken, each small and each about the app's build only; the web app is as 245 to 265 leave it:
+- Export JSON on a stopped screen (256) goes through iOS's share sheet in the app, as Settings' Export does there; its web view has nowhere to download to. A sheet that fails says to tap Share again, where the web app points to its download link.
+- The line beside Export about what the browser has promised (264) is not shown in the app: it has no browser, and the app's own line (deleting the app deletes the log) says what is true there. **confirm**, or ask for an app wording once `navigator.storage.persisted()` has been read on the phone.
+- The words when the code does not start (253) are the app's own there: nothing is fetched and no connection helps, so they say to reload, and to install again from Xcode if it stays (installing over keeps the log). **confirm** the wording.
+- The app's own content security policy no longer allows inline styles, the same as the web app's header since 260; one test holds the two to the same sources. Run in Chromium with the app's policy alone deciding; **unverified on a phone** until docs/ios-app.md's checklist is walked.
+- One regular expression used a lookbehind, which WebKit before iOS 16.4 refuses when it reads the file: on iOS 16.0 to 16.3 neither the app nor the web app would have started. Rewritten without it, and a test refuses the next one. The app's floor stays iOS 16.0.
+- Node stays pinned at 22 (258) though Capacitor's CLI wants 24: nothing in CI or on Vercel calls the CLI, and moving the pin moves production's Node, which is Shawn's call. `npm run ios:sync` now asks the CLI first, so on the wrong Node it stops before the build and not after it.
 
 ## The iPhone app (Dec 25; docs/ios-app.md)
 

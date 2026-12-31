@@ -31,7 +31,7 @@ npm run test         # vitest run (rules engine)
 npm run check        # typecheck + lint + test
 npm run build        # tsc -b && vite build → dist/ (includes sw.js and manifest), then the bundle check (no server code ships)
 npm run preview      # serve dist/ locally; test the service worker here, not in dev
-npm run e2e          # Playwright on a fresh build: the Session A smoke test, the PWA checklist (docs/pwa-audit.md) and a spec per failure path (boot, crash export, update, Strava, account); needs Chromium, not in check; one run at a time (port 4180)
+npm run e2e          # Playwright on a fresh build of the web app and of the iPhone app: the Session A smoke test, the PWA checklist (docs/pwa-audit.md), a spec per failure path (boot, crash export, update, Strava, account) and the iPhone build against a stand-in for iOS (e2e/ios.spec.ts); needs Chromium, not in check; one run at a time (port 4180)
 npm run ios:sync     # the iPhone app's build (dist-ios/), copied into ios/; needs Node 24. ios:open opens Xcode on a Mac (docs/ios-app.md)
 npm run program -- --week 5 --session B   # prints a session from the seed data, deload-aware
 npm run evidence     # monthly digest: re-runs saved searches, verifies entries; prints only (docs/evidence-digest.md)

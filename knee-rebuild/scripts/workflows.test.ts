@@ -111,6 +111,19 @@ describe('knee-rebuild-ci.yml', () => {
     expect(nvmrc).toMatch(/^\d+$/)
     expect(pkg.engines?.node).toBe(`${nvmrc}.x`)
   })
+  it('while Capacitor’s CLI wants a newer Node than the pin, ios:sync asks it first and docs/ci.md names the exception', () => {
+    const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
+    const pin = Number(read('../.nvmrc').trim())
+    const lock = JSON.parse(read('../package-lock.json')) as { packages: Record<string, { engines?: { node?: string } }> }
+    const wants = Number(/\d+/.exec(lock.packages['node_modules/@capacitor/cli']?.engines?.node ?? '')?.[0] ?? 0)
+    if (wants <= pin) return
+    const pkg = JSON.parse(read('../package.json')) as { scripts: Record<string, string> }
+    // The CLI's own refusal, before a whole build is spent finding it out.
+    expect(pkg.scripts['ios:sync']).toMatch(/^cap --version && /)
+    const node = read('../docs/ci.md').split('\n').find((line) => line.startsWith('- Node:')) ?? ''
+    expect(node).toContain(`Node ${wants}`)
+    expect(node).toMatch(/ios:sync/)
+  })
 })
 
 // The skills repository's own workflow, hardened the same way without changing what it tests.
