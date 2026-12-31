@@ -131,6 +131,11 @@ test('a tester gets the program as written: no load, reading, verdict or stop an
   await expect(page.getByRole('heading', { name: 'Sessions done by week', level: 2 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Consecutive clean days' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Morning tags' })).toHaveCount(0)
+  // The load comparison shows for a tester too, so its published critiques do as well (Nov 17 decision 3; PROGRAM-QUESTIONS 277).
+  const load = page.getByRole('region', { name: 'Weekly training load' })
+  await expect(load.getByText('The acute:chronic workload ratio behind this warning is contested in published research', { exact: false })).toBeVisible()
+  await expect(load.getByRole('heading', { name: 'Published critiques', level: 3 })).toBeVisible()
+  await expect(load.getByRole('list', { name: 'Published critiques' }).getByRole('listitem')).toHaveCount(7)
 
   await page.goto('/#/run')
   await expect(page.getByRole('region', { name: 'As written' })).toBeVisible()

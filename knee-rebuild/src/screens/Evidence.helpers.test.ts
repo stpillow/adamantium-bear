@@ -2,14 +2,19 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import raw from '../../data/evidence.json'
-import { getEvidence, parseEvidence } from '../evidence/evidence.ts'
+import { critiquesFor, getEvidence, parseEvidence, studiesFor } from '../evidence/evidence.ts'
 import { program } from '../program/program.ts'
-import { Settings } from '../schema/index.ts'
+import { Settings, type Run } from '../schema/index.ts'
 import {
+  ALL_INDIRECT,
   ATTRIBUTION,
+  CONTESTED,
+  CRITIQUES_HEADING,
+  CRITIQUES_NOT_LISTED,
   EVIDENCE_LEAD,
   EVIDENCE_NOTE,
   NO_RATIONALE_NOTE,
+  OPENS_OUTSIDE,
   citationLine,
   countWords,
   designWords,
@@ -24,16 +29,28 @@ import {
   populationWords,
   rationaleView,
   readWords,
+  ruleEvidenceView,
   shortCite,
   toggleWords,
 } from './Evidence.helpers.ts'
 import { shortDate } from './LocationEditor.helpers.ts'
-import { GateCitation, Takeaway } from './program/Evidence.tsx'
+import { koosView, trainingLoadView } from './Progress.helpers.ts'
+import { KoosSection, TrainingLoadSection } from './Progress.tsx'
+import { GateCitation, RuleCaveat, RuleEvidence, Takeaway } from './program/Evidence.tsx'
 import { Grade, START } from '../schema/evidence.ts'
 
 const loaded = getEvidence()
 const evidence = loaded.kind === 'ok' ? loaded.evidence : null
 if (evidence === null) throw new Error('data/evidence.json didn’t parse')
+/** The words a reader sees: tags gone, React's escapes undone. */
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
 const byId = (id: string) => {
   const e = evidence.entries.find((x) => x.id === id)
   if (!e) throw new Error(`no entry ${id}`)
@@ -70,6 +87,8 @@ describe('words, never color', () => {
     expect(indirectWords(like({ indirect: false }))).toBeNull()
     expect(readWords(byId('sturgill-2009-effusion-stroke-test'))).toBe('(abstract only)')
     expect(readWords(byId('svantesson-2024-mcl-nonoperative'))).toBeNull()
+    // A record with no abstract (Nov 17; PROGRAM-QUESTIONS 278): the mark says the takeaway rests on the title.
+    expect(readWords(byId('lolli-2019-mathematical-coupling'))).toBe('(title only: the record has no abstract)')
   })
   it('counts and the toggle', () => {
     expect(countWords(0)).toBe('No study listed yet')
@@ -144,7 +163,7 @@ describe('citations', () => {
     expect(v.title).toBe('Interrater reliability of a clinical scale to assess knee joint effusion.')
     expect(v.kindLine).toBe('Measurement study (reliability or accuracy) · Very low certainty (GRADE)')
     expect(v.takeaway).toMatch(/^Physical therapists grading knee swelling/)
-    expect(v.abstractOnly).toBe('(abstract only)')
+    expect(v.readMark).toBe('(abstract only)')
     expect(v.graded).toMatch(/^How it was graded: Measurement-reliability study, so it starts at low\./)
     expect(JSON.stringify(v)).not.toMatch(/Why it’s here/)
     expect(v.links[0]?.ariaLabel).toBe('DOI: Sturgill et al., 2009, opens in the browser')
@@ -252,21 +271,17 @@ describe('the Gates screen’s “Why this test”', () => {
 describe('what the screens render', () => {
   const abstractOnly = evidence.entries.filter((e) => e.read === 'abstract-only')
   const fullText = evidence.entries.filter((e) => e.read === 'full-text')
-  /** The words a reader sees: tags gone, React's escapes undone. */
-  const text = (html: string) =>
-    html
-      .replace(/<[^>]+>/g, '')
-      .replace(/&#x27;/g, "'")
-      .replace(/&quot;/g, '"')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&')
+  const titleOnly = evidence.entries.filter((e) => e.read === 'title-only')
 
-  it('a rendered takeaway read from the abstract alone ends with the “(abstract only)” mark; a full-text one has none', () => {
+  it('a rendered takeaway read from the abstract alone ends with the “(abstract only)” mark, one read from the title alone says so, and a full-text one has no mark', () => {
     expect(abstractOnly.length).toBeGreaterThan(0)
     expect(fullText.length).toBeGreaterThan(0)
+    expect(titleOnly.map((e) => e.id).sort()).toEqual(['lolli-2019-mathematical-coupling', 'williams-2017-better-ratio-letter'])
     for (const e of abstractOnly) expect(text(renderToStaticMarkup(createElement(Takeaway, { entry: entryView(e) }))), e.id).toBe(`${e.takeaway} (abstract only)`)
+    for (const e of titleOnly) expect(text(renderToStaticMarkup(createElement(Takeaway, { entry: entryView(e) }))), e.id).toBe(`${e.takeaway} (title only: the record has no abstract)`)
     for (const e of fullText) expect(text(renderToStaticMarkup(createElement(Takeaway, { entry: entryView(e) }))), e.id).toBe(e.takeaway)
+    // No entry is left without a rule for its mark: the three ways of reading are all there are.
+    expect(abstractOnly.length + titleOnly.length + fullText.length).toBe(evidence.entries.length)
   })
 
   it('every citation under a gate’s “Why this test” renders its grade, then who was studied and the indirect line', () => {
@@ -284,5 +299,277 @@ describe('what the screens render', () => {
       }
     }
     expect(checked).toBeGreaterThan(30)
+  })
+})
+
+/*
+ * Shawn's Nov 17 decision 3: "yes published critiques should always show" (PROGRAM-QUESTIONS 277 to
+ * 279). The view below is what Progress shows with the load warning and with KOOS. It takes the
+ * topic and the bundled list and nothing else, which is how "always" is kept: no load, warning, week
+ * or mode can reach it. The second describe renders the real sections to prove it on the markup.
+ */
+describe('Progress: the published critiques of the load warning’s method, and the studies behind a measure', () => {
+  const critiques = critiquesFor(evidence, 'training-load')
+  if (critiques === null) throw new Error('the data has no critique row for the training load')
+  const view = ruleEvidenceView('training-load')
+
+  it('the sentence says the ratio is contested, names both sides and gives no verdict', () => {
+    expect(view.says).toBe(critiques.says)
+    expect(view.says).toMatch(/^The acute:chronic workload ratio behind this warning is contested in published research: /)
+    expect(view.says).toContain('some studies link its spikes to injury')
+    expect(view.says).toContain('the papers listed below dispute')
+    expect(view.says).not.toMatch(/debunk|disprove|discredit|refute|invalid|useless|wrong|proven|settled|ignore/i)
+    // The sentence the screen falls back to opens the same way, so the two can never say different things.
+    expect(view.says?.startsWith(CONTESTED.replace(/\.$/, ''))).toBe(true)
+    expect(view.problem).toBeNull()
+  })
+
+  it('the critiques are the data’s own, the strongest first: the one randomized trial leads', () => {
+    expect(view.critiquesHeading).toBe(CRITIQUES_HEADING)
+    expect(CRITIQUES_HEADING).toBe('Published critiques')
+    expect(view.critiques.map((c) => c.id)).toEqual(critiques.entries.map((e) => e.id))
+    expect(view.critiques.map((c) => c.id)).toEqual([
+      'dalen-lorentsen-2021-acwr-trial',
+      'ding-2026-acwr-meta-analysis',
+      'impellizzeri-2021-acwr-chronic-load',
+      'nakaoka-2021-acwr-runners',
+      'impellizzeri-2020-acwr-pitfalls',
+      'wang-2020-acwr-lessons',
+      'lolli-2019-mathematical-coupling',
+    ])
+    expect(view.critiques[0]?.gateLine).toBe('Dalen-Lorentsen et al., 2021, Randomized trial: Moderate certainty (GRADE).')
+    for (const c of view.critiques) {
+      const entry = byId(c.id)
+      expect(c.gateLine, c.id).toBe(`${shortCite(entry)}, ${designWords(entry.design)}: ${gradeWords(entry.grade)}.`)
+      expect(c.population, c.id).toBe(populationWords(entry))
+      expect(c.takeaway, c.id).toBe(entry.takeaway)
+      expect(c.readMark, c.id).toBe(readWords(entry))
+      expect(c.links.map((l) => l.label), c.id).toEqual(linksFor(entry).map((l) => l.label))
+      expect(c.links.length, c.id).toBeGreaterThanOrEqual(2)
+    }
+    // The editorial read by its title alone is among them, and says so.
+    expect(view.critiques.find((c) => c.id === 'lolli-2019-mathematical-coupling')?.readMark).toBe('(title only: the record has no abstract)')
+  })
+
+  it('the indirect line is said once above the critiques when every one carries it, and stays on each when they differ or there is one', () => {
+    for (const e of critiques.entries) expect(e.indirect, e.id).toBe(true)
+    expect(view.critiquesIndirect).toBe(ALL_INDIRECT)
+    expect(ALL_INDIRECT).toBe(`Each is i${(indirectWords({ indirect: true }) ?? '').slice(1)}`)
+    for (const c of view.critiques) expect(c.indirect, c.id).toBeNull()
+
+    // One critique that is direct for his knee: nothing is said for the list, and each keeps its own line.
+    const firstId = critiques.entries[0]?.id
+    const mixed = { ...evidence, entries: evidence.entries.map((e) => (e.id === firstId ? { ...e, indirect: false } : e)) }
+    const mixedView = ruleEvidenceView('training-load', { kind: 'ok', evidence: mixed })
+    expect(mixedView.critiquesIndirect).toBeNull()
+    expect(mixedView.critiques.find((c) => c.id === firstId)?.indirect).toBeNull()
+    for (const c of mixedView.critiques.filter((x) => x.id !== firstId)) expect(c.indirect, c.id).toBe(indirectWords({ indirect: true }))
+
+    // A single critique keeps its line beside its population, as a gate's citation does.
+    const lone = { ...evidence, ruleCritiques: [{ rule: 'training-load' as const, says: critiques.says, entryIds: [firstId ?? ''] }] }
+    const loneView = ruleEvidenceView('training-load', { kind: 'ok', evidence: lone })
+    expect(loneView.critiques.map((c) => c.id)).toEqual([firstId])
+    expect(loneView.critiquesIndirect).toBeNull()
+    expect(loneView.critiques[0]?.indirect).toBe(indirectWords({ indirect: true }))
+  })
+
+  it('the other studies sit behind one toggle in two groups, and every paper on the load or on session RPE shows exactly once', () => {
+    const studies = view.studies
+    if (studies === null) throw new Error('no studies')
+    expect(studies.heading).toBe('Studies behind the training load')
+    expect(studies.entries).toEqual([])
+    expect(studies.groups.map((g) => g.heading)).toEqual(['The recent rate against the longer one', 'Session RPE, the effort number each load is built from'])
+    const [comparison, rpe] = studies.groups
+    expect(comparison?.entries.map((e) => e.id)).toEqual(studiesFor(evidence, 'training-load').map((e) => e.id))
+    // Hulin 2014 carries both topics: it shows with the comparison and not a second time under session RPE.
+    const comparisonIds = new Set(comparison?.entries.map((e) => e.id))
+    expect(comparisonIds.has('hulin-2014-acute-workload-spikes')).toBe(true)
+    expect(rpe?.entries.map((e) => e.id)).toEqual(
+      studiesFor(evidence, 'session-rpe')
+        .map((e) => e.id)
+        .filter((id) => !comparisonIds.has(id)),
+    )
+    expect(comparison?.countWords).toBe('6 studies')
+    expect(rpe?.countWords).toBe('4 studies')
+    expect(studies.count).toBe(10)
+    expect(studies.countWords).toBe('10 studies')
+    expect(toggleWords(false, studies.count)).toBe('Show 10 studies')
+
+    const shown = [...view.critiques.map((c) => c.id), ...studies.groups.flatMap((g) => g.entries.map((e) => e.id))]
+    expect(new Set(shown).size).toBe(shown.length)
+    const carried = evidence.entries.filter((e) => e.appRules.includes('training-load') || e.appRules.includes('session-rpe')).map((e) => e.id)
+    expect([...shown].sort()).toEqual([...carried].sort())
+    expect(shown.length).toBe(17)
+    expect(view.footer).toEqual([ATTRIBUTION, OPENS_OUTSIDE])
+  })
+
+  it('KOOS: its studies behind a toggle, no caveat and no critiques', () => {
+    const koos = ruleEvidenceView('koos')
+    expect(koos.says).toBeNull()
+    expect(koos.problem).toBeNull()
+    expect(koos.critiques).toEqual([])
+    expect(koos.critiquesIndirect).toBeNull()
+    expect(koos.studies?.heading).toBe('Studies behind KOOS')
+    expect(koos.studies?.groups).toEqual([])
+    expect(koos.studies?.entries.map((e) => e.id)).toEqual(studiesFor(evidence, 'koos').map((e) => e.id))
+    expect(koos.studies?.entries.map((e) => e.id).sort()).toEqual(evidence.entries.filter((e) => e.appRules.includes('koos')).map((e) => e.id).sort())
+    expect(koos.studies?.count).toBe(6)
+    expect(koos.studies?.countWords).toBe('6 studies')
+    // The one randomized trial leads here too, and each study keeps its own indirect line (they are behind a tap).
+    expect(koos.studies?.entries[0]?.gateLine).toBe('Frobell et al., 2010, Randomized trial: Moderate certainty (GRADE).')
+    for (const e of koos.studies?.entries ?? []) expect(e.indirect, e.id).toBe(indirectWords(byId(e.id)))
+    expect(koos.footer).toEqual([ATTRIBUTION, OPENS_OUTSIDE])
+  })
+
+  it('a list that didn’t load still says the method is contested, and says why the papers are missing', () => {
+    const broken = parseEvidence({ version: 1, entries: 'no' })
+    expect(broken.kind).toBe('error')
+    const load = ruleEvidenceView('training-load', broken)
+    expect(load.says).toBe(CONTESTED)
+    expect(CONTESTED).toBe('The acute:chronic workload ratio behind this warning is contested in published research.')
+    expect(load.problem).toMatch(/^The list of studies didn’t load \(.+\)\. Nothing the app prescribes depends on it\.$/)
+    expect(load.critiques).toEqual([])
+    expect(load.critiquesIndirect).toBeNull()
+    expect(load.studies).toBeNull()
+    expect(load.footer).toEqual([])
+    // KOOS has no caveat to keep; it says the list didn't load and nothing else.
+    const koos = ruleEvidenceView('koos', broken)
+    expect(koos.says).toBeNull()
+    expect(koos.problem).toBe(load.problem)
+    expect(koos.studies).toBeNull()
+  })
+
+  it('a list with no critique row still says so, and its papers fall back among the studies', () => {
+    const rowless = ruleEvidenceView('training-load', { kind: 'ok', evidence: { ...evidence, ruleCritiques: [] } })
+    expect(rowless.says).toBe(CONTESTED)
+    expect(rowless.problem).toBe(CRITIQUES_NOT_LISTED)
+    expect(CRITIQUES_NOT_LISTED).toBe('The critiques aren’t listed in this build. That is a fault in the list, not a finding.')
+    expect(rowless.critiques).toEqual([])
+    expect(rowless.studies?.count).toBe(17)
+    expect(rowless.studies?.groups.flatMap((g) => g.entries.map((e) => e.id))).toContain('dalen-lorentsen-2021-acwr-trial')
+    // KOOS never had a row: no caveat, no fault.
+    const koos = ruleEvidenceView('koos', { kind: 'ok', evidence: { ...evidence, ruleCritiques: [] } })
+    expect(koos.says).toBeNull()
+    expect(koos.problem).toBeNull()
+  })
+})
+
+describe('what Progress renders with the load warning and with KOOS', () => {
+  const START_DATE = '2026-11-02'
+  const run = (id: string, date: string, minutes: number, rpe: number): Run => ({ id, date, type: 'easy', miles: 3, minutes, effort: 'easy', maxPain: 1, strides: false, tempo: false, rpe })
+  /** Every day from Nov 2 for `days` days. */
+  const daily = (days: number, minutes: number, rpe: number) =>
+    Array.from({ length: days }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 10, 2 + i))
+      return run(`d${i}`, d.toISOString().slice(0, 10), minutes, rpe)
+    })
+  const mondays = ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']
+  /** One history per state the warning has (trainingLoadWarning in Progress.helpers.ts), and a deload-week skew. */
+  const STATES: { name: string; runs: Run[]; today: string; mark: string | null; opens: string }[] = [
+    { name: 'nothing logged', runs: [], today: '2026-11-05', mark: null, opens: 'Nothing logged yet.' },
+    { name: 'history still building', runs: [run('a', '2026-11-02', 30, 3)], today: '2026-11-11', mark: null, opens: 'No comparison yet:' },
+    { name: 'nothing to compare against', runs: [run('a', '2026-11-02', 30, 3)], today: '2027-02-20', mark: null, opens: 'No training load is counted in' },
+    { name: 'steady', runs: daily(43, 30, 4), today: '2026-12-15', mark: '– Steady', opens: 'Your recent week-rate of training load is' },
+    { name: 'the warning firing', runs: [...mondays.map((d, i) => run(`c${i}`, d, 30, 3)), run('x', '2026-12-13', 120, 9), run('y', '2026-12-14', 120, 9)], today: '2026-12-15', mark: '↑ High', opens: 'Your recent week-rate of training load is' },
+    { name: 'a drop', runs: [...mondays.map((d, i) => run(`c${i}`, d, 100, 5)), run('x', '2026-12-14', 10, 1)], today: '2026-12-15', mark: '↓ Low', opens: 'Your recent week-rate of training load is' },
+  ]
+  const rendered = STATES.map((s) => {
+    const training = trainingLoadView({ records: [], runs: s.runs, startDate: START_DATE, today: s.today, templates: program.templates })
+    return { ...s, training, html: renderToStaticMarkup(createElement(TrainingLoadSection, { training })) }
+  })
+  const caveat = renderToStaticMarkup(createElement(RuleCaveat, { topic: 'training-load' }))
+  const papers = renderToStaticMarkup(createElement(RuleEvidence, { topic: 'training-load' }))
+  const view = ruleEvidenceView('training-load')
+
+  it('the histories reach every state the warning has', () => {
+    for (const s of rendered) {
+      expect(s.training.warning.mark, s.name).toBe(s.mark)
+      expect(s.training.warning.text.startsWith(s.opens), `${s.name}: ${s.training.warning.text}`).toBe(true)
+    }
+    expect(new Set(rendered.map((s) => s.training.warning.text)).size).toBe(rendered.length)
+    expect(rendered.some((s) => s.training.skews.length > 0)).toBe(true)
+    expect(rendered.filter((s) => !s.training.any).map((s) => s.name)).toEqual(['nothing logged'])
+  })
+
+  it('in every state the caveat stands straight after the warning’s own lines and before the chart', () => {
+    expect(text(caveat)).toBe(view.says)
+    for (const s of rendered) {
+      const words = text(s.html)
+      const warningAt = words.indexOf(s.training.warning.text)
+      const caveatAt = words.indexOf(view.says ?? 'no sentence')
+      expect(warningAt, s.name).toBeGreaterThan(-1)
+      expect(caveatAt, s.name).toBeGreaterThan(warningAt)
+      // Only the warning's own lines (its HR line and what skews it) may sit between the two.
+      const between = words.slice(warningAt + s.training.warning.text.length, caveatAt)
+      expect(between, s.name).toBe([s.training.hrLine ?? '', ...s.training.skews].join(''))
+      // The chart, or the line that stands in for it, comes after the caveat; the papers come last.
+      const chartAt = s.html.indexOf(s.training.any ? '<svg' : 'Log a session or run to see this.')
+      expect(chartAt, s.name).toBeGreaterThan(s.html.indexOf(caveat))
+      expect(s.html.indexOf(papers), s.name).toBeGreaterThan(chartAt)
+      expect(s.html.endsWith(`${papers}</section>`), s.name).toBe(true)
+    }
+  })
+
+  it('in every state every critique is open in full: its grade in words, who was studied, the takeaway with its read mark, its links', () => {
+    expect(view.critiques.length).toBe(7)
+    for (const s of rendered) {
+      const words = text(s.html)
+      expect(words, s.name).toContain(CRITIQUES_HEADING)
+      expect(words, s.name).toContain(ALL_INDIRECT)
+      let at = words.indexOf(CRITIQUES_HEADING)
+      for (const c of view.critiques) {
+        const entry = byId(c.id)
+        const block = `${c.gateLine}${c.population}${entry.takeaway}${c.readMark ? ` ${c.readMark}` : ''}${c.links.map((l) => l.label).join('')}`
+        const next = words.indexOf(block, at)
+        expect(next, `${s.name}: ${c.id}`).toBeGreaterThan(at)
+        at = next
+        for (const l of c.links) expect(s.html, `${s.name}: ${c.id} ${l.label}`).toContain(`href="${l.href}" target="_blank" rel="noopener noreferrer" aria-label="${l.ariaLabel}"`)
+      }
+      for (const line of [ATTRIBUTION, OPENS_OUTSIDE]) expect(words, s.name).toContain(line)
+    }
+  })
+
+  it('the caveat and the papers are the same bytes in every state: nothing about the load reaches them', () => {
+    for (const s of rendered) {
+      expect(s.html.split(caveat).length - 1, s.name).toBe(1)
+      expect(s.html.split(papers).length - 1, s.name).toBe(1)
+    }
+    // Taking them out leaves each state's own words, which differ; so the check above is not vacuous.
+    const rest = rendered.map((s) => s.html.replace(caveat, '').replace(papers, ''))
+    expect(new Set(rest).size).toBe(rendered.length)
+  })
+
+  it('the other studies are closed until tapped: the toggle is there with its count, and none of their words is', () => {
+    const studies = view.studies
+    if (studies === null) throw new Error('no studies')
+    for (const s of rendered) {
+      expect(s.html, s.name).toContain('aria-expanded="false" aria-controls="evidence-training-load-studies"')
+      expect(s.html, s.name).toContain('<div id="evidence-training-load-studies"></div>')
+      const words = text(s.html)
+      expect(words, s.name).toContain(`${studies.heading}Show 10 studies`)
+      for (const g of studies.groups) {
+        expect(words, s.name).not.toContain(g.heading)
+        for (const e of g.entries) {
+          expect(words, `${s.name}: ${e.id}`).not.toContain(e.takeaway)
+          expect(words, `${s.name}: ${e.id}`).not.toContain(e.gateLine)
+        }
+      }
+    }
+  })
+
+  it('KOOS shows its studies’ toggle above the form’s button, closed, with no caveat and no critiques', () => {
+    const koos = ruleEvidenceView('koos')
+    expect(renderToStaticMarkup(createElement(RuleCaveat, { topic: 'koos' }))).toBe('')
+    for (const today of ['2026-11-05', '2027-01-20']) {
+      const html = renderToStaticMarkup(createElement(KoosSection, { koos: koosView({ entries: [], today }) }))
+      const words = text(html)
+      expect(words).toContain('Studies behind KOOSShow 6 studiesOpen the KOOS form')
+      expect(html).toContain('aria-expanded="false" aria-controls="evidence-koos-studies"')
+      expect(words).not.toContain(CRITIQUES_HEADING)
+      expect(words).not.toContain('contested')
+      for (const e of koos.studies?.entries ?? []) expect(words, e.id).not.toContain(e.takeaway)
+      // Closed, the attribution waits with the studies: the section's own words stay as short as they were.
+      expect(words).not.toContain(ATTRIBUTION)
+    }
   })
 })

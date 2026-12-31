@@ -5052,7 +5052,7 @@
   "ruleCritiques": [
     {
       "rule": "training-load",
-      "says": "The acute:chronic workload ratio behind this warning is contested in published research: some studies link its spikes to injury, while the papers listed here dispute its statistics, its value as a predictor, or the benefit of managing training by it.",
+      "says": "The acute:chronic workload ratio behind this warning is contested in published research: some studies link its spikes to injury, while the papers listed below dispute its statistics, its value as a predictor, or the benefit of managing training by it.",
       "entryIds": [
         "impellizzeri-2020-acwr-pitfalls",
         "impellizzeri-2021-acwr-chronic-load",

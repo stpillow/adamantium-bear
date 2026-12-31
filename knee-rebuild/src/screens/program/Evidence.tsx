@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../../components/Button.tsx'
 import type { Pattern } from '../../schema/index.ts'
-import { EVIDENCE_NOTE, evidenceView, toggleWords, type EntryView, type LinkView, type SectionView } from '../Evidence.helpers.ts'
+import { EVIDENCE_NOTE, evidenceView, ruleEvidenceView, toggleWords, type EntryView, type LinkView, type ProgressTopic, type SectionView } from '../Evidence.helpers.ts'
 import { HEADING, LABEL, Note } from './parts.tsx'
 
 /**
@@ -130,12 +130,12 @@ export function PopulationLine({ entry }: { entry: EntryView }) {
   )
 }
 
-/** The one-sentence takeaway in our words, marked when it rests on the abstract alone. */
+/** The one-sentence takeaway in our words, marked when it rests on the abstract alone, or on the title alone. */
 export function Takeaway({ entry }: { entry: EntryView }) {
   return (
     <p className="text-body text-on-dark">
       {entry.takeaway}
-      {entry.abstractOnly ? <span className="text-small text-on-dark-muted"> {entry.abstractOnly}</span> : null}
+      {entry.readMark ? <span className="text-small text-on-dark-muted"> {entry.readMark}</span> : null}
     </p>
   )
 }
@@ -156,6 +156,107 @@ export function StudyLinks({ links }: { links: readonly (LinkView & { ariaLabel:
           {l.label}
         </a>
       ))}
+    </div>
+  )
+}
+
+/**
+ * The sentence that stands with a measure on Progress whenever its method is contested in print
+ * (Shawn's Nov 17 decision 3: "yes published critiques should always show"; PROGRAM-QUESTIONS 277).
+ * It takes the topic and nothing else, so no load, warning, week or mode can decide whether it
+ * shows; if the list can't be read it still says the method is contested, and says why the papers
+ * are missing. Nothing for a measure with no critique listed (KOOS).
+ */
+export function RuleCaveat({ topic }: { topic: ProgressTopic }) {
+  const view = ruleEvidenceView(topic)
+  if (view.says === null && view.problem === null) return null
+  return (
+    <div className="flex flex-col gap-1">
+      {view.says ? <p className="text-body text-on-dark">{view.says}</p> : null}
+      {view.problem ? <p className="text-small text-on-dark-muted">{view.problem}</p> : null}
+    </div>
+  )
+}
+
+/**
+ * The papers behind a measure on Progress: its published critiques, each open in full in every
+ * state (grade as a word, who was studied, the takeaway with its read mark, the links), then its
+ * other studies behind one toggle, drawn the same way. Like the caveat it takes the topic alone.
+ * Links are plain navigations that open in the browser; the page itself contacts no literature site.
+ */
+export function RuleEvidence({ topic }: { topic: ProgressTopic }) {
+  const [open, setOpen] = useState(false)
+  const view = ruleEvidenceView(topic)
+  const studies = view.studies
+  if (view.critiques.length === 0 && studies === null) return null
+  const listId = `evidence-${topic}-studies`
+  const critiquesId = `evidence-${topic}-critiques`
+  const studiesId = `evidence-${topic}-studies-heading`
+  return (
+    <div className="flex flex-col gap-3">
+      {view.critiques.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <h3 id={critiquesId} className={LABEL}>
+            {view.critiquesHeading}
+          </h3>
+          {view.critiquesIndirect ? <p className="text-small text-on-dark-dim">{view.critiquesIndirect}</p> : null}
+          {/* Named by its heading, so a screen reader announces which list this is, and a test can ask for it alone. */}
+          <ul aria-labelledby={critiquesId} className="flex flex-col">
+            {view.critiques.map((c) => (
+              <GateCitation key={c.id} citation={c} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {studies ? (
+        <div className="flex flex-col gap-1">
+          <h3 id={studiesId} className={LABEL}>
+            {studies.heading}
+          </h3>
+          {studies.count > 0 ? (
+            <Button variant="quiet" className="self-start px-0!" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)}>
+              {toggleWords(open, studies.count)}
+            </Button>
+          ) : (
+            <p className="text-small text-on-dark-muted">{studies.countWords}</p>
+          )}
+          {/* Always in the page, so aria-controls names an element that exists, open or not. */}
+          <div id={listId}>
+            {open ? (
+              studies.groups.length > 0 ? (
+                <div className="flex flex-col gap-4">
+                  {studies.groups.map((g) => (
+                    <div key={g.id} className="flex flex-col gap-1">
+                      <h4 id={`${g.id}-heading`} className="text-small font-medium text-on-dark">
+                        {g.heading}
+                      </h4>
+                      <p className="text-small text-on-dark-muted">{g.countWords}</p>
+                      <ul aria-labelledby={`${g.id}-heading`} className="flex flex-col">
+                        {g.entries.map((c) => (
+                          <GateCitation key={c.id} citation={c} />
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <ul aria-labelledby={studiesId} className="flex flex-col">
+                  {studies.entries.map((c) => (
+                    <GateCitation key={c.id} citation={c} />
+                  ))}
+                </ul>
+              )
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {view.critiques.length > 0 || open
+        ? view.footer.map((line) => (
+            <p key={line} className="text-small text-on-dark-muted">
+              {line}
+            </p>
+          ))
+        : null}
     </div>
   )
 }
