@@ -38,7 +38,7 @@ Swap lists the substitutions in order as wide buttons, plus "Keep <own exercise>
 
 ## 6. Stop this exercise
 
-Stop lists the reasons in enum order, sharp joint-line pain first, with the reps field still showing ("reps done before stopping"). One tap logs the current set with `stopped: true` and the reason; the slot reads "– Stopped: <reason>" and is done for this session, both sides.
+Stop lists the reasons in enum order, sharp joint-line pain first, with the reps field still showing ("reps done before stopping"), starting at 0. One tap logs the current set with `stopped: true`, that count and the reason (a 0 is no done set and no target next time); its row in the logged sets changes the reason or lifts the stop; the slot reads "– Stopped: <reason>" and is done for this session, both sides.
 
 ## 7. Pain and RPE
 
@@ -48,15 +48,17 @@ RPE prefills from the slot's target, else the last RPE logged for that exercise,
 
 Height, range stop and stage are words with a "Change" that opens the control (**fix**: five open steppers do not fit). Range stop offers only the engine's ladder (to 45°, to 30°), never 1° steps (**fix**).
 
+On an exercise's last open set the bar asks whether the rating is still its worst; Done answers yes.
+
 ## 8. Rest timer
 
-No timer state: the start is the `loggedAt` of the newest set when that set ends a round, fed to `RestTimer` with `settings.restTimerSeconds`. Lock, reload or app switch cannot stretch it. "Skip rest" hides it. "Go" hides five minutes after the rest ends.
+No timer state: the start is the `loggedAt` of the newest set when that set ends a round, fed to `RestTimer` with `settings.restTimerSeconds`. Lock, reload or app switch cannot stretch it. "Skip rest" hides it. While the timer shows, the screen is kept on where the browser supports it. Past zero it says "Go" and counts up how far over, the button reads "Hide", and it hides five minutes after the rest ends.
 
 Corrections keep the stored `loggedAt`; only a new set stamps now (**fix**: a fresh stamp would restart the timer and reorder sets for the climbing check).
 
 ## 9. Resume, abandon, finish
 
-Resume re-derives everything from Dexie: done sets, the pointer, swaps, stops. "End without finishing" asks inline ("Keeps the 7 sets logged"), sets `status: 'abandoned'`, returns to Today. "Finish session" works anytime: it names slots not logged ("not logged; they keep last session's prescription", **fix** of the original wording), shows max pain prefilled with the highest logged pain, then writes `maxPainDuring`, `finishedAt`, `status: 'finished'`. Finished and abandoned workouts open on the summary: per exercise its sets in words, its session reading as a word with a mark, the sentence for that reading, any stop, then "Tomorrow's morning check completes the reading; until then it reads hold." and "Back to Today".
+Resume re-derives everything from Dexie: done sets, the pointer, swaps, stops. "End without finishing" asks inline ("Keeps the 7 sets logged"), sets `status: 'abandoned'`, returns to Today. "Finish session" works anytime: it names slots not logged ("not logged; they keep last session's prescription", **fix** of the original wording), shows max pain prefilled with the highest logged pain, then writes `maxPainDuring`, `finishedAt`, `status: 'finished'`. Finished and abandoned workouts open on the summary: per exercise its sets in words, its session reading as a word with a mark, the sentence for that reading, any stop, then "Tomorrow's morning check completes the reading; until then it reads hold." and "Back to Today". A session finished or ended today can be carried on from its summary; reopening clears what Finish asked (PROGRAM-QUESTIONS 145(e)).
 
 ## 10. State model
 
@@ -76,14 +78,14 @@ A rejected write shows "Not saved: <reason>. Tap Done again." and nothing advanc
 6. The rest timer counts from the stored stamp and survives a reload.
 7. Pain unrated: the set saves with no pain; rating it later updates every set of the exercise.
 8. RPE prefilled from the target; unrated RPE says the load can't step up.
-9. First-time loaded exercise: Done reads "Pick a load first" until the load is above 0.
+9. First-time loaded exercise: Done reads "Pick a load first" until the load is above 0. On a Smith bar or the sled, Empty bar answers 0.
 10. Swap shows the substitutions in order; after a swap the prescription and the logged exercise id change.
 11. A swap survives a reload before and after the first set.
-12. Stop logs the current set with the reason and ends the slot.
+12. Stop logs the current set with the reason and the count done (from 0) and ends the slot; the set's row changes or lifts the stop.
 13. Optional slots are never automatic; tapping one makes it current.
 14. Editing a done set keeps its time stamp and its id.
 15. Finish names unlogged slots, asks max pain, writes finished, shows the summary.
 16. End without finishing keeps the sets and marks the workout abandoned.
-17. Reopening a finished workout shows the summary, read-only.
+17. Reopening a finished workout shows the summary; a logged set can be corrected there, and the session stays finished.
 18. Every control is at least 44 px and every state has a word or a mark.
 19. Nothing on the screen decides a load, a reading or an order: those come from `src/rules`.

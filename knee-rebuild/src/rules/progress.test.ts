@@ -360,3 +360,15 @@ describe('phaseEntryWeek: the week a confirmed phase is entered (PROGRAM-QUESTIO
     expect(entry('2026-10-30')).toBe(1)
   })
 })
+
+describe('a load never lifted', () => {
+  const zero = (s: SetLog): SetLog => ({ ...s, stopped: true, stopReason: 'time' })
+  const records = attachChecks([workout('w1', '2026-12-01')], [set('w1', 'right', 1, 20, 8), zero(set('w1', 'right', 2, 25, 0)), set('w1', 'left', 1, 20, 8), zero(set('w1', 'left', 2, 30, 0))], [])
+
+  it('is not on the load series or in a slot pair', () => {
+    expect(loadSeries(records, 'bulgarian-split-squat').map((p) => p.load)).toEqual([20, 20])
+    const [record] = records
+    if (!record) throw new Error('no record')
+    expect(slotPairs(record, 'bulgarian-split-squat', 'right').map((p) => [p.injured.load, p.other.load])).toEqual([[20, 20]])
+  })
+})

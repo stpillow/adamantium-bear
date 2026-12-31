@@ -108,3 +108,11 @@ describe('morningCheckApplies', () => {
     expect(morningCheckApplies(check({ date: '2026-11-05' }), workout)).toBe(false)
   })
 })
+
+describe('a stop before the first rep still reads', () => {
+  const stopped = (stopReason: SetLog['stopReason']) => sessionReading([set(1, 1), set(2, 1, { reps: 0, stopped: true, stopReason })]).result
+  it('hold for time, back-off for sharp joint-line pain', () => {
+    expect(stopped('time')).toBe('hold')
+    expect(stopped('sharp-joint-line-pain')).toBe('back-off')
+  })
+})

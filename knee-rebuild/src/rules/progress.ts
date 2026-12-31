@@ -6,6 +6,7 @@ import { locationIdOf } from './locations.ts'
 import { weekMiles } from './mileage.ts'
 import { morningCheckApplies } from './reading.ts'
 import { symmetryPercent } from './unilateral.ts'
+import { nothingDone } from './stops.ts'
 
 const happened = (r: WorkoutRecord) => r.workout.status === 'finished' || r.workout.status === 'abandoned'
 
@@ -23,12 +24,12 @@ export interface LoadPoint {
   count: number
 }
 
-/** Load over time for one exercise: per session and side, the heaviest set across the workout's slots (display only; the gate prefill and the symmetry line pair sides within one slot, `slotPairs`). Stopped sets count as logged. */
+/** Load over time for one exercise: per session and side, the heaviest set across the workout's slots (display only; the gate prefill and the symmetry line pair sides within one slot, `slotPairs`). Stopped sets count as logged, except one stopped before its first rep: that load was never lifted. */
 export function loadSeries(records: readonly WorkoutRecord[], exerciseId: string): LoadPoint[] {
   const points: LoadPoint[] = []
   for (const record of records) {
     if (!happened(record)) continue
-    const own = record.sets.filter((s) => s.exerciseId === exerciseId)
+    const own = record.sets.filter((s) => s.exerciseId === exerciseId && !nothingDone(s))
     for (const side of new Set(own.map((s) => s.side))) {
       const best = bestSet(own.filter((s) => s.side === side))
       if (best) points.push({ date: record.workout.date, side, load: best.load, count: count(best) })
@@ -54,7 +55,7 @@ export interface SlotPair {
  */
 export function slotPairs(record: WorkoutRecord, exerciseId: string, injuredSide: Side): SlotPair[] {
   const otherSide: Side = injuredSide === 'left' ? 'right' : 'left'
-  const own = record.sets.filter((s) => s.exerciseId === exerciseId)
+  const own = record.sets.filter((s) => s.exerciseId === exerciseId && !nothingDone(s))
   const slotIds = [...new Set(own.map((s) => s.slotId))].sort()
   const pairs: SlotPair[] = []
   for (const slotId of slotIds) {
