@@ -117,13 +117,17 @@ describe('last time on the card (PROGRAM-QUESTIONS 242)', () => {
     expect(lastTimeLine(last([set('w', 1, 0, 10, { slotId: 'p1a-9', exerciseId: elliptical.id })]), elliptical, SLOTS, 'full')).toBe('Last time, Tuesday Dec 8: 10 min · pain 2')
   })
 
-  it('is for the side of the set about to be done; with no set open, only a slot logged as one keeps a line', () => {
+  it('is for the side of the set about to be done; with no set open, only a slot logged as both legs together keeps a line', () => {
     expect(lastTimeSide({ editing: false, stepSide: 'left', slotSides: ['right', 'left'] })).toBe('left')
     expect(lastTimeSide({ editing: false, stepSide: 'both', slotSides: ['both'] })).toBe('both')
     // A single-leg slot finished or stopped, tapped in the list: the card names no side, so no leg's numbers stand for the slot.
     expect(lastTimeSide({ editing: false, stepSide: undefined, slotSides: ['right', 'left'] })).toBeNull()
     expect(lastTimeSide({ editing: false, stepSide: undefined, slotSides: ['both'] })).toBe('both')
     expect(lastTimeSide({ editing: false, stepSide: undefined, slotSides: [] })).toBeNull()
+    // An injured-only slot (the single-leg balance) logs one leg, and its finished card doesn't name that leg either.
+    expect(lastTimeSide({ editing: false, stepSide: 'right', slotSides: ['right'] })).toBe('right')
+    expect(lastTimeSide({ editing: false, stepSide: undefined, slotSides: ['right'] })).toBeNull()
+    expect(lastTimeSide({ editing: false, stepSide: undefined, slotSides: ['left'] })).toBeNull()
     // While a set is being corrected the card shows that set, not the next one.
     expect(lastTimeSide({ editing: true, stepSide: 'left', slotSides: ['right', 'left'] })).toBeNull()
   })

@@ -67,15 +67,16 @@ const unitWord = (unit: RepUnit, n: number) => ({ reps: '', seconds: ' s', minut
 
 /**
  * Which side the "Last time" line is for: the side of the set about to be done. With no set open
- * (a slot finished or stopped, tapped in the list) the card names no side, so a slot logged a side
- * at a time gets no line rather than one leg's numbers passing for the slot's; a slot logged as one
- * keeps its only side. None while a set is being corrected: the card shows that set, not the next
- * (PROGRAM-QUESTIONS 242(g)).
+ * (a slot finished or stopped, tapped in the list) the card names no side, so a slot logged a leg
+ * at a time gets no line rather than one leg's numbers passing for the slot's. That holds for the
+ * injured-only slots too (the single-leg balance): one leg is all they log, and the finished card
+ * still doesn't say which. A slot logged as both legs together keeps its line. None while a set is
+ * being corrected: the card shows that set, not the next (PROGRAM-QUESTIONS 242(g)).
  */
 export function lastTimeSide(input: { editing: boolean; stepSide: SetSide | undefined; slotSides: readonly SetSide[] }): SetSide | null {
   if (input.editing) return null
   if (input.stepSide !== undefined) return input.stepSide
-  return input.slotSides.length === 1 ? (input.slotSides[0] ?? null) : null
+  return input.slotSides.length === 1 && input.slotSides[0] === 'both' ? 'both' : null
 }
 
 /** What a set was done at beyond its load: the step, the range stop, the stage. */
