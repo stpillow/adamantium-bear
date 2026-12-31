@@ -38,7 +38,7 @@ Swap lists the substitutions in order as wide buttons, plus "Keep <own exercise>
 
 ## 6. Stop this exercise
 
-Stop lists the reasons in enum order, sharp joint-line pain first, with the reps field still showing ("reps done before stopping"). One tap logs the current set with `stopped: true` and the reason; the slot reads "– Stopped: <reason>" and is done for this session, both sides.
+Stop lists the reasons in enum order, sharp joint-line pain first, with the reps field still showing ("reps done before stopping"), starting at 0. One tap logs the current set with `stopped: true`, that count and the reason (a 0 is no done set and no target next time); its row in the logged sets changes the reason or lifts the stop; the slot reads "– Stopped: <reason>" and is done for this session, both sides.
 
 ## 7. Pain and RPE
 
@@ -79,7 +79,7 @@ A rejected write shows "Not saved: <reason>. Tap Done again." and nothing advanc
 9. First-time loaded exercise: Done reads "Pick a load first" until the load is above 0.
 10. Swap shows the substitutions in order; after a swap the prescription and the logged exercise id change.
 11. A swap survives a reload before and after the first set.
-12. Stop logs the current set with the reason and ends the slot.
+12. Stop logs the current set with the reason and the count done (from 0) and ends the slot; the set's row changes or lifts the stop.
 13. Optional slots are never automatic; tapping one makes it current.
 14. Editing a done set keeps its time stamp and its id.
 15. Finish names unlogged slots, asks max pain, writes finished, shows the summary.

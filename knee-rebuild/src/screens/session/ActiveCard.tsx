@@ -10,6 +10,8 @@ import type { Draft } from '../../rules/prefill.ts'
 import type { Step } from '../../rules/runOrder.ts'
 import type { SetLog, SetSide, Side, Slot, StopReason } from '../../schema/index.ts'
 import {
+  STOP_BAR_LINE,
+  STOP_PANEL_WORDS,
   STOP_REASONS,
   countLabel,
   countStep,
@@ -25,11 +27,14 @@ import {
   showsLoad,
   sideLine,
   sideWords,
+  stopDraft,
   type CardModel,
   type SwapChoice,
 } from '../SessionRunner.helpers.ts'
 import { DoneBar } from './DoneBar.tsx'
 import { GymNotes, type GymAction, type RackAsk } from './GymNotes.tsx'
+import { liftWords } from './Correction.helpers.ts'
+import { StopEditor } from './StopEditor.tsx'
 
 export interface ActiveCardProps {
   mode: EngineMode
@@ -69,7 +74,8 @@ export interface ActiveCardProps {
   /** What the bar offers when this slot has nothing open. */
   idleBar: { line: string; label: string; onPress: () => void }
   onLog: (draft: Draft, stop?: StopReason) => void
-  onSave: (set: SetLog, draft: Draft) => void
+  /** `stop` changes a stopped set's reason, or with null lifts the stop; absent keeps it. */
+  onSave: (set: SetLog, draft: Draft, stop?: StopReason | null) => void
   onRemove: (set: SetLog) => void
   onEdit: (set: SetLog | null) => void
   onSwap: (exerciseId: string | null) => void
@@ -92,6 +98,8 @@ export function ActiveCard(props: ActiveCardProps) {
   const [change, setChange] = useState<'height' | 'range' | 'stage' | null>(null)
   const [showCues, setShowCues] = useState(slotSets.length === 0)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  /** The count done before stopping, its own field: the set's prefilled count is never logged by a stop. */
+  const [stopCount, setStopCount] = useState(0)
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
 
   const doneRows = [...slotSets].sort((a, b) => a.setNumber - b.setNumber || sideOrder(a.side, injuredSide) - sideOrder(b.side, injuredSide))
@@ -128,6 +136,10 @@ export function ActiveCard(props: ActiveCardProps) {
   if (editing && draft) {
     barLabel = `Save set ${editing.setNumber}`
     barPress = () => props.onSave(editing, draft)
+  } else if (step && draft && panel === 'stop') {
+    // While the reasons are open the bar never offers to log the full set.
+    barLabel = 'Back to the set'
+    barPress = () => setPanel(null)
   } else if (step && draft) {
     const sideWord = sideText ? `, ${sideText.split(' · ')[0]?.toLowerCase()}` : ''
     barLabel = blockedOnLoad ? model.loadBar : blockedOnPain ? 'Rate pain first' : `Done: set ${step.setNumber} of ${totalForSide}${sideWord}`
@@ -293,11 +305,11 @@ export function ActiveCard(props: ActiveCardProps) {
 
             <Stepper
               label={panel === 'stop' ? `${countLabel(repUnit)} done before stopping` : countLabel(repUnit)}
-              value={draft.count}
+              value={panel === 'stop' ? stopCount : draft.count}
               step={countStep(repUnit)}
               min={0}
               max={600}
-              onChange={(v) => set({ count: v })}
+              onChange={(v) => (panel === 'stop' ? setStopCount(v) : set({ count: v }))}
             />
 
             {showRpe ? (
@@ -311,6 +323,15 @@ export function ActiveCard(props: ActiveCardProps) {
 
             {editing ? (
               <div className="flex flex-col gap-3">
+                {editing.stopped ? (
+                  <StopEditor
+                    reason={editing.stopReason}
+                    liftLabel={liftWords(draft.count)}
+                    busy={props.busy}
+                    onReason={(r) => props.onSave(editing, draft, r)}
+                    onLift={() => props.onSave(editing, draft, null)}
+                  />
+                ) : null}
                 <Button variant="quiet" onClick={() => props.onEdit(null)}>
                   Back without saving
                 </Button>
@@ -338,10 +359,10 @@ export function ActiveCard(props: ActiveCardProps) {
         {!editing && ((step && draft) || props.held) ? (
           panel === 'stop' && step && draft ? (
             <div aria-label="Stop this exercise" className="flex flex-col gap-2">
-              <p className="text-body text-on-dark">Why stop? The set logs with the count above, then this exercise is done for today, both sides.</p>
+              <p className="text-body text-on-dark">{STOP_PANEL_WORDS}</p>
               {blockedOnLoad ? <p className="text-small text-on-dark">Enter the load you used above first.</p> : null}
               {STOP_REASONS.map((r) => (
-                <Button key={r.value} wide onClick={() => props.onLog(draft, r.value)} disabled={props.busy || blockedOnLoad}>
+                <Button key={r.value} wide onClick={() => props.onLog(stopDraft(draft, stopCount), r.value)} disabled={props.busy || blockedOnLoad}>
                   {r.label}
                 </Button>
               ))}
@@ -393,7 +414,13 @@ export function ActiveCard(props: ActiveCardProps) {
                 </Button>
               ) : null}
               {step && draft ? (
-                <Button variant="quiet" onClick={() => setPanel('stop')}>
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setStopCount(0)
+                    setPanel('stop')
+                  }}
+                >
                   Stop this exercise
                 </Button>
               ) : null}
@@ -407,7 +434,7 @@ export function ActiveCard(props: ActiveCardProps) {
           </p>
         ) : null}
       </section>
-      <DoneBar timer={props.timer} line={draftLine} label={barLabel} disabled={props.busy || barDisabled} onPress={barPress} />
+      <DoneBar timer={props.timer} line={panel === 'stop' && step && draft && !editing ? STOP_BAR_LINE : draftLine} label={barLabel} disabled={props.busy || barDisabled} onPress={barPress} />
     </>
   )
 }

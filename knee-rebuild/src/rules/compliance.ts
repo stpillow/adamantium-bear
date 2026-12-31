@@ -2,6 +2,7 @@ import type { SetLog, Settings, Slot, Workout } from '../schema/index.ts'
 import { deloadSets } from './deload.ts'
 import { isExtraSlotId } from './extensions.ts'
 import { phaseWeekOf, slotRunsInPhaseWeek } from './session.ts'
+import { nothingDone } from './stops.ts'
 
 /*
  * Sets-based session compliance (Batch B, PROGRAM-QUESTIONS 163): the Summary's "7 of 9 prescribed
@@ -51,21 +52,23 @@ const sidesOf = (slot: ComplianceSlot) => (slot.unilateral && !slot.injuredOnly 
 export function sessionCompliance(input: {
   slots: readonly ComplianceSlot[]
   workout: Pick<Workout, 'isDeload'>
-  sets: readonly Pick<SetLog, 'slotId' | 'stopped'>[]
+  sets: readonly (Pick<SetLog, 'slotId' | 'stopped'> & Partial<Pick<SetLog, 'reps' | 'seconds'>>)[]
   phaseWeek: number | null
 }): SessionCompliance {
   const result: SessionCompliance = { prescribed: 0, logged: 0, extra: 0, exercises: 0, stopped: 0, excluded: false }
   for (const slot of input.slots) {
     const own = input.sets.filter((s) => s.slotId === slot.id)
+    // A stop before the first rep is no done set; its slot still ran, and stopped.
+    const worked = own.filter((s) => !nothingDone(s)).length
     if (isExtraSlotId(slot.id)) {
-      result.extra += own.length
+      result.extra += worked
       continue
     }
     if (own.length === 0) continue
     const prescribed = (input.workout.isDeload ? deloadSets(slot.sets) : slot.sets) * sidesOf(slot)
     result.prescribed += prescribed
-    result.logged += Math.min(own.length, prescribed)
-    result.extra += Math.max(0, own.length - prescribed)
+    result.logged += Math.min(worked, prescribed)
+    result.extra += Math.max(0, worked - prescribed)
     result.exercises += 1
     if (own.some((s) => s.stopped)) result.stopped += 1
   }

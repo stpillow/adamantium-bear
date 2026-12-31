@@ -63,6 +63,7 @@ import {
   slotRepUnit,
   standingMarkFor,
   staleStoredSwaps,
+  stopAfterEdit,
   stopReasonLabel,
   summaryTemplateFor,
   swapChoices,
@@ -345,10 +346,21 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
     )
   }
 
-  function saveEdit(original: SetLog, plan: RunnerSlot['plan'], draft: Draft) {
+  function saveEdit(original: SetLog, plan: RunnerSlot['plan'], draft: Draft, change?: StopReason | null) {
+    // A lifted stop lands the card on the slot's next open set.
+    const closed = () => {
+      setEditingId(null)
+      if (change === null) setFocusSlot(plan.slot.id)
+    }
+    // A stop lifted with nothing done leaves no set.
+    if (change === null && draft.count === 0) {
+      void write(() => deleteSet(original.id), closed)
+      return
+    }
     const exercise = exerciseById(original.exerciseId)
     const unit = effectiveSlot(plan.slot, exercise).repUnit
     const pain = settings.painPerSet ? draft.pain : (painPicked[painKey(plan.slot.id, exercise.id)] ?? original.painDuring ?? null)
+    const stop = stopAfterEdit(original, change)
     const set = buildSet({
       workoutId: workout.id,
       slot: plan.slot,
@@ -360,11 +372,11 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
       draft: { ...draft, pain },
       // A correction keeps its time stamp: a fresh one would restart the rest timer and reorder sets for the climbing check.
       loggedAt: original.loggedAt ?? new Date().toISOString(),
-      ...(original.stopped ? { stop: original.stopReason ?? 'other' } : {}),
+      ...(stop ? { stop } : {}),
       // A correction keeps the stamp it was logged with: the rack it ran at doesn't change after the fact.
       rackCapped: original.rackCapped === true,
     })
-    void write(() => upsertSet(set), () => setEditingId(null))
+    void write(() => upsertSet(set), closed)
   }
 
   function setExercisePain(slotId: string, exerciseId: string, value: number) {
@@ -602,7 +614,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
         line: held
           ? heldBarWords(location.name)
           : stopOfActive
-            ? `Stopped: ${stopReasonLabel(stopOfActive.stopReason).toLowerCase()}. This exercise is done for today.`
+            ? `Stopped: ${stopReasonLabel(stopOfActive.stopReason).toLowerCase()}. This exercise is done for today. Tap its set above to change that.`
             : 'All sets for this slot are logged.',
         label: `Next: ${nextName}`,
         onPress: skip,
@@ -739,7 +751,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
             timer={timer}
             idleBar={idleBar}
             onLog={(draft, stop) => current && logStep(current, activeSlot, draft, stop)}
-            onSave={(set, draft) => saveEdit(set, activePlan, draft)}
+            onSave={(set, draft, stop) => saveEdit(set, activePlan, draft, stop)}
             onRemove={(set) => void write(() => deleteSet(set.id), () => setEditingId(null))}
             onEdit={(set) => setEditingId(set ? set.id : null)}
             onSwap={(id) => swap(activeSlot, id)}

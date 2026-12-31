@@ -655,3 +655,31 @@ describe('a down period: clean twice repeats instead of stepping up (Batch E, PR
     expect(healthy).toMatchObject({ side: 'left', load: 20, repsTarget: 9, budgetFromInjured: true, basis: 'paused' })
   })
 })
+
+describe('a stop before the first rep of a set', () => {
+  const stoppedAtZero = (n: number) => setLog(n, { reps: 0, stopped: true, stopReason: 'time', rpe: undefined })
+
+  it('never prefills the 0: only the sets with work are repeated', () => {
+    const p = one({ lastSets: [setLog(1), stoppedAtZero(2)], readings: ['hold'] })
+    expect(p.perSet).toEqual([{ load: 8, reps: 12 }])
+    expect(p).toMatchObject({ load: 8, repsTarget: 12 })
+  })
+
+  it('with only the stop, the target falls to the bottom of the range', () => {
+    const p = one({ lastSets: [stoppedAtZero(1)], readings: ['hold'] })
+    expect(p.perSet).toBeUndefined()
+    expect(p).toMatchObject({ load: 8, repsTarget: 10 })
+  })
+
+  it('still counts as history, so a back-off cuts the load', () => {
+    expect(one({ lastSets: [stoppedAtZero(1)], readings: ['back-off'] }).load).toBe(backOffLoad(8, 1))
+  })
+
+  it('and moves a bodyweight exercise to its easier version', () => {
+    const nordic = ex({ id: 'nordic-negatives', pattern: 'hamstring', loadType: 'bodyweight', loadUnit: 'none', increment: 0 })
+    const curl = ex({ id: 'single-leg-seated-leg-curl' })
+    const s = slot({ exerciseId: 'nordic-negatives', progressionRule: 'fixed', substitutionIds: [curl.id] })
+    const last = [setLog(1, { exerciseId: nordic.id, load: 0, loadUnit: 'none', reps: 0, stopped: true, stopReason: 'sharp-joint-line-pain' })]
+    expect(one({ slot: s, exercise: nordic, substitutions: [curl], readings: ['back-off'], lastSets: last }).exerciseId).toBe(curl.id)
+  })
+})

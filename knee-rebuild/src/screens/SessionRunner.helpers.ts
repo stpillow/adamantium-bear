@@ -41,6 +41,20 @@ export function stopReasonLabel(reason: StopReason | undefined): string {
   return STOP_REASONS.find((r) => r.value === reason)?.label ?? 'no reason'
 }
 
+export const STOP_PANEL_WORDS = 'Why stop? The count above starts at 0: set it to what you did on this set. Then this exercise is done for today, both sides.'
+export const STOP_BAR_LINE = 'Pick a reason above to stop, or go back to the set.'
+
+/** The set a stop logs: the count done before stopping. With nothing done there is no effort to rate. */
+export function stopDraft(draft: Draft, count: number): Draft {
+  return { ...draft, count, rpe: count === 0 ? null : draft.rpe }
+}
+
+/** The stop a corrected set carries: kept (`change` undefined), lifted (null), or given a new reason. */
+export function stopAfterEdit(original: SetLog, change: StopReason | null | undefined): StopReason | undefined {
+  if (change === undefined) return original.stopped ? (original.stopReason ?? 'other') : undefined
+  return change ?? undefined
+}
+
 export function templateForWorkout(workout: Pick<Workout, 'templateId'>, templates: readonly SessionTemplate[]): SessionTemplate | null {
   return templates.find((t) => t.id === workout.templateId) ?? null
 }
