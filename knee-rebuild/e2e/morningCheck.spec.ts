@@ -55,3 +55,51 @@ test('the result opens at its top', async ({ page }) => {
   await expect(page.getByRole('radio', { name: /Yes, or none$/ })).toBeChecked()
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })
+
+const FLAG = /^Numbness or tingling below the knee/
+
+/** Saves a check with a red flag ticked, then opens Today, which the stop has taken over. */
+async function saveFlagged(page: Page): Promise<void> {
+  await openCheck(page)
+  await answerFine(page)
+  await page.getByRole('switch', { name: FLAG }).click()
+  await page.getByRole('button', { name: 'Save and stop: 1 red flag' }).click()
+  await expect(page.getByRole('region', { name: 'Red flag' })).toContainText('Stop. Call the ortho or PT.')
+  await page.getByRole('button', { name: 'Today', exact: true }).first().click()
+}
+
+const stopHeading = (page: Page) => page.getByRole('heading', { name: 'Stop. Call the ortho or PT.' })
+
+test('a wrong tap can be cleared the same day, in two taps, with a note', async ({ page }) => {
+  await saveFlagged(page)
+  await expect(stopHeading(page)).toBeVisible()
+  await page.getByRole('button', { name: 'This morning’s check' }).click()
+  await page.getByRole('switch', { name: FLAG }).click()
+  await page.getByRole('button', { name: 'Save check' }).click()
+  const wrong = page.getByRole('region', { name: 'Wrong tap?' })
+  await wrong.getByRole('button', { name: 'It was a wrong tap' }).click()
+  await wrong.getByRole('button', { name: 'Yes, clear the stop' }).click()
+  await expect(page.getByText('The stop is cleared. A note is kept that it was a wrong tap.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Red flag' })).toHaveCount(0)
+
+  await page.goto('/#/')
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  await expect(page.getByText('Phase 1 · Week 1')).toBeVisible()
+  await expect(stopHeading(page)).toHaveCount(0)
+  await page.goto('/#/settings')
+  await expect(page.getByRole('region', { name: 'Red flag' })).toContainText('Ticked by mistake on this morning’s check')
+})
+
+test('a real flag holds: the next day offers no way back but Settings', async ({ page }) => {
+  await saveFlagged(page)
+  await page.clock.setSystemTime(new Date('2026-11-05T07:00:00-05:00'))
+  await page.goto('/#/morning')
+  await page.reload()
+  await answerFine(page)
+  await page.getByRole('button', { name: 'Save check' }).click()
+  await expect(page.getByRole('region', { name: 'Red flag' })).toContainText('Stop. Call the ortho or PT.')
+  await expect(page.getByRole('region', { name: 'Wrong tap?' })).toHaveCount(0)
+  await page.goto('/#/')
+  await expect(stopHeading(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'This morning’s check' })).toHaveCount(0)
+})

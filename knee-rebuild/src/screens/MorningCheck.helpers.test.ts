@@ -16,12 +16,15 @@ import {
   TAG_INTRO,
   TAG_LABELS,
   answeredForm,
+  afterWrongTap,
   appliesTo,
   buildCheck,
   buildLateCheck,
   formWords,
   kneeQuestions,
   saveWords,
+  stopCheckOffer,
+  wrongTapView,
   type AnsweredForm,
   lateFlagWords,
   lateOfferLabel,
@@ -188,6 +191,51 @@ describe('the four knee questions', () => {
       expect(words({ ...fine(), worseThanYesterday: null }, true).line).toBe('Not answered yet: worse than the day before.')
       expect(words(fine())).toEqual({ ready: true, label: 'Save check', line: null })
     }
+  })
+})
+
+describe('a ticked red flag, before Save', () => {
+  const flagged = { ...fine(), redFlags: ['locking'] }
+  it('says Save will stop the program, naming the one flag or counting several', () => {
+    expect(saveWords({ mode: 'full', late: false, form: flagged, catalog })).toEqual({ ready: true, label: 'Save and stop: 1 red flag', line: 'Ticked: Locking or catching. Saving stops the program: call the ortho or PT. If it was a wrong tap, untick it.' })
+    expect(saveWords({ mode: 'full', late: false, form: { ...fine(), redFlags: ['locking', 'giving-way', 'made-up'] }, catalog })).toEqual({ ready: true, label: 'Save and stop: 2 red flags', line: '2 red flags ticked. Saving stops the program: call the ortho or PT. If one was a wrong tap, untick it.' })
+    expect(saveWords({ mode: 'full', late: false, form: { ...fine(), redFlags: ['made-up'] }, catalog }).label).toBe('Save check')
+  })
+  it('does not make the call wait on the knee questions', () => {
+    expect(saveWords({ mode: 'full', late: false, form: { ...flagged, stiffnessUnder30Min: null, warmth: null }, catalog })).toEqual({ ready: false, label: 'Answer the knee questions first', line: 'Red flag ticked: call the ortho or PT now. To save it, answer: stiffness, warmth.' })
+  })
+  it('calls a past morning’s flag a note', () => {
+    expect(saveWords({ mode: 'full', late: true, form: flagged, catalog })).toEqual({ ready: true, label: 'Save check', line: 'A red flag on a past morning is saved as a note, not a stop.' })
+    expect(saveWords({ mode: 'full', late: true, form: { ...flagged, warmth: null }, catalog }).line).toBe('Not answered yet: warmth.')
+  })
+  it('adds nothing in tester mode', () => {
+    expect(saveWords({ mode: 'tester', late: false, form: flagged, catalog })).toEqual({ ready: true, label: 'Save check', line: null })
+    expect(saveWords({ mode: 'tester', late: false, form: { ...flagged, warmth: null }, catalog }).line).toBe('Not answered yet: warmth.')
+  })
+})
+
+describe('clearing a wrong tap', () => {
+  const today = '2026-11-04'
+  const stopped = settings({ redFlag: { active: true, since: today, items: ['locking', 'giving-way'] } })
+  it('offers it only for a stop from today with today’s check unflagged', () => {
+    expect(wrongTapView('full', { settings: stopped, checks: [check()], today })).toEqual({
+      line: 'Today’s check has no red flag ticked now, but the stop from earlier today is still on.',
+      ask: 'If it happened at all, even once, leave the stop on and call the ortho or PT. If it was only a wrong tap, clear it here.',
+    })
+    expect(wrongTapView('full', { settings: stopped, checks: [check({ redFlags: ['locking'] })], today })).toBeNull()
+    expect(wrongTapView('full', { settings: settings(), checks: [check()], today })).toBeNull()
+    expect(wrongTapView('tester', { settings: stopped, checks: [check()], today })).toBeNull()
+  })
+  it('clears the stop with a note naming what was ticked', () => {
+    expect(afterWrongTap('full', stopped, [check()], today, catalog).redFlag).toEqual({ active: false, items: [], clearedOn: today, clearNote: 'Ticked by mistake on this morning’s check: Locking or catching; The knee giving way' })
+    expect(afterWrongTap('full', stopped, [check({ redFlags: ['locking'] })], today, catalog)).toBe(stopped)
+    expect(afterWrongTap('tester', stopped, [check()], today, catalog)).toBe(stopped)
+  })
+  it('points Today’s stop to this morning’s check only on the day it began', () => {
+    expect(stopCheckOffer('full', stopped, today)).toBe('Ticked by mistake? Untick it on this morning’s check, then save.')
+    expect(stopCheckOffer('full', stopped, '2026-11-05')).toBeNull()
+    expect(stopCheckOffer('full', settings(), today)).toBeNull()
+    expect(stopCheckOffer('tester', stopped, today)).toBeNull()
   })
 })
 

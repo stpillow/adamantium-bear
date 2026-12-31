@@ -11,7 +11,7 @@ import { Screen } from '../components/Screen.tsx'
 import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
 import { useActiveLocation, useHistory, useSettings } from '../db/hooks.ts'
-import { addLateMorningCheck, addMorningCheck, saveSettings, type History } from '../db/repo.ts'
+import { addLateMorningCheck, addMorningCheck, foldSettings, saveSettings, type History } from '../db/repo.ts'
 import { addDays } from '../rules/calendar.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
 import { lateCheckFor, type LateCheckOffer } from '../rules/lateCheck.ts'
@@ -19,6 +19,7 @@ import { MORNING_TAGS, type IsoDate, type Location, type MorningCheck as CheckRe
 import {
   TAG_LABELS,
   afterSave,
+  afterWrongTap,
   answeredForm,
   buildCheck,
   buildLateCheck,
@@ -48,6 +49,7 @@ import {
   tagSectionLabel,
   toggleFlag,
   withCheck,
+  wrongTapView,
 } from './MorningCheck.helpers.ts'
 
 const TITLE = 'Morning check'
@@ -106,7 +108,19 @@ export function MorningCheck({ date }: { date?: string } = {}) {
   // then reads "already saved"; the screen must not remount to that refusal.
   if (view === 'result' && lateSaved) return <LateResult mode={mode} saved={lateSaved} />
   if (view === 'result' && saved) {
-    return <Result mode={mode} saved={saved} location={activeLocation} onChange={() => { setView('form'); window.scrollTo(0, 0) }} />
+    return (
+      <Result
+        mode={mode}
+        saved={saved}
+        location={activeLocation}
+        today={today}
+        onReleased={(next) => setSaved((s) => (s ? { ...s, settings: next } : s))}
+        onChange={() => {
+          setView('form')
+          window.scrollTo(0, 0)
+        }}
+      />
+    )
   }
 
   if (date !== undefined && date !== today) {
@@ -153,9 +167,10 @@ function Label({ children }: { children: ReactNode }) {
   return <h2 className="font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted">{children}</h2>
 }
 
-function Section({ label, children }: { label: string; children: ReactNode }) {
+/** `ruled` draws a line above, so the groups under it read as separate ones. */
+function Section({ label, ruled = false, children }: { label: string; ruled?: boolean; children: ReactNode }) {
   return (
-    <section aria-label={label} className="flex flex-col gap-3">
+    <section aria-label={label} className={`flex flex-col gap-3 ${ruled ? 'border-t border-on-dark-faint pt-4' : ''}`}>
       <Label>{label}</Label>
       {children}
     </section>
@@ -228,6 +243,9 @@ function CheckFormScreen({
         <p className="text-small text-on-dark-dim">{existing.line}</p>
       ) : null}
 
+      {/* He may have unticked, saved and left: the offer waits here too, while nothing is ticked. */}
+      <WrongTap mode={mode} view={form.redFlags.length > 0 ? null : wrongTapView(mode, { settings, checks: history.morningChecks, today })} today={today} onReleased={() => undefined} />
+
       <CheckFields mode={mode} form={form} setForm={setForm} late={false} />
 
       {error ? (
@@ -240,6 +258,72 @@ function CheckFormScreen({
         {saving ? 'Saving…' : words.label}
       </Button>
     </Screen>
+  )
+}
+
+/**
+ * The way back from a wrong red-flag tap, the day it was made: two taps, inline, and a note kept.
+ * The rule is asked again on the stored rows as it writes (foldSettings), so a screen gone stale
+ * clears nothing.
+ */
+function WrongTap({ mode, view, today, onReleased }: { mode: EngineMode; view: { line: string; ask: string } | null; today: IsoDate; onReleased: (next: Settings) => void }) {
+  const [step, setStep] = useState<'idle' | 'confirm' | 'writing' | 'done'>('idle')
+  const [problem, setProblem] = useState<string | null>(null)
+
+  async function release() {
+    setStep('writing')
+    setProblem(null)
+    const kept: { next: Settings | null } = { next: null }
+    try {
+      const cleared = await foldSettings(today, (stored, checks) => {
+        kept.next = afterWrongTap(mode, stored, checks, today, PROGRAM.redFlags)
+        return kept.next
+      })
+      if (!cleared || kept.next === null) {
+        setStep('idle')
+        setProblem('The stop is still on: something changed since this screen opened. Settings clears it, with a note.')
+        return
+      }
+      setStep('done')
+      onReleased(kept.next)
+    } catch (e) {
+      setStep('confirm')
+      setProblem(`The stop is still on: it could not be cleared (${errorWords(e)}). Try again.`)
+    }
+  }
+
+  // Before the null view: the line stays once the stop, and so the offer, is gone.
+  if (step === 'done') {
+    return (
+      <p role="status" className="text-body text-on-dark">
+        The stop is cleared. A note is kept that it was a wrong tap.
+      </p>
+    )
+  }
+  if (view === null) return null
+  return (
+    <Section label="Wrong tap?">
+      <p className="text-body text-on-dark">{view.line}</p>
+      <p className="text-body text-on-dark-dim">{view.ask}</p>
+      {step === 'idle' ? (
+        <Button onClick={() => setStep('confirm')}>It was a wrong tap</Button>
+      ) : (
+        <>
+          <p className="text-body text-on-dark">Clear the stop? Progression starts again.</p>
+          <Button variant="primary" wide disabled={step === 'writing'} onClick={() => void release()}>
+            Yes, clear the stop
+          </Button>
+          <Button wide disabled={step === 'writing'} onClick={() => setStep('idle')}>
+            Keep the stop
+          </Button>
+        </>
+      )}
+      {problem ? (
+        <p role="alert" className="text-body text-on-dark wrap-anywhere">
+          {problem}
+        </p>
+      ) : null}
+    </Section>
   )
 }
 
@@ -262,7 +346,7 @@ function CheckFields({ mode, form, setForm, late }: { mode: EngineMode; form: Ch
         <p className="text-small text-on-dark-muted">{words.painNote}</p>
       </Section>
 
-      <Section label={intros.flagSection}>
+      <Section label={intros.flagSection} ruled>
         <p className="text-small text-on-dark-muted">{intros.flagIntro}</p>
         {intros.lateFlagIntro ? <p className="text-small text-on-dark">{intros.lateFlagIntro}</p> : null}
         {PROGRAM.redFlags.map((flag) => (
@@ -271,7 +355,7 @@ function CheckFields({ mode, form, setForm, late }: { mode: EngineMode; form: Ch
         {intros.notFlags ? <p className="text-small text-on-dark-dim">{intros.notFlags}</p> : null}
       </Section>
 
-      <Section label={tagSectionLabel(late)}>
+      <Section label={tagSectionLabel(late)} ruled>
         <p className="text-small text-on-dark-muted">{tagIntro(mode)}</p>
         {MORNING_TAGS.map((tag) => (
           <Tap key={tag} label={TAG_LABELS[tag]} value={form.tags.includes(tag)} onChange={() => set('tags')(toggleFlag(form.tags, tag))} yes="Tagged" no="No" />
@@ -469,7 +553,21 @@ function WrittenResult({ logged, ownFlag }: { logged: string[]; ownFlag: string 
   )
 }
 
-function Result({ mode, saved, location, onChange }: { mode: EngineMode; saved: Saved; location: Location; onChange: () => void }) {
+function Result({
+  mode,
+  saved,
+  location,
+  today,
+  onReleased,
+  onChange,
+}: {
+  mode: EngineMode
+  saved: Saved
+  location: Location
+  today: IsoDate
+  onReleased: (next: Settings) => void
+  onChange: () => void
+}) {
   const { check, subject, settings, history } = saved
   const view = checkResultView(mode, saved, PROGRAM)
   return (
@@ -507,6 +605,8 @@ function Result({ mode, saved, location, onChange }: { mode: EngineMode; saved: 
               <Button onClick={() => navigate({ name: 'settings' })}>Open Settings</Button>
             </Section>
           ) : null}
+
+          <WrongTap mode={mode} view={wrongTapView(mode, { settings, checks: history.morningChecks, today })} today={today} onReleased={onReleased} />
 
           <Section label="Next time">
             <NextTime subject={subject} settings={settings} history={history} gym={{ location, kit: settings.kit }} />

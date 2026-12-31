@@ -4,7 +4,7 @@ import { addDays, dayOf, isDeloadWeek, nextLiftDate, sessionDateInWeek, weekOf }
 import type { EngineMode } from '../rules/engineMode.ts'
 import { lateCheckFor, lateCheckReach, type LateCheckReach, type LateCheckRefusal } from '../rules/lateCheck.ts'
 import { morningReading } from '../rules/reading.ts'
-import { afterMorningCheck, foldTodaysChecks, lateFlagNote, stopMessage, type LateFlagNote } from '../rules/redFlags.ts'
+import { afterMorningCheck, foldTodaysChecks, lateFlagNote, releaseWrongTap, stopMessage, stoppedToday, wrongTapOpen, type LateFlagNote } from '../rules/redFlags.ts'
 import { ownFlagNote } from '../rules/written.ts'
 import type { Program } from '../schema/index.ts'
 
@@ -169,10 +169,49 @@ export function kneeQuestions(late: boolean, mode: EngineMode): KneeQuestion[] {
 
 /** What the Save button says, whether it can be pressed, and the line over it. */
 export function saveWords(input: { mode: EngineMode; late: boolean; form: CheckForm; catalog: readonly RedFlag[] }): { ready: boolean; label: string; line: string | null } {
-  const { mode, late, form } = input
-  const missing = kneeQuestions(late, mode).filter((q) => form[q.key] === null)
-  if (missing.length > 0) return { ready: false, label: 'Answer the knee questions first', line: `Not answered yet: ${missing.map((q) => q.short).join(', ')}.` }
-  return { ready: true, label: 'Save check', line: null }
+  const { mode, late, form, catalog } = input
+  const missing = kneeQuestions(late, mode)
+    .filter((q) => form[q.key] === null)
+    .map((q) => q.short)
+    .join(', ')
+  // Tester mode reads nothing, so a ticked flag changes no word on the button.
+  const flags = mode === 'tester' ? [] : catalog.filter((f) => form.redFlags.includes(f.id))
+  const stops = !late && flags.length > 0
+  if (missing !== '') {
+    // The call to the ortho or PT does not wait for the knee questions.
+    const line = stops ? `Red flag ticked: call the ortho or PT now. To save it, answer: ${missing}.` : `Not answered yet: ${missing}.`
+    return { ready: false, label: 'Answer the knee questions first', line }
+  }
+  const [first] = flags
+  if (first === undefined) return { ready: true, label: 'Save check', line: null }
+  if (late) return { ready: true, label: 'Save check', line: 'A red flag on a past morning is saved as a note, not a stop.' }
+  if (flags.length === 1) return { ready: true, label: 'Save and stop: 1 red flag', line: `Ticked: ${first.text}. Saving stops the program: call the ortho or PT. If it was a wrong tap, untick it.` }
+  return { ready: true, label: `Save and stop: ${flags.length} red flags`, line: `${flags.length} red flags ticked. Saving stops the program: call the ortho or PT. If one was a wrong tap, untick it.` }
+}
+
+/** The offer to clear the stop after a wrong tap, when the rule allows it (wrongTapOpen). Tester mode has no stop. */
+export function wrongTapView(mode: EngineMode, input: { settings: Settings; checks: readonly MorningCheck[]; today: IsoDate }): { line: string; ask: string } | null {
+  if (mode === 'tester') return null
+  if (!wrongTapOpen(input.settings.redFlag, input.checks, input.today)) return null
+  return {
+    line: 'Today’s check has no red flag ticked now, but the stop from earlier today is still on.',
+    ask: 'If it happened at all, even once, leave the stop on and call the ortho or PT. If it was only a wrong tap, clear it here.',
+  }
+}
+
+/** The settings with a wrong tap's stop cleared, noting what had been ticked; the same object when not allowed. */
+export function afterWrongTap(mode: EngineMode, settings: Settings, checks: readonly MorningCheck[], today: IsoDate, catalog: readonly RedFlag[]): Settings {
+  if (mode === 'tester') return settings
+  // No trailing full stop: Settings' "Last cleared" line adds its own.
+  const note = `Ticked by mistake on this morning’s check: ${stopMessage(settings.redFlag, catalog)?.items.join('; ') ?? ''}`
+  const next = releaseWrongTap(settings.redFlag, checks, today, note)
+  return next === settings.redFlag ? settings : { ...settings, redFlag: next }
+}
+
+/** Under Today's stop, on the day it began: how to take back a wrong tap. */
+export function stopCheckOffer(mode: EngineMode, settings: Settings, today: IsoDate): string | null {
+  if (mode === 'tester' || !stoppedToday(settings.redFlag, today)) return null
+  return 'Ticked by mistake? Untick it on this morning’s check, then save.'
 }
 
 /**

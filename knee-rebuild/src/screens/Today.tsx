@@ -17,6 +17,7 @@ import { addDays, nextLiftDate, scheduledSession, todayIn } from '../rules/calen
 import { gymToOffer, lastLoggedGym, liftGym } from '../rules/gymDay.ts'
 import { listedLocations } from '../rules/locations.ts'
 import type { EquipmentId, IsoDate, Location, Settings } from '../schema/index.ts'
+import { stopCheckOffer } from './MorningCheck.helpers.ts'
 import { nextLiftWords } from './Preview.helpers.ts'
 import { openSettingsAtExport } from './Settings.tsx'
 import {
@@ -128,7 +129,7 @@ export function Today() {
   if (view.body.kind === 'stop') {
     return (
       <Screen title="Today" lead={view.dateWords}>
-        <StopBlock headline={view.body.headline} items={view.body.items} />
+        <StopBlock headline={view.body.headline} items={view.body.items} checkOffer={stopCheckOffer(engine.mode, settings, today)} />
         <LateFlagsBlock notes={view.lateFlags} offerCheck={false} />
       </Screen>
     )
@@ -205,7 +206,7 @@ function LateFlagsBlock({ notes, offerCheck }: { notes: string[]; offerCheck: bo
 }
 
 /** Rule 9: the stop message takes the whole screen; nothing else is offered until it is cleared. */
-function StopBlock({ headline, items }: { headline: string; items: string[] }) {
+function StopBlock({ headline, items, checkOffer }: { headline: string; items: string[]; checkOffer: string | null }) {
   return (
     <section aria-label="Red flag" className={SECTION}>
       <h2 className={HEADING}>{headline}</h2>
@@ -220,6 +221,14 @@ function StopBlock({ headline, items }: { headline: string; items: string[] }) {
       <Button wide onClick={() => navigate({ name: 'settings' })}>
         Settings
       </Button>
+      {checkOffer !== null ? (
+        <>
+          <p className="text-body text-on-dark-dim">{checkOffer}</p>
+          <Button wide onClick={() => navigate({ name: 'morning' })}>
+            This morning’s check
+          </Button>
+        </>
+      ) : null}
     </section>
   )
 }

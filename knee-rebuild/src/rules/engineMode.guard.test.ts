@@ -87,7 +87,7 @@ import { RICH_TODAY, RICH_TODAYS, richAclRsi, richHistory, richHome, richKoos, r
 import { aclRsiLead, aclRsiSavedLine } from '../screens/AclRsi.helpers.ts'
 import { gatesView } from '../screens/Gates.helpers.ts'
 import { changesView, coverageWeek, rackNote, templatesAsRun, usedByWords } from '../screens/LocationEditor.helpers.ts'
-import { afterSave, withTodaysFlags, checkResultView, existingCheckLine, formIntros, formWords, kneeQuestions, saveWords, emptyForm, lateChanges, lateFormLine, lateResultView, nextTimeView, tagIntro } from '../screens/MorningCheck.helpers.ts'
+import { afterSave, withTodaysFlags, checkResultView, existingCheckLine, formIntros, formWords, kneeQuestions, saveWords, emptyForm, afterWrongTap, stopCheckOffer, wrongTapView, lateChanges, lateFormLine, lateResultView, nextTimeView, tagIntro } from '../screens/MorningCheck.helpers.ts'
 import { logLateNote, previewDayLine, previewSlotsFor, previewView } from '../screens/Preview.helpers.ts'
 import { phaseScreen, programControls } from '../screens/Program.helpers.ts'
 import { exerciseView, progressLead, progressView } from '../screens/Progress.helpers.ts'
@@ -434,6 +434,10 @@ function runTesterMode(): unknown[] {
     expect(after).toBe(settings)
     expect(withTodaysFlags(MODE, settings, richHistory.morningChecks, RICH_TODAY)).toBe(settings)
     push(checkResultView(MODE, { check: todaysCheck, settings: after }, PROGRAM), lateResultView(MODE, lateCheckRecord, PROGRAM))
+    expect(wrongTapView(MODE, { settings, checks: richHistory.morningChecks, today: RICH_TODAY })).toBeNull()
+    expect(stopCheckOffer(MODE, settings, RICH_TODAY)).toBeNull()
+    expect(afterWrongTap(MODE, settings, richHistory.morningChecks, RICH_TODAY, PROGRAM.redFlags)).toBe(settings)
+    push(saveWords({ mode: MODE, late: false, form: { ...emptyForm(), redFlags: ['locking'] }, catalog: PROGRAM.redFlags }))
     push(lateChanges(MODE, { check: lateCheckRecord, today: RICH_TODAY, settings, history: richHistory, program: PROGRAM }))
     for (const workout of richHistory.workouts) push(nextTimeView(MODE, { subject: { kind: 'workout', workout }, settings, history: richHistory, gym: { location: richHome, kit: settings.kit }, program: PROGRAM }))
     push(existingCheckLine(MODE, todaysCheck), formWords(false, MODE), formWords(true, MODE), formIntros(MODE, false, PROGRAM), formIntros(MODE, true, PROGRAM), tagIntro(MODE), lateFormLine(MODE))
