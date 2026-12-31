@@ -32,6 +32,7 @@ import {
   stepToShow,
   stepWords,
   withListStart,
+  withRack,
   withZone,
   zoneStepLines,
   type FirstRunDraft,
@@ -304,7 +305,7 @@ function GymStep({ draft, change, storedHome }: StepProps & { storedHome: Locati
         ) : null}
       </Section>
       <Section label="Dumbbells" saved={false} problem={null}>
-        <RackPicker value={draft.home.dumbbellMaxLb} onChange={(lb) => change({ ...draft, home: { ...draft.home, dumbbellMaxLb: lb } })} />
+        <RackPicker value={draft.rackPicked ? draft.home.dumbbellMaxLb : null} onChange={(lb) => change(withRack(draft, lb))} />
       </Section>
     </>
   )

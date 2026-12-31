@@ -164,6 +164,7 @@ test.describe('a first run in Los Angeles', () => {
     await expect(page.getByText('Today, Monday Nov 2, is in week 1.')).toBeVisible()
     await page.getByRole('button', { name: 'Next: home gym' }).click()
     await expect(page.getByLabel('What you will call it on Today')).toHaveValue('Home gym')
+    await page.getByRole('radiogroup', { name: 'Heaviest dumbbell' }).getByRole('radio', { name: /None$/ }).click()
     await page.getByRole('button', { name: 'Next: what it has' }).click()
     await page.getByRole('button', { name: 'Next: time zone' }).click()
     await expect(page.getByRole('combobox', { name: 'Time zone' }).locator('option:checked')).toHaveText('Los Angeles time (America/Los_Angeles)')
@@ -241,6 +242,13 @@ test('the steps can’t be skipped: the side has no default, a link further on o
     ['Next: check it', 'Step 6 of 6'],
   ]
   for (const [button, lead] of steps) {
+    if (button === 'Next: what it has') {
+      // The rack has no default: Next says so and stays.
+      await page.getByRole('button', { name: button }).click()
+      await expect(page.getByRole('alert')).toHaveText('Pick the heaviest dumbbell this gym has, or None.')
+      await expect(page.getByRole('heading', { name: 'Home gym', level: 1 })).toBeVisible()
+      await page.getByRole('radiogroup', { name: 'Heaviest dumbbell' }).getByRole('radio', { name: /None$/ }).click()
+    }
     await page.getByRole('button', { name: button }).click()
     await expect(page.getByText(new RegExp(`^${lead} · `))).toBeVisible()
   }
@@ -258,6 +266,7 @@ test('a step’s own Back steps back through history, so the back gesture after 
   await page.getByRole('button', { name: 'Set up this phone' }).click()
   await page.getByRole('radio', { name: /^Right knee/ }).click()
   for (const button of ['Next: start date', 'Next: home gym', 'Next: what it has', 'Next: time zone', 'Next: check it']) {
+    if (button === 'Next: what it has') await page.getByRole('radiogroup', { name: 'Heaviest dumbbell' }).getByRole('radio', { name: /None$/ }).click()
     await page.getByRole('button', { name: button }).click()
   }
   await expect(page.getByRole('heading', { name: 'Ready', level: 1 })).toBeVisible()

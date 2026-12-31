@@ -30,6 +30,8 @@ export interface FirstRunDraft {
   gymName: string
   /** The home gym as it will be saved: where its list starts, its rack and what it has (the location editor's own row). */
   home: Location
+  /** Whether the rack was picked, None included: until it is, home.dumbbellMaxLb's 0 is no answer. */
+  rackPicked: boolean
   /** Whether a mark was made on What it has; until one is, a new list start rebuilds the list without asking. */
   equipmentTouched: boolean
   kit: EquipmentId[]
@@ -41,7 +43,7 @@ export interface FirstRunDraft {
 /** What first run is built from: the program's lists and today, in the zone the phone proposes. */
 export type FirstRunLists = Pick<Program, 'planetFitness' | 'equipmentListVersion'>
 
-/** A fresh draft: no side, the coming Monday, a gym named "Home gym" from Planet Fitness's list with no dumbbells, program.md's bag, the phone's zone. */
+/** A fresh draft: no side, the coming Monday, a gym named "Home gym" from Planet Fitness's list with no rack picked yet, program.md's bag, the phone's zone. */
 export function newFirstRunDraft(today: IsoDate, zone: string, lists: FirstRunLists): FirstRunDraft {
   return {
     injuredSide: null,
@@ -49,6 +51,7 @@ export function newFirstRunDraft(today: IsoDate, zone: string, lists: FirstRunLi
     startTouched: false,
     gymName: DEFAULT_GYM_NAME,
     home: newLocation(PLANET_FITNESS_LOCATION_ID, { name: DEFAULT_GYM_NAME, startedFrom: DEFAULT_START, dumbbellMaxLb: 0, createdOn: today }, lists),
+    rackPicked: false,
     equipmentTouched: false,
     kit: [...DEFAULT_KIT],
     zone,
@@ -67,6 +70,13 @@ export function withListStart(draft: FirstRunDraft, startedFrom: Location['start
   return { ...draft, home: newLocation(PLANET_FITNESS_LOCATION_ID, { name, startedFrom, dumbbellMaxLb, createdOn }, lists), equipmentTouched: false }
 }
 
+export const RACK_UNPICKED = 'Pick the heaviest dumbbell this gym has, or None.'
+
+/** A rack picked, None (0) included. */
+export function withRack(draft: FirstRunDraft, lb: number): FirstRunDraft {
+  return { ...draft, rackPicked: true, home: { ...draft.home, dumbbellMaxLb: lb } }
+}
+
 /** Why a step can't be left with Next, in words; null when it can. */
 export function stepProblem(draft: FirstRunDraft, step: FirstRunStep, locations: readonly Pick<Location, 'id' | 'name' | 'archived'>[] = []): string | null {
   switch (step) {
@@ -78,7 +88,9 @@ export function stepProblem(draft: FirstRunDraft, step: FirstRunStep, locations:
     }
     case 'gym': {
       const check = nameCheck(draft.gymName, locations, PLANET_FITNESS_LOCATION_ID)
-      return check.ok ? null : check.message
+      if (!check.ok) return check.message
+      // A stored home gym is kept as it is, so its rack is not asked.
+      return !draft.rackPicked && !locations.some((l) => l.id === PLANET_FITNESS_LOCATION_ID) ? RACK_UNPICKED : null
     }
     case 'equipment':
     case 'ready':

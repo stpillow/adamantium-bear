@@ -19,6 +19,7 @@ import {
   stepToShow,
   stepWords,
   withListStart,
+  withRack,
   withZone,
   zoneStepLines,
   type FirstRunDraft,
@@ -33,7 +34,7 @@ const allSeen = (draft: FirstRunDraft): FirstRunDraft => ({ ...draft, seen: [...
 describe('a fresh draft: neutral defaults, never Shawn’s (PROGRAM-QUESTIONS 208)', () => {
   it('has no side, the coming Monday, a gym named Home gym from Planet Fitness’s list with no dumbbells, program.md’s bag and the phone’s zone', () => {
     const draft = fresh()
-    expect(draft).toMatchObject({ injuredSide: null, startDate: '2026-11-09', startTouched: false, gymName: 'Home gym', equipmentTouched: false, kit: ['ankle-strap', 'mini-band'], zone: NY, seen: [] })
+    expect(draft).toMatchObject({ injuredSide: null, startDate: '2026-11-09', startTouched: false, gymName: 'Home gym', rackPicked: false, equipmentTouched: false, kit: ['ankle-strap', 'mini-band'], zone: NY, seen: [] })
     expect(draft.home).toMatchObject({ id: 'planet-fitness', name: DEFAULT_GYM_NAME, startedFrom: 'planet-fitness', dumbbellMaxLb: 0, createdOn: TUESDAY, archived: false })
     expect(draft.home.present).toEqual(program.planetFitness)
     expect(draft.home.present).not.toContain('leg-press-45')
@@ -52,10 +53,11 @@ describe('defaults that follow other answers', () => {
     expect(withZone({ ...fresh(), startDate: '2026-11-16', startTouched: true }, LA, '2026-11-02')).toMatchObject({ zone: LA, startDate: '2026-11-16' })
   })
   it('a new list start rebuilds the list, keeping the name, rack and day, and clears the marks', () => {
-    const marked = { ...fresh(), home: withPresent({ ...fresh().home, dumbbellMaxLb: 50 }, 'leg-press-45', true), equipmentTouched: true }
+    const marked = { ...fresh(), home: withPresent({ ...fresh().home, dumbbellMaxLb: 50 }, 'leg-press-45', true), rackPicked: true, equipmentTouched: true }
     const empty = withListStart(marked, 'empty', program)
     expect(empty.home).toMatchObject({ startedFrom: 'empty', present: [], dumbbellMaxLb: 50, createdOn: TUESDAY })
     expect(empty.equipmentTouched).toBe(false)
+    expect(empty.rackPicked).toBe(true)
     expect(withListStart(empty, 'planet-fitness', program).home.present).toEqual(program.planetFitness)
   })
 })
@@ -78,6 +80,20 @@ describe('each step’s Next: only the side has no default, and nothing is left 
     // The stored home gym's own name is not "taken".
     expect(stepProblem({ ...fresh(), gymName: 'Garage' }, 'gym', [{ id: 'planet-fitness', name: 'Garage', archived: false }])).toBeNull()
   })
+  it('the rack must be picked, and None is an answer', () => {
+    const unpicked = 'Pick the heaviest dumbbell this gym has, or None.'
+    expect(stepProblem(fresh(), 'gym')).toBe(unpicked)
+    expect(stepProblem({ ...fresh(), rackPicked: true }, 'gym')).toBeNull()
+    // The name is checked before the rack.
+    expect(stepProblem({ ...fresh(), gymName: '  ' }, 'gym')).toBe('A gym needs a name: type the one you will look for on Today.')
+    // A stored home gym is kept, so its rack is not asked.
+    expect(stepProblem(fresh(), 'gym', [{ id: 'planet-fitness', name: 'Old gym', archived: false }])).toBeNull()
+    expect(stepProblem(fresh(), 'gym', [{ id: 'loc-1', name: 'Hotel', archived: false }])).toBe(unpicked)
+  })
+  it('picking a rack, None included, marks it answered', () => {
+    expect(withRack(fresh(), 0)).toMatchObject({ rackPicked: true, home: { dumbbellMaxLb: 0 } })
+    expect(withRack(fresh(), 80)).toMatchObject({ rackPicked: true, home: { dumbbellMaxLb: 80 } })
+  })
   it('the zone must be one this phone knows', () => {
     expect(stepProblem({ ...fresh(), zone: 'Not/AZone' }, 'time')).toBe('Pick a time zone this phone knows.')
     expect(stepProblem({ ...fresh(), zone: 'UTC' }, 'time')).toBeNull()
@@ -88,7 +104,7 @@ describe('each step’s Next: only the side has no default, and nothing is left 
   })
   it('lists every problem in step order', () => {
     expect(firstRunProblems({ ...fresh(), gymName: '' }).map((p) => p.step)).toEqual(['side', 'gym'])
-    expect(firstRunProblems({ ...fresh(), injuredSide: 'right' })).toEqual([])
+    expect(firstRunProblems({ ...fresh(), injuredSide: 'right', rackPicked: true })).toEqual([])
   })
 })
 
@@ -98,7 +114,7 @@ describe('which step a link opens: a default counts only once its step was shown
     expect(stepToShow('ready', fresh())).toBe('side')
     expect(stepToShow('time', { ...fresh(), injuredSide: 'right', seen: ['side', 'start'] })).toBe('gym')
     expect(stepToShow('start', { ...fresh(), injuredSide: 'right', seen: ['side', 'start'] })).toBe('start')
-    expect(firstIncompleteStep(allSeen({ ...fresh(), injuredSide: 'right' }))).toBe('ready')
+    expect(firstIncompleteStep(allSeen({ ...fresh(), injuredSide: 'right', rackPicked: true }))).toBe('ready')
     // A step passed once and then broken again (an emptied name) is the one to fix.
     expect(firstIncompleteStep(allSeen({ ...fresh(), injuredSide: 'right', gymName: '' }))).toBe('gym')
   })
