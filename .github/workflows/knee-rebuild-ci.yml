@@ -1,0 +1,154 @@
+name: Knee Rebuild CI
+
+# The gate for knee-rebuild/ (knee-rebuild/docs/ci.md): typecheck, lint, the unit suite, the
+# production build with its bundle check, and the Playwright suite on that build. No secrets: the
+# e2e suite stubs /api/auth and the database tests run on PGlite in-process.
+#
+# No `paths:` filter here, on purpose. A required status check that a path filter skips stays
+# "Pending" for ever and blocks pull requests that only touch skills/ or setup/. The `changes` job
+# is the filter instead, and `gate` is the one check to mark required: skipped jobs count as passed.
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knee-rebuild-ci-${{ github.event.pull_request.number || github.ref }}
+  # A newer push to a pull request replaces the run in progress; every push to dev or main finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Did knee-rebuild change?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare with the base commit
+        id: diff
+        env:
+          # Through env, never interpolated into the script.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Run everything unless the base is known and nothing the suite reads differs from it: knee-rebuild/, and the
+          # root files its tests guard (.github/ and .gitignore; scripts/workflows.test.ts, scripts/gitignore.test.ts).
+          app=true
+          if [ -n "$BASE" ] && ! printf '%s' "$BASE" | grep -Eq '^0+$' && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            if git diff --quiet "$BASE" HEAD -- knee-rebuild .github .gitignore; then
+              app=false
+            fi
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "knee-rebuild changed: $app"
+
+  check:
+    name: Typecheck, lint, unit tests, build
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: knee-rebuild
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node from .nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: knee-rebuild/.nvmrc
+          cache: npm
+          cache-dependency-path: knee-rebuild/package-lock.json
+
+      - name: Install, exactly the lockfile, no install scripts
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck, lint, unit tests
+        run: npm run check
+
+      - name: Build, as Vercel does, ending in the bundle check
+        run: npm run build
+
+  e2e:
+    name: Playwright on the production build
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: knee-rebuild
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node from .nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: knee-rebuild/.nvmrc
+          cache: npm
+          cache-dependency-path: knee-rebuild/package-lock.json
+
+      - name: Install, exactly the lockfile, no install scripts
+        run: npm ci --ignore-scripts
+
+      - name: Chromium for the pinned @playwright/test, with its system libraries
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end suite
+        run: npm run e2e
+
+      - name: Keep the traces and screenshots of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-test-results
+          path: knee-rebuild/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  gate:
+    name: gate
+    needs: [changes, check, e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed, or was skipped because knee-rebuild did not change
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECK: ${{ needs.check.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "changes: $CHANGES, check: $CHECK, e2e: $E2E"
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::The changes job did not succeed, so nothing was checked."
+            exit 1
+          fi
+          for result in "$CHECK" "$E2E"; do
+            case "$result" in
+              success | skipped) ;;
+              *)
+                echo "::error::A required job ended as $result."
+                exit 1
+                ;;
+            esac
+          done

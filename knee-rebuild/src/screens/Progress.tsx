@@ -24,6 +24,8 @@ import {
   vo2Entry,
   vo2HealthOffer,
   vo2HealthSpan,
+  vo2NotDeletedWords,
+  vo2NotSavedWords,
   type AdherenceView,
   type CleanDaysView,
   type ExerciseRow,
@@ -335,16 +337,30 @@ function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
 function Vo2Section({ vo2, readings, today }: { vo2: Vo2View; readings: Vo2Reading[]; today: IsoDate }) {
   const [value, setValue] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
+  // A write the phone refused, in words: the typed number stays in the field for another tap.
+  const [problem, setProblem] = useState<string | null>(null)
   const entry = vo2Entry({ value, readings, today })
 
   const save = async () => {
     if (entry.problem !== null || value === null) return
     setSaving(true)
+    setProblem(null)
     try {
       await saveVo2Reading({ date: today, vo2: value })
       setValue(null)
+    } catch (e) {
+      setProblem(vo2NotSavedWords(e))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const remove = async (date: IsoDate) => {
+    setProblem(null)
+    try {
+      await deleteVo2Reading(date)
+    } catch (e) {
+      setProblem(vo2NotDeletedWords(e))
     }
   }
 
@@ -367,8 +383,13 @@ function Vo2Section({ vo2, readings, today }: { vo2: Vo2View; readings: Vo2Readi
       <Button variant="primary" wide disabled={entry.problem !== null || saving} onClick={() => void save()}>
         {saving ? 'Saving…' : entry.saveLabel}
       </Button>
+      {problem ? (
+        <p role="alert" className="text-body text-on-dark">
+          {problem}
+        </p>
+      ) : null}
       {appleHealth ? <Vo2FromHealth health={appleHealth} readings={readings} /> : null}
-      {vo2.trend.length > 0 ? <Vo2TrendList rows={vo2.trend} /> : null}
+      {vo2.trend.length > 0 ? <Vo2TrendList rows={vo2.trend} onDelete={(date) => void remove(date)} /> : null}
     </section>
   )
 }
@@ -477,7 +498,7 @@ function TagsSection({ tags }: { tags: TagsView }) {
 }
 
 /** The stored readings, newest first, each a worded row with a quiet Delete: a reading is re-typeable, so no confirm (the HR Clear precedent). */
-function Vo2TrendList({ rows }: { rows: { date: IsoDate; words: string }[] }) {
+function Vo2TrendList({ rows, onDelete }: { rows: { date: IsoDate; words: string }[]; onDelete: (date: IsoDate) => void }) {
   return (
     <div className="flex flex-col gap-1">
       <h3 className="font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted">Readings</h3>
@@ -485,7 +506,7 @@ function Vo2TrendList({ rows }: { rows: { date: IsoDate; words: string }[] }) {
         {rows.map((row) => (
           <li key={row.date} className="flex items-center justify-between gap-3 border-t border-on-dark-faint py-1 first:border-t-0">
             <span className="text-small text-on-dark-dim">{row.words}</span>
-            <Button variant="quiet" className="shrink-0 px-0!" onClick={() => void deleteVo2Reading(row.date)}>
+            <Button variant="quiet" className="shrink-0 px-0!" onClick={() => onDelete(row.date)}>
               Delete
             </Button>
           </li>

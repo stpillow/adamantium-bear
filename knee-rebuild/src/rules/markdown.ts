@@ -117,7 +117,8 @@ export function headingSlug(text: string): string {
 
 /** A table row's cells: the outer pipes off, split on unescaped pipes, each trimmed, an escaped pipe kept as one. */
 function cells(line: string): string[] {
-  const body = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
+  // No lookbehind: WebKit before iOS 16.4 refuses one when it reads the file, and the app would not start (scripts/oldWebKit.test.ts).
+  const body = line.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1')
   const out: string[] = []
   let cell = ''
   for (let i = 0; i < body.length; i++) {

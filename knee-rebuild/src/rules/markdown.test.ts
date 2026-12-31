@@ -55,6 +55,17 @@ describe('parseMarkdown: blocks', () => {
     ])
   })
 
+  it('a row that ends on an escaped pipe keeps it: only an unescaped closing pipe is the table’s own', () => {
+    const blocks = parseMarkdown('| A | B |\n|---|---|\n| 1 | x \\|\n| 2 | y |')
+    expect(blocks[0]).toMatchObject({
+      kind: 'table',
+      rows: [
+        [[text('1')], [text('x |')]],
+        [[text('2')], [text('y')]],
+      ],
+    })
+  })
+
   it('reads a pipe table: the header, each row padded or cut to the header’s width, an escaped pipe kept in its cell', () => {
     const blocks = parseMarkdown('| \\#  | Exercise | Cues |\n|-----|----------|------|\n| 1   | Leg press | Feet high \\| wide |\n| 2   | Leg curl |\n| 3 | Row | a | extra |')
     expect(blocks).toEqual([

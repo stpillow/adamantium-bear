@@ -781,6 +781,22 @@ export function forgetSwaps(): void {
   }
 }
 
+/**
+ * Whether the browser has marked this origin's storage persistent (kept out of eviction): true or
+ * false as it answers, null where it can't be asked (an old browser, private browsing). Read-only;
+ * `requestPersistentStorage` is what asks for it, at launch.
+ */
+export async function storageIsPersistent(): Promise<boolean | null> {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persisted === 'function') {
+      return await navigator.storage.persisted()
+    }
+  } catch {
+    // Not answerable here: say nothing rather than guess.
+  }
+  return null
+}
+
 /** Asks the browser to keep this origin's storage out of eviction. Best effort; iOS may say no. */
 export async function requestPersistentStorage(): Promise<boolean> {
   try {

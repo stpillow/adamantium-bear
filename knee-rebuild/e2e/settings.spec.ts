@@ -87,6 +87,9 @@ test('the import confirm says what the file changes, and a tap on the form while
   // Once it's done the form saves again, on top of the file's settings.
   await page.getByRole('button', { name: 'Rest between sets up' }).click()
   await expect(restField(page)).toHaveValue('135')
+  // The field shows the change before the write commits; the Saved word is what the app shows once it
+  // has. Reloading on the field alone could cut the write short (a race in this test, not in the app).
+  await expect(page.getByRole('region', { name: 'Rest timer' })).toContainText('Saved')
   await page.reload()
   await expect(restField(page)).toHaveValue('135')
   await expect(page.getByText('Phase 2: Single-leg strength and balance')).toBeVisible()

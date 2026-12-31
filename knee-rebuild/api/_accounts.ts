@@ -12,13 +12,16 @@ export interface Db {
   query<T extends Record<string, unknown>>(text: string, params?: readonly unknown[]): Promise<T[]>
 }
 
-/** What the Neon driver's `neon(url)` hands back, as far as this file uses it. */
-export type MakeSql = (url: string) => { query: (text: string, params: unknown[]) => Promise<unknown> }
+/** What the Neon driver's `neon(url)` hands back, as far as this file uses it: its third argument reaches the driver's own fetch. */
+export type MakeSql = (url: string) => { query: (text: string, params: unknown[], options?: { fetchOptions?: { signal?: AbortSignal } }) => Promise<unknown> }
 
-/** Neon's HTTP driver as a Db. `make` is injectable so a test can prove the pass-through with no network. */
-export function neonDb(url: string, make: MakeSql): Db {
+/** No statement waits on Neon longer than this. A stalled database then rejects, and every caller already answers a rejection with the 503 "can't be checked right now". */
+export const QUERY_TIMEOUT_MS = 8_000
+
+/** Neon's HTTP driver as a Db, each statement under its own time limit. `make` is injectable so a test can prove the pass-through with no network. */
+export function neonDb(url: string, make: MakeSql, timeoutMs = QUERY_TIMEOUT_MS): Db {
   const sql = make(url)
-  return { query: async (text, params = []) => (await sql.query(text, [...params])) as never }
+  return { query: async (text, params = []) => (await sql.query(text, [...params], { fetchOptions: { signal: AbortSignal.timeout(timeoutMs) } })) as never }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -45,6 +48,13 @@ export const MIGRATIONS: readonly { version: number; statements: readonly string
       `CREATE INDEX IF NOT EXISTS auth_attempts_at ON auth_attempts (at)`,
       `CREATE TABLE IF NOT EXISTS meta (k text PRIMARY KEY, v text NOT NULL)`,
     ],
+  },
+  {
+    // The session epoch (PROGRAM-QUESTIONS 216): a session is honoured only at its account's current epoch, so a recode or
+    // `sign-out <id>` ends every session the account has. Additive: existing rows read 0, which is what a cookie sealed
+    // before epochs counts as, so nobody is signed out by the migration.
+    version: 2,
+    statements: [`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS session_epoch int NOT NULL DEFAULT 0`],
   },
 ]
 
@@ -103,6 +113,8 @@ export interface CodeRow extends Record<string, unknown> {
   role: Role
   code_hash: string
   revoked: boolean
+  /** The epoch a session sealed for this account now carries. */
+  session_epoch: number
 }
 
 export interface AccountRow extends Record<string, unknown> {
@@ -110,6 +122,8 @@ export interface AccountRow extends Record<string, unknown> {
   display_name: string
   role: Role
   revoked: boolean
+  /** Only a session sealed at this epoch is honoured. */
+  session_epoch: number
   /** Epoch seconds, or null before the first authenticated request. */
   last_seen: number | null
 }
@@ -124,13 +138,13 @@ export interface ListedAccount extends Record<string, unknown> {
 }
 
 export async function findByCodeHash(db: Db, hash: string): Promise<CodeRow | null> {
-  const [row] = await db.query<CodeRow>('SELECT id, display_name, role, code_hash, (revoked_at IS NOT NULL) AS revoked FROM accounts WHERE code_hash = $1', [hash])
+  const [row] = await db.query<CodeRow>('SELECT id, display_name, role, code_hash, (revoked_at IS NOT NULL) AS revoked, session_epoch FROM accounts WHERE code_hash = $1', [hash])
   return row ?? null
 }
 
 export async function accountById(db: Db, id: string): Promise<AccountRow | null> {
   const [row] = await db.query<AccountRow>(
-    'SELECT id, display_name, role, (revoked_at IS NOT NULL) AS revoked, extract(epoch FROM last_seen_at)::float8 AS last_seen FROM accounts WHERE id = $1',
+    'SELECT id, display_name, role, (revoked_at IS NOT NULL) AS revoked, session_epoch, extract(epoch FROM last_seen_at)::float8 AS last_seen FROM accounts WHERE id = $1',
     [id],
   )
   return row ?? null
@@ -206,9 +220,19 @@ export async function revokeAccount(db: Db, id: string, at: number): Promise<boo
   return (await db.query('UPDATE accounts SET revoked_at = to_timestamp($2) WHERE id = $1 AND revoked_at IS NULL RETURNING id', [id, at])).length === 1
 }
 
-/** A new code for a live account: the old one stops working, sessions carry on. */
+/** Undoes a revoke (`npm run accounts -- restore <id>`): the code redeems again and sessions from before the revoke are honoured again. True when it restored a revoked account. */
+export async function restoreAccount(db: Db, id: string): Promise<boolean> {
+  return (await db.query('UPDATE accounts SET revoked_at = NULL WHERE id = $1 AND revoked_at IS NOT NULL RETURNING id', [id])).length === 1
+}
+
+/** A new code for a live account, in one statement with the epoch: the old code stops working and every session it made ends. */
 export async function recodeAccount(db: Db, id: string, hash: string): Promise<boolean> {
-  return (await db.query('UPDATE accounts SET code_hash = $2 WHERE id = $1 AND revoked_at IS NULL RETURNING id', [id, hash])).length === 1
+  return (await db.query('UPDATE accounts SET code_hash = $2, session_epoch = session_epoch + 1 WHERE id = $1 AND revoked_at IS NULL RETURNING id', [id, hash])).length === 1
+}
+
+/** Ends every session an account has (`npm run accounts -- sign-out <id>`); its code still redeems. False when no account has that id. */
+export async function endSessions(db: Db, id: string): Promise<boolean> {
+  return (await db.query('UPDATE accounts SET session_epoch = session_epoch + 1 WHERE id = $1 RETURNING id', [id])).length === 1
 }
 
 export async function adminExists(db: Db): Promise<boolean> {
