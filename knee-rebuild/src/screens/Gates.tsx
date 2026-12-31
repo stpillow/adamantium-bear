@@ -11,6 +11,7 @@ import { useAclRsiEntries, useHistory, useLocations, useSettings } from '../db/h
 import { addGateTest, saveSettings, type History } from '../db/repo.ts'
 import type { AclRsiEntry, GateItem, IsoDate, Location, Settings } from '../schema/index.ts'
 import { gateEvidenceLines, rationaleView } from './Evidence.helpers.ts'
+import { clearGateDrafts, dropOtherGateDrafts, readGateDrafts, writeGateDrafts } from './Gates.drafts.ts'
 import {
   advanceErrorSentence,
   advanceSettings,
@@ -18,6 +19,7 @@ import {
   bestWords,
   buildTest,
   clearWords,
+  currentGate,
   enterStart,
   enterWords,
   focusAfterConfirm,
@@ -26,6 +28,7 @@ import {
   gatesView,
   manualTest,
   newGateTestId,
+  sameForm,
   setValue,
   symmetryLine,
   testErrorSentence,
@@ -86,8 +89,16 @@ export function Gates() {
 
 function GateScreen({ today, settings, history, locations, aclRsiEntries }: { today: IsoDate; settings: Settings; history: History; locations: readonly Location[]; aclRsiEntries: readonly AclRsiEntry[] }) {
   const { mode } = useEngineMode()
+  const gateNow = currentGate(PROGRAM.gates, settings.currentPhase)
+  /** What was typed and not saved earlier today (Gates.drafts.ts), read once as the screen opens. */
+  const [opened] = useState(() => {
+    dropOtherGateDrafts(window.localStorage, today)
+    return readGateDrafts(window.localStorage, today, gateNow)
+  })
+  /** The items whose values came back from earlier today and are still unsaved. */
+  const [kept, setKept] = useState<readonly string[]>(() => [...new Set([...Object.keys(opened.forms), ...Object.keys(opened.notes)])])
   /** Symmetry forms being typed, by gate item id; an item with no draft shows its opening form. */
-  const [drafts, setDrafts] = useState<Record<string, SymmetryForm>>({})
+  const [drafts, setDrafts] = useState<Record<string, SymmetryForm>>(opened.forms)
   /** The write in flight, so only the control that made it says "Saving…". */
   const [pending, setPending] = useState<Pending | null>(null)
   /** A refused write, one sentence, by gate item id or "advance". */
@@ -95,13 +106,13 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
   /** The last saved test's line, by gate item id, until its form is touched again. */
   const [saved, setSaved] = useState<Record<string, string>>({})
   /** The optional one-line "how it looked" note being typed, by gate item id (hop tests only): words, never a measurement. */
-  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [notes, setNotes] = useState<Record<string, string>>(opened.notes)
   /**
    * The form each item last saved, by gate item id. A saved form stays on screen as its draft, never
    * back to the session prefill, and Save waits until a value changes (formBlocker), so a double tap
    * can't write the prefill as a newer test that wins.
    */
-  const [lastSaved, setLastSaved] = useState<Record<string, SymmetryForm>>({})
+  const [lastSaved, setLastSaved] = useState<Record<string, SymmetryForm>>(opened.lastSaved)
   const [confirming, setConfirming] = useState(false)
   const [advanced, setAdvanced] = useState<string | null>(null)
   /** How the confirm last closed, read when it does (focusAfterConfirm). */
@@ -117,6 +128,11 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
     window.scrollTo({ top: 0 })
     if (focusAfterConfirm('advanced') === 'advanced-line') advancedLine.current?.focus()
   }, [advanced])
+
+  useEffect(() => {
+    if (mode !== 'full' || !gateNow) return
+    writeGateDrafts(window.localStorage, today, gateNow, { forms: drafts, lastSaved, notes })
+  }, [mode, gateNow, today, drafts, lastSaved, notes])
 
   // Kept at the same place in both bodies below, so the region stays mounted from gate 3 into Phase 4.
   const advancedStatus = (
@@ -218,6 +234,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
       setDrafts((all) => ({ ...all, [item.id]: form }))
       setLastSaved((all) => ({ ...all, [item.id]: form }))
       setNotes((all) => withoutKey(all, item.id))
+      setKept((all) => all.filter((id) => id !== item.id))
       setSaved((all) => ({ ...all, [item.id]: `Saved. ${symmetryLine(formBest(form, entry.timed), entry.threshold, entry.trials === null, entry.timed)}` }))
     } catch (e: unknown) {
       setError(item.id, testErrorSentence(e))
@@ -240,6 +257,9 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
       setDrafts({})
       setLastSaved({})
       setSaved({})
+      setNotes({})
+      setKept([])
+      clearGateDrafts(window.localStorage)
       setAdvanced(advancedWords(next, PROGRAM.phases))
     } catch (e: unknown) {
       setError('advance', advanceErrorSentence(e))
@@ -282,6 +302,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries }: { to
               form={row.kind === 'symmetry' ? formFor(row.item.id, row.entry) : null}
               lastSaved={row.kind === 'symmetry' ? savedFor(row.item.id, row.entry) : null}
               note={notes[row.item.id] ?? ''}
+              kept={kept.includes(row.item.id)}
               onNote={(text) => setNotes((all) => ({ ...all, [row.item.id]: text }))}
               onTick={(value) => void tick(row.item, value)}
               onEdit={(side, index, value) => {
@@ -352,6 +373,7 @@ function ItemRow({
   form,
   lastSaved,
   note,
+  kept,
   onNote,
   onTick,
   onEdit,
@@ -364,6 +386,7 @@ function ItemRow({
   form: SymmetryForm | null
   lastSaved: SymmetryForm | null
   note: string
+  kept: boolean
   onNote: (text: string) => void
   onTick: (value: boolean) => void
   onEdit: (side: Side, index: number, value: Trial) => void
@@ -406,6 +429,7 @@ function ItemRow({
           busy={pending !== null}
           saved={saved}
           note={note}
+          kept={kept}
           onNote={onNote}
           onEdit={onEdit}
           onSave={onSave}
@@ -456,6 +480,7 @@ function SymmetryBlock({
   busy,
   saved,
   note,
+  kept,
   onNote,
   onEdit,
   onSave,
@@ -467,6 +492,7 @@ function SymmetryBlock({
   busy: boolean
   saved: string | null
   note: string
+  kept: boolean
   onNote: (text: string) => void
   onEdit: (side: Side, index: number, value: Trial) => void
   onSave: () => void
@@ -482,6 +508,7 @@ function SymmetryBlock({
         {symmetryLine(best, entry.threshold, entry.trials === null, entry.timed)}
       </p>
       {entry.trials !== null ? <NoteField itemKey={entry.key ?? 'test'} note={note} onNote={onNote} /> : null}
+      {kept && !saved && !(lastSaved && sameForm(form, lastSaved) && note.trim() === '') ? <p className="text-small text-on-dark-muted">Kept from earlier today, not saved yet.</p> : null}
       <Button wide disabled={blocker !== null || busy} onClick={onSave}>
         {saving ? 'Saving…' : (blocker ?? 'Save this test')}
       </Button>
