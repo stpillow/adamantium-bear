@@ -30,14 +30,19 @@ export function InjuredSideSection({
 }) {
   const { mode } = useEngineMode()
   const [asked, setAsked] = useState<Side | null>(null)
-  // An import that already changed the side closes the question by itself.
+  // An import that already changed the side closes the question by itself, and drops it for good: a
+  // later change of side must not bring it back.
+  if (asked === side) setAsked(null)
   const to = asked !== null && asked !== side ? asked : null
   const words = to === null ? null : sideChangeWords(mode, side, to, (history?.gateTests.length ?? 0) > 0)
 
   const tap = (tapped: Side) => {
     if (tapped === side) setAsked(null)
     else if (sideChangeAsks(history)) setAsked(tapped)
-    else onSave(tapped)
+    else {
+      setAsked(null)
+      onSave(tapped)
+    }
   }
 
   return (

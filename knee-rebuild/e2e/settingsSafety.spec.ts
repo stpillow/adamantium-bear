@@ -174,3 +174,38 @@ test('an import closes the reset confirm, so it never states what the phone no l
   await reset.getByRole('button', { name: 'Reset all data' }).click()
   await expect(reset).toContainText('This phone holds 1 set')
 })
+
+/** A file with the left knee stored and nothing logged. */
+function leftKneeNothingLogged(file: Exported): void {
+  file.settings.injuredSide = 'left'
+  file.workouts = []
+  file.setLogs = []
+}
+
+test('the injured side question does not come back after an import answered it', async ({ page }) => {
+  await openSettings(page)
+  await importChanged(page, withOneSession)
+  await knee(page, 'Left').click()
+  await expect(sideQuestion(page)).toBeVisible()
+
+  await importChanged(page, leftKneeNothingLogged)
+  await expect(sideQuestion(page)).toHaveCount(0)
+  await knee(page, 'Right').click()
+  await expect(knee(page, 'Right')).toHaveAttribute('aria-checked', 'true')
+  await expect(sideQuestion(page)).toHaveCount(0)
+})
+
+test('a second import does not reopen an injured side question the first one answered', async ({ page }) => {
+  await openSettings(page)
+  await importChanged(page, withOneSession)
+  await knee(page, 'Left').click()
+  await expect(sideQuestion(page)).toBeVisible()
+
+  await importChanged(page, leftKneeNothingLogged)
+  await expect(sideQuestion(page)).toHaveCount(0)
+  await importChanged(page, (file) => {
+    file.settings.injuredSide = 'right'
+  })
+  await expect(knee(page, 'Right')).toHaveAttribute('aria-checked', 'true')
+  await expect(sideQuestion(page)).toHaveCount(0)
+})
