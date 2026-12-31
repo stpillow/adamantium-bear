@@ -80,13 +80,14 @@ test('plates follow the load field, last time is on next week’s card, the best
 
   // A stack machine, first session: no plates to say, nothing earlier to read back.
   await expect(card.getByRole('heading', { level: 2 })).toHaveText('Leg press, both legs')
-  await expect(card.getByText(/^Each side:|^Empty (sled|bar)/)).toHaveCount(0)
+  await expect(card.getByText(/^Each side:|^Empty (sled|bar): no plates\.$/)).toHaveCount(0)
   await expect(card.getByText(/^Last time,/)).toHaveCount(0)
 
   // The 45° press is plates on a sled. Nothing while the app still waits for a first load (241(e)); then one side's plates.
   await swapToSled(card)
   await expect(doneButton(page)).toHaveText('Pick a load first')
-  await expect(card.getByText(/^Each side:|^Empty (sled|bar)/)).toHaveCount(0)
+  // The 0 lb ask ("Empty sled: no plates on it") is a button of its own; the plates line is the sentence that ends "no plates."
+  await expect(card.getByText(/^Each side:|^Empty (sled|bar): no plates\.$/)).toHaveCount(0)
   const load = card.getByRole('textbox', { name: 'Load (lb)' })
   await load.fill('230')
   await expect(card.getByText('Each side: 2 × 45 + 25', { exact: true })).toBeVisible()
@@ -145,7 +146,7 @@ test.describe('as a tester', () => {
     const load = card.getByRole('textbox', { name: 'Load (lb)' })
     // The tester's field starts at 0, which the app is still waiting on: no plates line for it.
     await expect(load).toHaveValue('0')
-    await expect(card.getByText(/^Each side:|^Empty (sled|bar)/)).toHaveCount(0)
+    await expect(card.getByText(/^Each side:|^Empty (sled|bar): no plates\.$/)).toHaveCount(0)
     await load.fill('180')
     await expect(card.getByText('Each side: 2 × 45', { exact: true })).toBeVisible()
     await logThreeAndFinish(page, '3')
