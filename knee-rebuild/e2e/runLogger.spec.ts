@@ -93,3 +93,20 @@ test('More details opens itself for a bad link', async ({ page }) => {
   await expect(page.getByPlaceholder('https://www.strava.com/activities/…')).toBeVisible()
   await expect(page.getByText(/That Strava link was refused/)).toBeVisible()
 })
+
+test('a Strava activity for a run already logged is added to it, not logged twice', async ({ page }) => {
+  await logRun(page)
+  await page.evaluate(() => {
+    window.sessionStorage.setItem(
+      'knee-rebuild:strava-draft',
+      JSON.stringify({ date: '2026-11-04', type: 'easy', miles: 3.1, minutes: 29, rpe: 4, avgHr: null, maxHr: null, stravaUrl: 'https://www.strava.com/activities/123', notes: 'Morning Run' }),
+    )
+  })
+  await page.goto('/#/week')
+  await page.goto('/#/run')
+  const already = page.getByRole('region', { name: 'Already logged' })
+  await already.getByRole('button', { name: /^Add this Strava activity to / }).click()
+  await expect(page.getByText('Max pain during the run: 2')).toBeVisible()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(weekRows(page)).toHaveCount(1)
+})

@@ -15,6 +15,7 @@ import { useActiveLocation, useHistory, useHrSettings, useLocations, useSettings
 import { addRun, deleteRun, type History } from '../db/repo.ts'
 import { runSwapGym } from '../rules/gymDay.ts'
 import { listedLocations, locationIdOf } from '../rules/locations.ts'
+import { canAttach, sameDayRuns } from '../rules/sameDayRuns.ts'
 import type { IsoDate, Location, Run, RunType, Settings } from '../schema/index.ts'
 import { noSwapSuggestedWords, runLabel } from './Today.helpers.ts'
 import { lateCheckOffer } from './MorningCheck.helpers.ts'
@@ -27,6 +28,8 @@ import {
   joinTime,
   splitTime,
   RUN_TYPES,
+  attachWords,
+  attachedForm,
   changedWords,
   dateChoices,
   dateLostWords,
@@ -58,6 +61,7 @@ import {
   runPlanWords,
   runRow,
   runRowMore,
+  sameDayWords,
   saveLine,
   saveWords,
   stravaProblem,
@@ -238,6 +242,9 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
   // program.md's rower cue, verbatim, when the rower swap is the morning's call here or the type picked (design section 7).
   const cue = rowerCueFor(view, ROWER_CUE)
   const editing = entry.editing !== null
+  // Stated, never blocked: two runs in a day are legitimate.
+  const sameDay = editing || view.dateLost ? [] : sameDayRuns(history.runs, view.date)
+  const alreadyWords = sameDayWords(sameDay, view.date, today)
   const draft = toRun(resolved, entry.editing ?? newRunId(resolved.date, history.runs.map((r) => r.id)), gymId)
   const set = (patch: Partial<RunForm>) => setEntry((e) => ({ ...e, touched: true, form: { ...e.form, ...patch } }))
 
@@ -322,6 +329,21 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
             {dayOpen ? <DayChoices dates={view.dates} chosen={view.date} today={today} mode={mode} onPick={pickDate} /> : view.date !== today ? <Note>{dayChoicesNote(mode)}</Note> : null}
           </Picked>
         )
+      ) : null}
+
+      {alreadyWords ? (
+        <section aria-label="Already logged" className="flex flex-col gap-3">
+          <p role="status" className="text-body text-on-dark wrap-anywhere">
+            {alreadyWords}
+          </p>
+          {sameDay
+            .filter((run) => canAttach(run, { type: resolved.type, stravaUrl: resolved.stravaUrl }))
+            .map((run) => (
+              <Button key={run.id} wide onClick={() => openEntry({ form: attachedForm(run, form), editing: run.id, touched: true })}>
+                {attachWords(run)}
+              </Button>
+            ))}
+        </section>
       ) : null}
 
       {view.type === null ? (
@@ -412,7 +434,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
         </>
       ) : null}
 
-      <SaveBar line={saveLine(resolved, 0)} error={error}>
+      <SaveBar line={saveLine(resolved, sameDay.length)} error={error}>
         <Button variant="primary" wide disabled={!draft.ok || saving} onClick={() => void save()}>
           {saving ? 'Saving…' : !draft.ok ? draft.blocker : editing ? 'Save changes' : saveWords(resolved.date, today)}
         </Button>

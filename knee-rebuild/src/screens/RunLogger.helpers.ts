@@ -713,3 +713,40 @@ export function moreFilled(form: Pick<RunForm, 'avgHr' | 'maxHr' | 'stravaUrl' |
 export function dayLine(date: IsoDate, today: IsoDate): string {
   return date === today ? 'Today' : shortDateWords(date)
 }
+
+/** "Run: long, 4 miles, 38 minutes", "Rower swap, 35 minutes"; a run with no time says so. */
+function storedRunWords(run: Run): string {
+  const time = run.minutes > 0 ? timeWords(run.minutes) : 'no time'
+  return isSwap(run) ? `${runLabel(run.type)}, ${time}` : `${runLabel(run.type)}, ${milesWords(run.miles)}, ${time}`
+}
+
+/** What the day being logged already holds, and that another Save counts too; null when it holds nothing. */
+export function sameDayWords(runs: readonly Run[], date: IsoDate, today: IsoDate): string | null {
+  if (runs.length === 0) return null
+  const day = date === today ? 'Today' : shortDateWords(date)
+  const held = runs.map(storedRunWords).join('; ')
+  return runs.length === 1
+    ? `${day} already has a run logged: ${held}. Saving this adds a second one, and both count.`
+    : `${day} already has ${runs.length} runs logged: ${held}. Saving this adds another, and all of them count.`
+}
+
+export function attachWords(run: Run): string {
+  return `Add this Strava activity to ${storedRunWords(run)}`
+}
+
+/**
+ * A stored run with the activity on the form added to it, to edit: the run's own answers stay, the
+ * link comes from the form, and the time, the heart-rate pair and the note fill only what the run
+ * lacks. The pair is never mixed from two sources.
+ */
+export function attachedForm(run: Run, form: RunForm): RunForm {
+  const own = formFromRun(run)
+  const noHr = run.avgHr === undefined && run.maxHr === undefined
+  return {
+    ...own,
+    stravaUrl: form.stravaUrl,
+    minutes: run.minutes > 0 ? own.minutes : form.minutes,
+    ...(noHr ? { avgHr: form.avgHr, maxHr: form.maxHr } : {}),
+    notes: own.notes || form.notes,
+  }
+}

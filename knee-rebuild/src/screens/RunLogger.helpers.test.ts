@@ -25,6 +25,9 @@ import {
   dayLine,
   moreFilled,
   saveLine,
+  attachWords,
+  attachedForm,
+  sameDayWords,
   hrLoadWords,
   hrProblem,
   hrProblemWords,
@@ -845,5 +848,40 @@ describe('dayLine', () => {
   it('names the chosen day', () => {
     expect(dayLine('2026-11-18', '2026-11-18')).toBe('Today')
     expect(dayLine('2026-11-17', '2026-11-18')).toBe('Tuesday Nov 17')
+  })
+})
+
+describe('a day that already has a run', () => {
+  const long: Run = { ...run('2026-11-20', 4, 'long'), minutes: 38 }
+  const swap: Run = { ...run('2026-11-20', 0, 'rower-swap', 1, 'run-2026-11-20-2'), minutes: 35 }
+  it('says so, and that both count', () => {
+    expect(sameDayWords([], '2026-11-20', '2026-11-22')).toBeNull()
+    expect(sameDayWords([long], '2026-11-20', '2026-11-22')).toBe('Friday Nov 20 already has a run logged: Run: long, 4 miles, 38 minutes. Saving this adds a second one, and both count.')
+    expect(sameDayWords([long], '2026-11-20', '2026-11-20')?.startsWith('Today already has a run logged: ')).toBe(true)
+    expect(sameDayWords([long, swap], '2026-11-20', '2026-11-22')).toBe('Friday Nov 20 already has 2 runs logged: Run: long, 4 miles, 38 minutes; Rower swap, 35 minutes. Saving this adds another, and all of them count.')
+    expect(sameDayWords([{ ...long, minutes: 0 }], '2026-11-20', '2026-11-22')).toContain('4 miles, no time')
+  })
+  it('names the run an activity can be added to', () => {
+    expect(attachWords(long)).toBe('Add this Strava activity to Run: long, 4 miles, 38 minutes')
+  })
+})
+
+describe('attachedForm', () => {
+  const link = 'https://www.strava.com/activities/123'
+  const stored: Run = { ...run('2026-11-20', 4, 'long', 2), minutes: 38, rpe: 3 }
+  const typed = { ...emptyForm(), date: '2026-11-20', type: 'easy' as const, miles: 4.2, minutes: 39, rpe: 6, maxPain: null, avgHr: 140, maxHr: 160, stravaUrl: link, notes: 'Morning Run' }
+  it('keeps the run’s own answers and takes the link', () => {
+    expect(attachedForm(stored, typed)).toMatchObject({ date: '2026-11-20', type: 'long', miles: 4, minutes: 38, rpe: 3, maxPain: 2, strides: false, tempo: false, stravaUrl: link })
+  })
+  it('takes the activity’s time only where the run has none', () => {
+    expect(attachedForm({ ...stored, minutes: 0 }, typed).minutes).toBe(39)
+  })
+  it('takes the heart rate as a pair, and only where the run has neither', () => {
+    expect(attachedForm(stored, typed)).toMatchObject({ avgHr: 140, maxHr: 160 })
+    expect(attachedForm({ ...stored, avgHr: 150 }, typed)).toMatchObject({ avgHr: 150, maxHr: null })
+  })
+  it('keeps the run’s note, and takes the activity’s only where the run has none', () => {
+    expect(attachedForm({ ...stored, notes: 'mine' }, typed).notes).toBe('mine')
+    expect(attachedForm(stored, typed).notes).toBe('Morning Run')
   })
 })
