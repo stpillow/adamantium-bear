@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState, type RefObject } from 'react'
+import { appleHealth } from '../app/health.ts'
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
+import { useTimeZone } from '../app/timeZone.ts'
 import { useToday } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
 import { NumberField } from '../components/NumberField.tsx'
@@ -20,6 +22,8 @@ import {
   symmetryName,
   visibleRows,
   vo2Entry,
+  vo2HealthOffer,
+  vo2HealthSpan,
   type AdherenceView,
   type CleanDaysView,
   type ExerciseRow,
@@ -363,8 +367,54 @@ function Vo2Section({ vo2, readings, today }: { vo2: Vo2View; readings: Vo2Readi
       <Button variant="primary" wide disabled={entry.problem !== null || saving} onClick={() => void save()}>
         {saving ? 'Saving…' : entry.saveLabel}
       </Button>
+      {appleHealth ? <Vo2FromHealth health={appleHealth} readings={readings} /> : null}
       {vo2.trend.length > 0 ? <Vo2TrendList rows={vo2.trend} /> : null}
     </section>
+  )
+}
+
+/** The iPhone app's shortcut past the typing (PROGRAM-QUESTIONS 296): a tap reads the watch's newest estimate from Apple Health, another keeps it for the day it was made. */
+function Vo2FromHealth({ health, readings }: { health: NonNullable<typeof appleHealth>; readings: Vo2Reading[] }) {
+  const timeZone = useTimeZone()
+  const [found, setFound] = useState<{ value: number; at: string } | null | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const offer = found === undefined ? null : vo2HealthOffer({ found, timeZone, readings })
+  const reading = offer?.reading ?? null
+
+  const run = async (work: () => Promise<void>, failed: string) => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await work()
+    } catch (e: unknown) {
+      setProblem(`${failed} (${e instanceof Error ? e.message : String(e)}).`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Button wide disabled={busy} onClick={() => void run(async () => setFound(await health.vo2(vo2HealthSpan(new Date()))), 'Apple Health could not be read')}>
+        {busy ? 'One moment…' : 'Check Apple Health'}
+      </Button>
+      {offer ? (
+        <p role="status" className="text-body text-on-dark">
+          {offer.words}
+        </p>
+      ) : null}
+      {reading ? (
+        <Button wide disabled={busy} onClick={() => void run(() => saveVo2Reading(reading), 'That did not save')}>
+          Keep {reading.vo2}
+        </Button>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="text-body text-on-dark">
+          {problem}
+        </p>
+      ) : null}
+    </div>
   )
 }
 

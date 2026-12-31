@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Vo2Reading } from '../schema/index.ts'
-import { latestReading, replacesToday, vo2Problem, vo2Series } from './vo2.ts'
+import { latestReading, readingFromHealth, replacesToday, vo2Problem, vo2Series } from './vo2.ts'
 
 const r = (date: string, vo2: number): Vo2Reading => ({ date, vo2 })
 
@@ -49,5 +49,17 @@ describe('replacesToday: today’s stored reading, for the "saving replaces it" 
     expect(replacesToday(readings, '2026-11-10')).toEqual(r('2026-11-10', 43))
     expect(replacesToday(readings, '2026-11-11')).toBeNull()
     expect(replacesToday([], '2026-11-10')).toBeNull()
+  })
+})
+
+describe('readingFromHealth', () => {
+  it('keeps the watch’s number, whole, for the day it was made', () => {
+    expect(readingFromHealth({ value: 44.3 }, '2026-12-20')).toEqual({ date: '2026-12-20', vo2: 44 })
+    expect(readingFromHealth({ value: 44.5 }, '2026-12-20')).toEqual({ date: '2026-12-20', vo2: 45 })
+  })
+  it('refuses a number outside the bounds, never clamps it', () => {
+    expect(readingFromHealth({ value: 19.2 }, '2026-12-20')).toBeNull()
+    expect(readingFromHealth({ value: 91 }, '2026-12-20')).toBeNull()
+    expect(readingFromHealth({ value: Number.NaN }, '2026-12-20')).toBeNull()
   })
 })

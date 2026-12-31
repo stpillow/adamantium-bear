@@ -22,6 +22,7 @@ const TAB_OF: Record<Route['name'], TabName> = {
   'new-location': 'more',
   'next-update': 'more',
   strava: 'more',
+  health: 'more',
   preview: 'week',
   /** The KOOS form: its scores live on Progress (Batch A), wherever the tap came from. */
   koos: 'progress',

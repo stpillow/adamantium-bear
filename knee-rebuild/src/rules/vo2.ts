@@ -34,3 +34,16 @@ export function vo2Series(readings: readonly Vo2Reading[]): Vo2Reading[] {
 export function replacesToday(readings: readonly Vo2Reading[], today: IsoDate): Vo2Reading | null {
   return readings.find((r) => r.date === today) ?? null
 }
+
+/** How far back an Apple Health estimate is looked for, in days: the watch makes one only on some outdoor runs and walks. */
+export const VO2_LOOKBACK_DAYS = 90
+
+/**
+ * Apple Health's newest estimate as a reading (PROGRAM-QUESTIONS 296): the watch's own number, for
+ * the day it was made, rounded to the whole number this app keeps. Null when it reads outside the
+ * bounds: refused, never clamped. Shawn still taps to keep it.
+ */
+export function readingFromHealth(estimate: { value: number }, date: IsoDate): Vo2Reading | null {
+  const vo2 = Math.round(estimate.value)
+  return vo2Problem(vo2) === null ? { date, vo2 } : null
+}
