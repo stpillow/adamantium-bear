@@ -12,7 +12,9 @@ import {
   kitWords,
   newFirstRunDraft,
   nextStep,
+  readFirstRunDraft,
   readyLines,
+  resumeWords,
   startFailedWords,
   startLine,
   stepProblem,
@@ -172,5 +174,66 @@ describe('the time zone step', () => {
   it('says what the phone is set to and today there, and the zone picked when it is another', () => {
     expect(zoneStepLines(LA, LA, '2026-11-02')).toEqual(['This phone is set to Los Angeles time (America/Los_Angeles). Today there is Monday Nov 2.'])
     expect(zoneStepLines(LA, NY, '2026-11-03')).toEqual(['This phone is set to Los Angeles time (America/Los_Angeles).', 'Picked: New York time (America/New_York). Today there is Tuesday Nov 3.'])
+  })
+})
+
+describe('a kept draft read back', () => {
+  const kept = (d: FirstRunDraft) => JSON.stringify(d)
+  const on = (day: string) => () => day
+  const read = (d: FirstRunDraft, day = TUESDAY) => readFirstRunDraft(kept(d), on(day), program)
+  const stale = (): FirstRunDraft => ({ ...fresh(), seen: ['side', 'start', 'gym'] })
+
+  it('comes back as it was typed', () => {
+    const draft: FirstRunDraft = {
+      ...fresh(),
+      injuredSide: 'right',
+      startDate: '2026-11-02',
+      startTouched: true,
+      gymName: 'Garage',
+      home: withPresent({ ...fresh().home, dumbbellMaxLb: 80 }, 'leg-press-45', true),
+      rackPicked: true,
+      equipmentTouched: true,
+      seen: ['side', 'start', 'gym'],
+    }
+    expect(read(draft)).toEqual(draft)
+  })
+  it('keeps a half-typed name, an emptied date and no side: the steps refuse them, not the reader', () => {
+    expect(read({ ...fresh(), gymName: '', startDate: '', startTouched: true })).toMatchObject({ gymName: '', startDate: '' })
+    expect(read(fresh())?.injuredSide).toBeNull()
+  })
+  it('moves an untouched start that has passed to the new coming Monday, and shows that step again', () => {
+    const later = read(stale(), '2026-11-12')
+    expect(later).toMatchObject({ startDate: '2026-11-16', seen: ['side', 'gym'] })
+    expect(later?.home.createdOn).toBe('2026-11-12')
+  })
+  it('leaves an untouched start still ahead, and a picked one in the past', () => {
+    expect(read(stale(), '2026-11-05')).toMatchObject({ startDate: '2026-11-09', seen: ['side', 'start', 'gym'] })
+    const picked: FirstRunDraft = { ...stale(), startDate: '2026-11-02', startTouched: true }
+    expect(read(picked, '2026-11-12')).toMatchObject({ startDate: '2026-11-02', seen: ['side', 'start', 'gym'] })
+  })
+  it('refuses anything malformed or out of date', () => {
+    const { rackPicked: _, ...noRack } = fresh()
+    const bad = [
+      'not json',
+      '[]',
+      '{}',
+      JSON.stringify(noRack),
+      JSON.stringify({ ...fresh(), seen: ['nope'] }),
+      kept({ ...fresh(), zone: 'Not/AZone' }),
+      kept({ ...fresh(), home: { ...fresh().home, id: 'loc-1' } }),
+      JSON.stringify({ ...fresh(), home: { ...fresh().home, present: ['no-such-item'] } }),
+      JSON.stringify({ ...fresh(), kit: ['no-such-item'] }),
+      kept({ ...fresh(), home: { ...fresh().home, listVersion: program.equipmentListVersion + 1 } }),
+    ]
+    for (const raw of bad) expect(readFirstRunDraft(raw, on(TUESDAY), program), raw).toBeNull()
+  })
+  it('asks today in the draft’s own zone', () => {
+    const zones: string[] = []
+    readFirstRunDraft(kept({ ...fresh(), zone: LA }), (zone) => (zones.push(zone), TUESDAY), program)
+    expect(zones).toEqual([LA])
+  })
+  it('says where to go on from', () => {
+    expect(resumeWords('equipment')).toBe('Go on from step 4 of 6: What it has')
+    expect(resumeWords('ready')).toBe('Go on from step 6 of 6: Ready')
   })
 })

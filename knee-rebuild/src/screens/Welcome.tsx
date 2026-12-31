@@ -22,11 +22,14 @@ import { ImportSection, StartDatePicker } from './settings/parts.tsx'
 import {
   FIRST_RUN_STEPS,
   IMPORT_NOTE,
+  RESUME_NOTE,
   comingMondayWords,
+  firstIncompleteStep,
   firstRunProblems,
   newFirstRunDraft,
   nextStep,
   readyLines,
+  resumeWords,
   startFailedWords,
   stepProblem,
   stepToShow,
@@ -51,7 +54,8 @@ export function Welcome({ step, storedZone }: { step: FirstRunStep | undefined; 
   const [device] = useState(deviceTimeZone)
   const [draft, setDraftState] = useState<FirstRunDraft>(() => {
     const zone = storedZone ?? device
-    return firstRunDraft() ?? newFirstRunDraft(todayIn(new Date(), zone), zone, PROGRAM)
+    const todayFor = (z: string) => todayIn(new Date(), z)
+    return firstRunDraft(PROGRAM, todayFor) ?? newFirstRunDraft(todayFor(zone), zone, PROGRAM)
   })
   const today = useTodayIn(draft.zone)
   const locations = useLocations()
@@ -67,13 +71,15 @@ export function Welcome({ step, storedZone }: { step: FirstRunStep | undefined; 
       </Screen>
     )
   }
-  if (step === undefined) return <FirstScreen today={today} zone={draft.zone} />
+  if (step === undefined) return <FirstScreen today={today} draft={draft} locations={locations} />
   return <Step asked={step} draft={draft} setDraft={setDraft} today={today} device={device} locations={locations} />
 }
 
 /** The first screen: Set up this phone, or a backup from another phone, which brings everything and skips the questions. */
-function FirstScreen({ today, zone }: { today: string; zone: string }) {
+function FirstScreen({ today, draft, locations }: { today: string; draft: FirstRunDraft; locations: readonly Location[] }) {
   const [notice, setNotice] = useState<string | null>(null)
+  // A step passed with Next: setup was started, so go on where it stopped.
+  const resume = draft.seen.length > 0 ? firstIncompleteStep(draft, locations) : null
   useEffect(() => {
     // Reset all data leaves its sentence here, where the app goes once everything is erased.
     const text = takeNotice('welcome')
@@ -100,11 +106,12 @@ function FirstScreen({ today, zone }: { today: string; zone: string }) {
           {notice}
         </p>
       ) : null}
-      <Button variant="primary" wide onClick={() => navigateFrom({ name: 'welcome', step: 'side' }, { name: 'welcome' })}>
-        Set up this phone
+      <Button variant="primary" wide onClick={() => navigateFrom({ name: 'welcome', step: resume ?? 'side' }, { name: 'welcome' })}>
+        {resume ? resumeWords(resume) : 'Set up this phone'}
       </Button>
+      {resume ? <Note>{RESUME_NOTE}</Note> : null}
       <Note>{IMPORT_NOTE}</Note>
-      <ImportSection today={today} timeZone={zone} held={null} onReplace={importFile} firstRun />
+      <ImportSection today={today} timeZone={draft.zone} held={null} onReplace={importFile} firstRun />
     </Screen>
   )
 }

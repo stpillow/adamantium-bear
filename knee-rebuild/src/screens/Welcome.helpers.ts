@@ -1,7 +1,8 @@
+import { z } from 'zod'
 import { FIRST_RUN_STEPS, type FirstRunStep } from '../app/router.ts'
 import { comingMonday, daysBetween, weekOf } from '../rules/calendar.ts'
 import { newLocation } from '../rules/locations.ts'
-import { DEFAULT_KIT, KnownTimeZone, PLANET_FITNESS_LOCATION_ID, type Equipment, type EquipmentId, type IsoDate, type Location, type Program, type Side } from '../schema/index.ts'
+import { DEFAULT_KIT, EquipmentId, KnownTimeZone, Location, PLANET_FITNESS_LOCATION_ID, Side, type Equipment, type IsoDate, type Program } from '../schema/index.ts'
 import { DEFAULT_START, nameCheck } from './LocationEditor.helpers.ts'
 import { checkStartDate, dateWords, sideWords, zoneWords } from './Settings.helpers.ts'
 
@@ -58,6 +59,52 @@ export function newFirstRunDraft(today: IsoDate, zone: string, lists: FirstRunLi
     seen: [],
   }
 }
+
+/** The draft as local storage holds it. `home.name` stays the default until Start, so `Location` parses while `gymName` is empty. */
+const KeptDraft = z.object({
+  injuredSide: Side.nullable(),
+  startDate: z.string(),
+  startTouched: z.boolean(),
+  gymName: z.string(),
+  home: Location,
+  rackPicked: z.boolean(),
+  equipmentTouched: z.boolean(),
+  kit: z.array(EquipmentId),
+  zone: KnownTimeZone,
+  seen: z.array(z.enum(FIRST_RUN_STEPS)),
+})
+
+/**
+ * A kept draft read back after a reload, or null (malformed, or made from another equipment list):
+ * then setup starts over. `todayFor` gives today in the draft's own zone. A start date nobody picked
+ * that is no longer the coming Monday moves to it, and its step is shown again.
+ */
+export function readFirstRunDraft(raw: string, todayFor: (zone: string) => IsoDate, lists: FirstRunLists & Pick<Program, 'equipment'>): FirstRunDraft | null {
+  let parsed: ReturnType<typeof KeptDraft.safeParse>
+  try {
+    parsed = KeptDraft.safeParse(JSON.parse(raw))
+  } catch {
+    return null
+  }
+  if (!parsed.success) return null
+  const draft = parsed.data
+  const { home, kit } = draft
+  const known = new Set(lists.equipment.map((e) => e.id))
+  if (home.id !== PLANET_FITNESS_LOCATION_ID || home.archived || home.listVersion !== lists.equipmentListVersion) return null
+  if (![...home.present, ...kit].every((id) => known.has(id))) return null
+  const today = todayFor(draft.zone)
+  const read = { ...draft, home: { ...home, createdOn: today } }
+  const monday = comingMonday(today)
+  if (read.startTouched || read.startDate === monday) return read
+  return { ...read, startDate: monday, seen: read.seen.filter((s) => s !== 'start') }
+}
+
+/** The first screen's button when a draft is kept: "Go on from step 4 of 6: What it has". */
+export function resumeWords(step: FirstRunStep): string {
+  return `Go on from step ${FIRST_RUN_STEPS.indexOf(step) + 1} of ${FIRST_RUN_STEPS.length}: ${STEPS[step].title}`
+}
+
+export const RESUME_NOTE = 'Your answers so far are kept on this phone. Nothing starts until you tap Start the program on the last step.'
 
 /** A new zone: the start date follows to that zone's coming Monday unless it was picked. */
 export function withZone(draft: FirstRunDraft, zone: string, todayThere: IsoDate): FirstRunDraft {
