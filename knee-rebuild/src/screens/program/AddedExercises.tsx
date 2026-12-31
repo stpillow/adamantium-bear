@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { PROGRAM } from '../../app/session.ts'
 import { Button } from '../../components/Button.tsx'
 import { Stepper } from '../../components/Stepper.tsx'
@@ -6,8 +6,9 @@ import { removeAddedSlot, saveAddedSlot } from '../../db/repo.ts'
 import { addableByPattern, addedDefaults, addedFor, addedPrescriptionText, addedRepUnit, addedSlotId, addedSlotProblem, phaseExerciseIds } from '../../rules/addedSlots.ts'
 import { ADDED_SETS_MAX, ADDED_SLOTS_MAX, type AddedSlot, type IsoDate } from '../../schema/index.ts'
 import { failedWords } from '../Locations.helpers.ts'
-import { patternWords } from '../Program.helpers.ts'
-import { HEADING, LABEL, Note, Problem, RowButton } from './parts.tsx'
+import { patternWords, removedAddedWords } from '../Program.helpers.ts'
+import { keepRemovedAdded, removedAddedDraft, type RemovedAdded } from './drafts.ts'
+import { HEADING, LABEL, Note, Problem, PutBack, RowButton } from './parts.tsx'
 
 const CATALOG = new Map(PROGRAM.exercises.map((e) => [e.id, e]))
 
@@ -15,6 +16,8 @@ const CATALOG = new Map(PROGRAM.exercises.map((e) => [e.id, e]))
  * Exercises Shawn adds to a session, under the session's own slots: the list of what he added with
  * Remove on each, and a form (pick an exercise, sets, rep range) with Add. Each one runs after the
  * session's own slots as an ordinary slot; program.md's slots are not touched (src/rules/addedSlots.ts).
+ * The last removal from a session offers Put it back where the row stood, until the app closes or
+ * Reset or an import replaces what it came from.
  */
 export function AddedExercises({ templateId, heading, added, today }: { templateId: string; heading: string; added: readonly AddedSlot[]; today: IsoDate }) {
   const mine = useMemo(() => addedFor(templateId, added, CATALOG, phaseExerciseIds(PROGRAM.templates, PROGRAM.templates.find((t) => t.id === templateId)?.phase ?? 1)), [templateId, added])
@@ -25,6 +28,10 @@ export function AddedExercises({ templateId, heading, added, today }: { template
   const [repsMax, setRepsMax] = useState(12)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [removed, setRemoved] = useState<RemovedAdded | null>(() => removedAddedDraft(templateId))
+  useEffect(() => keepRemovedAdded(templateId, removed), [templateId, removed])
+  // Counts this visit's removals, so the one just made is brought into view, never one kept from before.
+  const [removals, setRemovals] = useState(0)
   const phase = PROGRAM.templates.find((t) => t.id === templateId)?.phase ?? 1
   const addable = useMemo(() => addableByPattern(PROGRAM.exercises, PROGRAM.templates, phase), [phase])
   const inPhase = useMemo(() => phaseExerciseIds(PROGRAM.templates, phase), [phase])
@@ -70,39 +77,66 @@ export function AddedExercises({ templateId, heading, added, today }: { template
     }
   }
 
-  const remove = async (row: AddedSlot, name: string) => {
+  const remove = async (row: AddedSlot, name: string, index: number) => {
+    setBusy(true)
     setProblem(null)
     try {
       await removeAddedSlot(row.id)
+      setRemoved({ row, index, words: removedAddedWords(name, heading) })
+      setRemovals((n) => n + 1)
     } catch (e: unknown) {
       setProblem(failedWords(`Remove ${name}`, e, 'the session shows what the phone still has.'))
+    } finally {
+      setBusy(false)
     }
+  }
+
+  const putBack = async () => {
+    if (!removed) return
+    const found = addedSlotProblem(removed.row, CATALOG.get(removed.row.exerciseId), mine.length, inPhase)
+    if (found) {
+      setProblem(found)
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    try {
+      await saveAddedSlot(removed.row, PROGRAM)
+      setRemoved(null)
+    } catch (e: unknown) {
+      setProblem(failedWords('Put it back', e, 'the session shows what the phone still has.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const rows: ReactNode[] = mine.map((row, i) => {
+    const e = CATALOG.get(row.exerciseId)
+    const name = e?.name ?? row.exerciseId
+    return (
+      <li key={row.id} className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className={LABEL}>+{i + 1}</p>
+          <p className="text-body text-on-dark wrap-anywhere">{name}</p>
+          <p className="text-small text-on-dark-dim wrap-anywhere">{e ? addedPrescriptionText(row, e) : `${row.sets} sets`}</p>
+        </div>
+        <RowButton aria-label={`Remove ${name}, added exercise ${i + 1}`} disabled={busy} onClick={() => void remove(row, name, i)}>
+          Remove
+        </RowButton>
+      </li>
+    )
+  })
+  if (removed) {
+    rows.splice(Math.min(removed.index, rows.length), 0, <PutBack key="removed" words={removed.words} bringIntoView={removals} disabled={busy} onPutBack={() => void putBack()} />)
   }
 
   return (
     <section aria-label={`${heading}, exercises you added`} className="flex flex-col gap-3 border-t border-on-dark-faint pt-4">
       <h3 className={HEADING}>Added to {heading}</h3>
-      {mine.length === 0 ? (
+      {rows.length === 0 ? (
         <Note>Nothing added. An added exercise runs after the session’s own, and drops first when you are short on time.</Note>
       ) : (
-        <ol className="flex flex-col gap-3">
-          {mine.map((row, i) => {
-            const e = CATALOG.get(row.exerciseId)
-            const name = e?.name ?? row.exerciseId
-            return (
-              <li key={row.id} className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className={LABEL}>+{i + 1}</p>
-                  <p className="text-body text-on-dark wrap-anywhere">{name}</p>
-                  <p className="text-small text-on-dark-dim wrap-anywhere">{e ? addedPrescriptionText(row, e) : `${row.sets} sets`}</p>
-                </div>
-                <RowButton aria-label={`Remove ${name}, added exercise ${i + 1}`} onClick={() => void remove(row, name)}>
-                  Remove
-                </RowButton>
-              </li>
-            )
-          })}
-        </ol>
+        <ol className="flex flex-col gap-3">{rows}</ol>
       )}
 
       {open ? (

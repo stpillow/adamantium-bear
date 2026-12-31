@@ -19,7 +19,7 @@ import type { IsoDate, ProgramOverride, Slot } from '../../schema/index.ts'
 import { failedWords } from '../Locations.helpers.ts'
 import { RESET_ASK, SUBSTITUTION_ORDER_NOTE, addSections, cueCountWords, editorView, exerciseName, removedWords } from '../Program.helpers.ts'
 import type { Removed } from './drafts.ts'
-import { Group, LABEL, Note, Problem, RowButton, useFlash } from './parts.tsx'
+import { Group, LABEL, Note, Problem, PutBack, RowButton, useFlash } from './parts.tsx'
 
 type Part = 'cues' | 'substitutions' | 'reset'
 
@@ -164,7 +164,7 @@ export function SlotEditor({
   const withRemoved = (kind: Removed['kind'], rows: ReactNode[]): ReactNode[] => {
     if (removed?.kind !== kind) return rows
     const at = Math.min(removed.index, rows.length)
-    return [...rows.slice(0, at), <PutBack key="removed" removed={removed} bringIntoView={removals} onPutBack={() => void putBack()} />, ...rows.slice(at)]
+    return [...rows.slice(0, at), <PutBack key="removed" words={removed.words} bringIntoView={removals} onPutBack={() => void putBack()} />, ...rows.slice(at)]
   }
   const cueRows = draft.cues.map((cue, i) => (
     <CueRow
@@ -264,28 +264,6 @@ export function SlotEditor({
         </div>
       ) : null}
     </div>
-  )
-}
-
-/**
- * What was just removed and Put it back, standing in the list where the removed row stood, so it is
- * under the thumb that tapped Remove; brought into view (`bringIntoView` counts removals) should the
- * list have moved.
- */
-function PutBack({ removed, bringIntoView, onPutBack }: { removed: Removed; bringIntoView: number; onPutBack: () => void }) {
-  const ref = useRef<HTMLLIElement>(null)
-  useEffect(() => {
-    if (bringIntoView > 0) ref.current?.scrollIntoView({ block: 'nearest' })
-  }, [bringIntoView])
-  return (
-    <li ref={ref} className="flex flex-col gap-2 border-l border-on-dark-faint pl-3">
-      <p role="status" className="text-body text-on-dark wrap-anywhere">
-        {removed.words}
-      </p>
-      <Button wide onClick={onPutBack}>
-        Put it back
-      </Button>
-    </li>
   )
 }
 

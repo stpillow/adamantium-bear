@@ -204,6 +204,11 @@ export function removedWords(kind: 'cue' | 'substitution', text: string): string
   return kind === 'cue' ? `Removed the cue “${text}”.` : `Removed ${text} from the substitutions.`
 }
 
+/** What Remove on an added exercise says, beside its Put it back (`heading` is "Session A"). */
+export function removedAddedWords(name: string, heading: string): string {
+  return `Removed ${name} from ${heading}.`
+}
+
 /** A pattern's name in words: "Single-leg", "Hip". */
 export function patternWords(pattern: string): string {
   return `${pattern.charAt(0).toUpperCase()}${pattern.slice(1)}`

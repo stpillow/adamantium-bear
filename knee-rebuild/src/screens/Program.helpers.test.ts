@@ -22,6 +22,7 @@ import {
   groupWords,
   patternWords,
   phaseScreen,
+  removedAddedWords,
   removedWords,
   tableLayout,
   unaddedCueWords,
@@ -181,6 +182,12 @@ describe('cueCountWords', () => {
     expect(cueCountWords('💪'.repeat(150))).toBeNull()
     expect(cueCountWords('💪'.repeat(170))).toBe('170 of 200 characters.')
     expect(cueCountWords('💪'.repeat(201))).toBe('201 of 200 characters: 1 over.')
+  })
+})
+
+describe('removedAddedWords', () => {
+  it('says which session the exercise came off', () => {
+    expect(removedAddedWords('Dumbbell curl', 'Session A')).toBe('Removed Dumbbell curl from Session A.')
   })
 })
 
