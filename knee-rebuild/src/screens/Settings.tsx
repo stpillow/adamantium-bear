@@ -14,14 +14,16 @@ import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
 import { exportBackup, markExported, replaceAll } from '../db/backup.ts'
 import { useHistory, useHrSettings, useSettings, useTimeZoneSetting } from '../db/hooks.ts'
-import { getSettings, resetAll, saveHrSettings, saveSettings, saveSettingsAndMoves, saveTimeZone } from '../db/repo.ts'
-import { backupFileName, backupText, summarize, type Backup, type BackupSummary } from '../rules/backup.ts'
+import { getSettings, resetAll, saveHrSettings, saveSettings, saveSettingsAndMoves, saveTimeZone, type History } from '../db/repo.ts'
+import { backupFileName, backupText, loggedRange, summarize, type Backup, type BackupSummary } from '../rules/backup.ts'
 import { timeZoneChange } from '../rules/calendar.ts'
+import { startDateEffect } from '../rules/moves.ts'
 import type { HrSettings, IsoDate, IsoDateTime, Settings as SettingsRecord } from '../schema/index.ts'
 import { forgetFirstRunDraft, leaveNotice } from './firstRun.ts'
 import { forgetSlotDrafts } from './program/drafts.ts'
 import { AccountSection } from './settings/account.tsx'
 import { InjuredSideSection } from './settings/injuredSide.tsx'
+import { startDatePreviewLines } from './settings/safety.helpers.ts'
 import { ImportSection, LINK_BUTTON, StartDatePicker } from './settings/parts.tsx'
 import {
   DUMBBELLS_LINE,
@@ -366,6 +368,8 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
         key={draft.startDate}
         startDate={draft.startDate}
         today={today}
+        history={history}
+        phaseEnteredWeek={draft.phaseEnteredWeek}
         saved={savedField === 'startDate'}
         problem={problemFor('startDate')}
         movesNotice={movesNotice}
@@ -531,6 +535,8 @@ function HrNumber({
 function StartDateSection({
   startDate,
   today,
+  history,
+  phaseEnteredWeek,
   saved,
   problem,
   movesNotice,
@@ -539,6 +545,9 @@ function StartDateSection({
 }: {
   startDate: IsoDate
   today: IsoDate
+  /** Undefined while loading: Save waits for it, so the date is never saved unpreviewed. */
+  history: History | undefined
+  phaseEnteredWeek: number
   saved: boolean
   problem: string | null
   /** How many session moves the last change dropped, in words; null when it dropped none. */
@@ -552,14 +561,27 @@ function StartDateSection({
   // the date is saved only on an explicit tap.
   const check = checkMonday(input)
   const pending = check !== null && check !== startDate ? check : null
+  const effect =
+    pending && history ? startDateEffect({ today, from: startDate, to: pending, moves: history.sessionMoves, phaseEnteredWeek, logged: loggedRange(history).first !== null }) : null
+  const reading = pending !== null && history === undefined
   return (
     <Section label="Start date" saved={saved} problem={problem} held={held}>
       <StartDatePicker value={input} onChange={setInput} disabled={held !== null} />
       <Note>
         {weekLine(today, startDate)} {deloadWeeksLine()}
       </Note>
+      {pending && effect ? (
+        <div role="group" aria-label="What this date changes" className="flex flex-col gap-2">
+          {startDatePreviewLines(effect, today, pending).map((line) => (
+            <p key={line} className="text-body text-on-dark">
+              {line}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {reading ? <Note>Reading what’s logged…</Note> : null}
       {pending ? (
-        <Button variant="primary" wide disabled={held !== null} onClick={() => onSave(pending)}>
+        <Button variant="primary" wide disabled={held !== null || reading} onClick={() => onSave(pending)}>
           Save start date
         </Button>
       ) : null}

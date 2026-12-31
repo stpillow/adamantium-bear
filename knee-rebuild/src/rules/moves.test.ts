@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionMove } from '../schema/index.ts'
 import { dateOf } from './calendar.ts'
-import { dayMovable, loggedOn, moveAllowed, rebaseMoves, undoableMove, type MoveContext, rebaseWeekNumber, weekShift } from './moves.ts'
+import { dayMovable, loggedOn, moveAllowed, rebaseMoves, startDateEffect, undoableMove, type MoveContext, rebaseWeekNumber, weekShift } from './moves.ts'
 
 // Start Monday Nov 2 2026: week 1 runs Nov 2 (Mon) to Nov 8 (Sun).
 const base: MoveContext = { startDate: '2026-11-02', week: 1, currentWeek: 1, runs: [], workouts: [] }
@@ -127,5 +127,33 @@ describe('rebaseWeekNumber', () => {
   })
   it('refuses dates that are not whole weeks apart', () => {
     expect(() => rebaseWeekNumber(4, '2026-11-02', '2026-11-05')).toThrow(RangeError)
+  })
+})
+
+describe('startDateEffect', () => {
+  const base = { today: '2026-12-09', from: '2026-11-02', moves: [] as SessionMove[], phaseEnteredWeek: 1, logged: true }
+  const move = (week: number): SessionMove => ({ id: `m-${week}`, week, dayA: 'tue', dayB: 'wed' })
+
+  it('says the week now and the week then', () => {
+    expect(startDateEffect({ ...base, to: '2026-11-09' })).toEqual({ weekNow: 6, weekThen: 5, deloadNow: false, deloadThen: false, movesDropped: 0, phaseWeekLost: false, stopsToday: false })
+  })
+  it('says a deload week gained or lost', () => {
+    expect(startDateEffect({ ...base, to: '2026-11-16' })).toMatchObject({ weekThen: 4, deloadThen: true })
+    expect(startDateEffect({ ...base, today: '2026-11-25', to: '2026-11-09' })).toMatchObject({ weekNow: 4, deloadNow: true, weekThen: 3, deloadThen: false })
+  })
+  it('a start after today stops Today only once something is logged', () => {
+    expect(startDateEffect({ ...base, to: '2026-12-14' })).toMatchObject({ weekThen: 0, stopsToday: true })
+    expect(startDateEffect({ ...base, to: '2026-12-14', logged: false })).toMatchObject({ stopsToday: false })
+  })
+  it('counts the moves that would be dropped', () => {
+    expect(startDateEffect({ ...base, moves: [move(1), move(3)], to: '2026-11-09' })).toMatchObject({ movesDropped: 1 })
+  })
+  it('says when the phase-entered week would not survive', () => {
+    expect(startDateEffect({ ...base, phaseEnteredWeek: 2, to: '2026-11-16' })).toMatchObject({ phaseWeekLost: true })
+    expect(startDateEffect({ ...base, phaseEnteredWeek: 2, to: '2026-11-09' })).toMatchObject({ phaseWeekLost: false })
+    expect(startDateEffect({ ...base, to: '2026-11-16' })).toMatchObject({ phaseWeekLost: false })
+  })
+  it('is null, not a throw, when the stored start is not whole weeks from the picked one', () => {
+    expect(startDateEffect({ ...base, from: '2026-11-03', to: '2026-11-09' })).toBeNull()
   })
 })

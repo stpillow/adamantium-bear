@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sessionBackupLine, sideChangeAsks, sideChangeWords } from './safety.helpers.ts'
+import { sessionBackupLine, sideChangeAsks, sideChangeWords, startDatePreviewLines } from './safety.helpers.ts'
 
 const NY = 'America/New_York'
 const TODAY = '2026-11-20'
@@ -70,5 +70,56 @@ describe('sideChangeWords', () => {
     expect(words.lines).toHaveLength(3)
     expect(words.lines[1]).toBe('From then on the right leg logs first. Symmetry worked out from logged sets turns the other way round, past sessions included.')
     for (const line of [...words.lines, words.yes, words.keep]) expect(line).not.toMatch(ENGINE_WORDS)
+  })
+})
+
+describe('startDatePreviewLines', () => {
+  const effect = { weekNow: 6, weekThen: 5, deloadNow: false, deloadThen: false, movesDropped: 0, phaseWeekLost: false, stopsToday: false }
+
+  it('says the week then and the week now', () => {
+    expect(startDatePreviewLines(effect, '2026-12-09', '2026-11-09')).toEqual(['With Monday Nov 9 as the start, today would be in week 5, not week 6.'])
+  })
+  it('says a deload week gained', () => {
+    expect(startDatePreviewLines({ ...effect, weekThen: 4, deloadThen: true }, '2026-12-09', '2026-11-16')).toEqual([
+      'With Monday Nov 16 as the start, today would be in week 4, not week 6. That makes this a deload week.',
+    ])
+  })
+  it('says a deload week lost', () => {
+    expect(startDatePreviewLines({ ...effect, weekNow: 4, weekThen: 3, deloadNow: true }, '2026-11-25', '2026-11-09')).toEqual([
+      'With Monday Nov 9 as the start, today would be in week 3, not week 4. This would stop being a deload week.',
+    ])
+  })
+  it('a program that would have started', () => {
+    expect(startDatePreviewLines({ ...effect, weekNow: 0, weekThen: 1 }, '2026-11-04', '2026-11-02')).toEqual([
+      'With Monday Nov 2 as the start, today would be in week 1; the program hasn’t started yet.',
+    ])
+  })
+  it('a start moved past today, with something logged', () => {
+    expect(startDatePreviewLines({ ...effect, weekThen: 0, stopsToday: true }, '2026-12-09', '2026-12-14')).toEqual([
+      'With Monday Dec 14 as the start, week 1 would be 5 days away; today is in week 6 now.',
+      'Something is already logged, and Today would have no session until Monday Dec 14.',
+    ])
+  })
+  it('both before the start', () => {
+    expect(startDatePreviewLines({ ...effect, weekNow: 0, weekThen: -1 }, '2026-10-28', '2026-11-09')).toEqual(['With Monday Nov 9 as the start, week 1 would be 12 days away.'])
+    expect(startDatePreviewLines({ ...effect, weekNow: 0, weekThen: 0 }, '2026-11-08', '2026-11-09')).toEqual(['With Monday Nov 9 as the start, week 1 would be 1 day away.'])
+  })
+  it('says the year when it is not this one', () => {
+    expect(startDatePreviewLines({ ...effect, weekNow: 6, weekThen: -50 }, '2026-12-09', '2027-11-29')).toEqual([
+      'With Monday Nov 29, 2027 as the start, week 1 would be 355 days away; today is in week 6 now.',
+    ])
+  })
+  it('names dropped moves and that changing back will not restore them', () => {
+    expect(startDatePreviewLines({ ...effect, movesDropped: 1 }, '2026-12-09', '2026-11-09')[1]).toBe(
+      '1 session move would be dropped, since it is for a week before the new week 1. Changing the date back won’t bring it back.',
+    )
+    expect(startDatePreviewLines({ ...effect, movesDropped: 2 }, '2026-12-09', '2026-11-09')[1]).toBe(
+      '2 session moves would be dropped, since they are for weeks before the new week 1. Changing the date back won’t bring them back.',
+    )
+  })
+  it('names a lost phase-entered week', () => {
+    expect(startDatePreviewLines({ ...effect, phaseWeekLost: true }, '2026-12-09', '2026-11-09')[1]).toBe(
+      'This phase was entered before the new week 1, so it would count from week 1. Changing the date back won’t undo that.',
+    )
   })
 })

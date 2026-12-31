@@ -114,3 +114,17 @@ test('once a set is logged the injured side asks first', async ({ page }) => {
   await page.reload()
   await expect(knee(page, 'Left')).toHaveAttribute('aria-checked', 'true')
 })
+
+test('a new start date says what it changes before it saves', async ({ page }) => {
+  await openSettings(page)
+  const field = page.getByLabel('Week 1 starts on a Monday')
+  const preview = page.getByRole('group', { name: 'What this date changes' })
+  await field.fill('2026-11-09')
+  await expect(preview).toHaveText('With Monday Nov 9 as the start, week 1 would be 6 days away; today is in week 1 now.')
+
+  await page.reload()
+  await expect(field).toHaveValue('2026-11-02')
+  await field.fill('2026-11-09')
+  await page.getByRole('button', { name: 'Save start date' }).click()
+  await expect(page.getByText('Week 1 starts Monday Nov 9, in 6 days.')).toBeVisible()
+})

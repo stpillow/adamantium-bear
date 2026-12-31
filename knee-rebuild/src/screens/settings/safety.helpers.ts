@@ -1,7 +1,9 @@
 import { loggedAfterExport } from '../../rules/backup.ts'
+import { daysBetween } from '../../rules/calendar.ts'
 import type { EngineMode } from '../../rules/engineMode.ts'
+import type { StartDateEffect } from '../../rules/moves.ts'
 import type { IsoDate, IsoDateTime, SetLog, Side } from '../../schema/index.ts'
-import { lastExportWords, sideWords } from '../Settings.helpers.ts'
+import { dateWords, lastExportWords, sideWords } from '../Settings.helpers.ts'
 
 /*
  * The words for Settings' confirms (the injured side, the start date, reset, import) and for the
@@ -43,4 +45,33 @@ export function sideChangeWords(mode: EngineMode, from: Side, to: Side, gateTest
   // Gate tests are stored as injured and other, not left and right, so they don't turn with the setting.
   if (gateTests && mode !== 'tester') lines.push('Saved gate tests keep their numbers as entered for the injured and the other leg, so they won’t match the new side.')
   return { lines, yes: `Yes, ${knee(to)} is injured`, keep: `Keep ${knee(from)}` }
+}
+
+/** "Monday Nov 9", with the year when it isn't today's. */
+function dayWords(date: IsoDate, today: IsoDate): string {
+  const year = date.slice(0, 4)
+  return year === today.slice(0, 4) ? dateWords(date) : `${dateWords(date)}, ${year}`
+}
+
+/** What a picked start date would change, a line each, shown above Save. */
+export function startDatePreviewLines(effect: StartDateEffect, today: IsoDate, to: IsoDate): string[] {
+  const { weekNow, weekThen, deloadNow, deloadThen, movesDropped, phaseWeekLost, stopsToday } = effect
+  const start = dayWords(to, today)
+  const lead = `With ${start} as the start,`
+  const lines: string[] = []
+  if (weekThen < 1) {
+    const away = daysBetween(today, to)
+    const now = weekNow >= 1 ? `; today is in week ${weekNow} now` : ''
+    lines.push(`${lead} week 1 would be ${away} ${away === 1 ? 'day' : 'days'} away${now}.`)
+  } else if (weekNow < 1) {
+    lines.push(`${lead} today would be in week ${weekThen}; the program hasn’t started yet.`)
+  } else {
+    const deload = deloadThen && !deloadNow ? ' That makes this a deload week.' : deloadNow && !deloadThen ? ' This would stop being a deload week.' : ''
+    lines.push(`${lead} today would be in week ${weekThen}, not week ${weekNow}.${deload}`)
+  }
+  if (stopsToday) lines.push(`Something is already logged, and Today would have no session until ${start}.`)
+  if (movesDropped === 1) lines.push('1 session move would be dropped, since it is for a week before the new week 1. Changing the date back won’t bring it back.')
+  else if (movesDropped > 1) lines.push(`${movesDropped} session moves would be dropped, since they are for weeks before the new week 1. Changing the date back won’t bring them back.`)
+  if (phaseWeekLost) lines.push('This phase was entered before the new week 1, so it would count from week 1. Changing the date back won’t undo that.')
+  return lines
 }
