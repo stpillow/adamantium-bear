@@ -1075,7 +1075,13 @@ export function cardModel(
 }
 
 /** Whether the set waits for a load: full mode's rule (`needsLoadPick`), tester mode's (`writtenLoadMissing`). */
-export function loadBlocked(mode: EngineMode, model: CardModel, draft: Pick<Draft, 'load'>): boolean {
-  if (mode === 'full') return model.prescription !== undefined && needsLoadPick(model.prescription, showsLoad(model.exercise), model.exercise.loadDirection, draft)
-  return writtenLoadMissing(showsLoad(model.exercise), model.exercise.loadDirection, draft)
+export function loadBlocked(mode: EngineMode, model: CardModel, draft: Pick<Draft, 'load'>, emptyOk = false): boolean {
+  if (mode === 'full') return model.prescription !== undefined && needsLoadPick(model.prescription, showsLoad(model.exercise), model.exercise.loadDirection, draft, emptyOk)
+  return writtenLoadMissing(showsLoad(model.exercise), model.exercise.loadDirection, draft, emptyOk)
+}
+
+/** The button that answers a 0 on a plate-loaded lift, before and after the tap. */
+export function emptyWords(exercise: Pick<Exercise, 'loadType'>): { ask: string; said: string } {
+  const what = exercise.loadType === 'smith-plates' ? 'bar' : 'sled'
+  return { ask: `Empty ${what}: no plates on it`, said: `✓ Empty ${what}, 0 lb of plates` }
 }

@@ -683,3 +683,25 @@ describe('a stop before the first rep of a set', () => {
     expect(one({ slot: s, exercise: nordic, substitutions: [curl], readings: ['back-off'], lastSets: last }).exerciseId).toBe(curl.id)
   })
 })
+
+describe('from an empty bar', () => {
+  const smith = ex({ id: 'smith-box-squat', loadType: 'smith-plates', loadUnit: 'lb', increment: 10 })
+  const goblet = ex({ id: 'goblet-squat-bench', loadType: 'dumbbell-single', loadUnit: 'lb', increment: 5 })
+  const s = slot({ exerciseId: 'smith-box-squat', rpeTarget: 7, substitutionIds: [goblet.id] })
+  const empty = (over: Partial<SetLog> = {}) => threeSets({ exerciseId: smith.id, load: 0, loadUnit: 'lb', ...over })
+  const from = (over: Partial<PrescriptionInput>) => one({ slot: s, exercise: smith, substitutions: [goblet], lastSets: empty(), ...over })
+
+  it('clean once carries 0; clean twice at the top adds the first plates; hold carries 0', () => {
+    expect(from({ readings: ['clean'] })).toMatchObject({ load: 0, basis: 'same' })
+    expect(from({ readings: ['clean', 'clean'] }).load).toBe(10)
+    expect(from({ readings: ['hold'] }).load).toBe(0)
+  })
+
+  it('back-off from 0 moves to the easier version', () => {
+    expect(from({ readings: ['back-off'] }).exerciseId).toBe(goblet.id)
+  })
+
+  it('a deload keeps 0 at two sets', () => {
+    expect(from({ week: 4 })).toMatchObject({ load: 0, sets: 2 })
+  })
+})

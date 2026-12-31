@@ -78,7 +78,7 @@ A rejected write shows "Not saved: <reason>. Tap Done again." and nothing advanc
 6. The rest timer counts from the stored stamp and survives a reload.
 7. Pain unrated: the set saves with no pain; rating it later updates every set of the exercise.
 8. RPE prefilled from the target; unrated RPE says the load can't step up.
-9. First-time loaded exercise: Done reads "Pick a load first" until the load is above 0.
+9. First-time loaded exercise: Done reads "Pick a load first" until the load is above 0. On a Smith bar or the sled, Empty bar answers 0.
 10. Swap shows the substitutions in order; after a swap the prescription and the logged exercise id change.
 11. A swap survives a reload before and after the first set.
 12. Stop logs the current set with the reason and the count done (from 0) and ends the slot; the set's row changes or lifts the stop.

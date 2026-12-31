@@ -99,3 +99,10 @@ describe('writtenFitSlots: the window over the written sets', () => {
     expect(fitToWindow(slots, 20, 60, 0)).toMatchObject({ dropped: ['p1a-4', 'p1a-3'], keep: ['p1a-1', 'p1a-2', 'p1a-8'] })
   })
 })
+
+describe('writtenLoadMissing with an empty bar', () => {
+  it('lets a 0 through only when he said the bar is empty', () => {
+    expect(writtenLoadMissing(true, 'up', { load: 0 })).toBe(true)
+    expect(writtenLoadMissing(true, 'up', { load: 0 }, true)).toBe(false)
+  })
+})

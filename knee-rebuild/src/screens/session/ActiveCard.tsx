@@ -5,6 +5,7 @@ import { Stepper } from '../../components/Stepper.tsx'
 import { exerciseById } from '../../program/program.ts'
 import { effectiveSlot } from '../../rules/effectiveSlot.ts'
 import type { EngineMode } from '../../rules/engineMode.ts'
+import { emptyAnswered, takesEmpty } from '../../rules/emptyLoad.ts'
 import type { SlotRoute } from '../../rules/equipment.ts'
 import type { Draft } from '../../rules/prefill.ts'
 import type { Step } from '../../rules/runOrder.ts'
@@ -17,6 +18,7 @@ import {
   countStep,
   countWords,
   cuesWrittenFor,
+  emptyWords,
   loadBlocked,
   loadLabel,
   loadMax,
@@ -106,6 +108,8 @@ export function ActiveCard(props: ActiveCardProps) {
   /** The count done before stopping, its own field: the set's prefilled count is never logged by a stop. */
   const [stopCount, setStopCount] = useState(0)
   const [painOpen, setPainOpen] = useState(false)
+  /** He said the Smith bar or the sled has no plates on it. */
+  const [empty, setEmpty] = useState(false)
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
 
   const doneRows = [...slotSets].sort((a, b) => a.setNumber - b.setNumber || sideOrder(a.side, injuredSide) - sideOrder(b.side, injuredSide))
@@ -114,7 +118,10 @@ export function ActiveCard(props: ActiveCardProps) {
   const setNumber = editing?.setNumber ?? step?.setNumber
   const { needsRpe, showRpe } = model
   const hasLoad = showsLoad(exercise)
-  const blockedOnLoad = !editing && draft !== null && loadBlocked(props.mode, model, draft)
+  const blockedOnLoad = !editing && draft !== null && loadBlocked(props.mode, model, draft, emptyAnswered(exercise, slotSets, empty))
+  // Asks on an untouched 0 that would block, unless a set of this exercise already logged answered it.
+  const asksEmpty =
+    !editing && draft !== null && draft.load === 0 && takesEmpty(exercise) && loadBlocked(props.mode, model, draft) && !emptyAnswered(exercise, slotSets, false)
   const pain = props.painPerSet ? (draft?.pain ?? null) : props.exercisePain
   const blockedOnPain = !editing && step !== null && pain === null
   const sideNote = sideLine(planSlot.unilateral, exercise.unilateral)
@@ -346,6 +353,11 @@ export function ActiveCard(props: ActiveCardProps) {
               <Stepper label={loadLabel(exercise)} value={draft.load} step={loadStep(exercise)} min={0} max={loadMax(exercise, props.rackLb)} onChange={(v) => set({ load: v })} />
             ) : null}
             {blockedOnLoad ? <p className="text-small text-on-dark">{model.loadLine}</p> : null}
+            {asksEmpty ? (
+              <Button className="self-start" aria-pressed={empty} onClick={() => setEmpty((v) => !v)}>
+                {empty ? emptyWords(exercise).said : emptyWords(exercise).ask}
+              </Button>
+            ) : null}
 
             <Stepper
               label={panel === 'stop' ? `${countLabel(repUnit)} done before stopping` : countLabel(repUnit)}
