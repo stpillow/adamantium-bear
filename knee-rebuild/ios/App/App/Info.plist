@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Fills in a run with its distance, time and heart rate, and reads your VO2 max, when you tap. It stays on this phone.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Knee never writes to Apple Health.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

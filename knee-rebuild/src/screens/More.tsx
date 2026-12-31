@@ -11,6 +11,7 @@ const GROUPS: { label: string; doors: { name: string; route: Route }[] }[] = [
       { name: 'Morning check', route: { name: 'morning' } },
       { name: 'Log a run', route: { name: 'run' } },
       { name: 'Import from Strava', route: { name: 'strava' } },
+      { name: 'Import from Apple Health', route: { name: 'health' } },
     ],
   },
   {
@@ -27,8 +28,8 @@ const GROUPS: { label: string; doors: { name: string; route: Route }[] }[] = [
   },
 ]
 
-/** The iPhone app has no way to connect to Strava yet (M-N2), so its door is left out there. */
-const shown = (door: { route: Route }): boolean => !(IS_IOS_APP && door.route.name === 'strava')
+/** The iPhone app has no way to connect to Strava yet (M-N2); it reads Apple Health instead. Each build shows its own import door. */
+const shown = (door: { route: Route }): boolean => door.route.name !== (IS_IOS_APP ? 'strava' : 'health')
 
 export function More() {
   return (

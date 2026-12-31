@@ -20,6 +20,7 @@ import { program } from './program/program.ts'
 import { todayIn } from './rules/calendar.ts'
 import { needsFirstRun } from './rules/onboarding.ts'
 import { AclRsi } from './screens/AclRsi.tsx'
+import { AppleHealth } from './screens/AppleHealth.tsx'
 import { Gates } from './screens/Gates.tsx'
 import { Koos } from './screens/Koos.tsx'
 import { LocationEditor } from './screens/LocationEditor.tsx'
@@ -230,6 +231,8 @@ function Shell({ updateReady, onRunner }: { updateReady: boolean; onRunner: (onS
               return <Program />
             case 'strava':
               return <Strava result={route.result} />
+            case 'health':
+              return <AppleHealth />
             case 'koos':
               return <Koos />
             case 'acl-rsi':

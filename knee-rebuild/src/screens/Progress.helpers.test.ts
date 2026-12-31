@@ -69,6 +69,8 @@ import {
   visibleRows,
   koosView,
   vo2Entry,
+  vo2HealthOffer,
+  vo2HealthSpan,
   vo2NotDeletedWords,
   vo2NotSavedWords,
   vo2View,
@@ -1288,5 +1290,24 @@ describe('VO2 max: a refused write, in words (hardening rob-5)', () => {
     expect(vo2NotSavedWords(undefined)).toBe('The reading did not save (undefined). Nothing was written; tap Save again.')
     expect(vo2NotSavedWords(new Error('  '))).toBe('The reading did not save (no reason was given). Nothing was written; tap Save again.')
     expect(vo2NotDeletedWords(quota)).toBe('The reading was not deleted (The quota has been exceeded.). It is still on this phone; tap Delete again.')
+  })
+})
+
+describe('VO2 max from Apple Health (PROGRAM-QUESTIONS 296)', () => {
+  const at = '2026-12-21T02:00:00.000Z' // still Dec 20 in New York
+  const offer = (value: number, readings: { date: string; vo2: number }[] = []) => vo2HealthOffer({ found: { value, at }, timeZone: 'America/New_York', readings })
+  it('offers the watch’s number for the day it was made', () => {
+    expect(offer(44.3)).toEqual({ words: 'Apple Health has 44, from Dec 20.', reading: { date: '2026-12-20', vo2: 44 } })
+  })
+  it('says when that day already has a reading, and offers nothing when it is the same', () => {
+    expect(offer(44.3, [{ date: '2026-12-20', vo2: 43 }]).words).toMatch(/already has a reading \(43\)\. Keeping this replaces it\.$/)
+    expect(offer(44.3, [{ date: '2026-12-20', vo2: 44 }])).toEqual({ words: 'Apple Health has 44, from Dec 20: already here.', reading: null })
+  })
+  it('none, or one out of bounds, offers nothing and says why', () => {
+    expect(vo2HealthOffer({ found: null, timeZone: 'America/New_York', readings: [] })).toMatchObject({ reading: null })
+    expect(offer(95)).toEqual({ words: 'Apple Health has 95, outside what this app takes (20 to 90).', reading: null })
+  })
+  it('looks back 90 days', () => {
+    expect(vo2HealthSpan(new Date('2026-12-25T00:00:00Z'))).toEqual({ startDate: '2026-09-26T00:00:00.000Z', endDate: '2026-12-25T00:00:00.000Z' })
   })
 })

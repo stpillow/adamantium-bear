@@ -37,6 +37,7 @@ describe('crashWords: what a screen that threw says instead of a blank app', () 
       'next-update': 'For the next program update',
       preview: 'Session preview',
       strava: 'Import from Strava',
+      health: 'Import from Apple Health',
       koos: 'KOOS',
       'acl-rsi': 'ACL-RSI',
       welcome: 'Set up Knee Rebuild',
