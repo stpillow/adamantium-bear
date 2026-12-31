@@ -5,7 +5,7 @@ import type { ModeReason } from '../rules/engineMode.ts'
 import { newLocation } from '../rules/locations.ts'
 import type { OnboardingState } from '../rules/onboarding.ts'
 import { DEFAULT_KIT, EquipmentId, KnownTimeZone, Location, PLANET_FITNESS_LOCATION_ID, Side, type Equipment, type IsoDate, type Program } from '../schema/index.ts'
-import { DEFAULT_START, nameCheck } from './LocationEditor.helpers.ts'
+import { DEFAULT_START, RACK_UNPICKED, nameCheck } from './LocationEditor.helpers.ts'
 import { checkStartDate, dateWords, sideWords, zoneWords } from './Settings.helpers.ts'
 
 /*
@@ -119,7 +119,7 @@ export function withListStart(draft: FirstRunDraft, startedFrom: Location['start
   return { ...draft, home: newLocation(PLANET_FITNESS_LOCATION_ID, { name, startedFrom, dumbbellMaxLb, createdOn }, lists), equipmentTouched: false, seen: draft.seen.filter((s) => s !== 'equipment') }
 }
 
-export const RACK_UNPICKED = 'Pick the heaviest dumbbell this gym has, or None.'
+export { RACK_UNPICKED }
 
 /** A rack picked, None (0) included. */
 export function withRack(draft: FirstRunDraft, lb: number): FirstRunDraft {

@@ -20,6 +20,7 @@ test('a gym picked in either control is the one the top line, the radios and Sta
   await top.getByRole('button', { name: 'Change' }).click()
   await top.getByRole('link', { name: 'New location' }).click()
   await page.getByLabel('What you will call it on Today').fill('Marriott')
+  await page.getByRole('radiogroup', { name: 'Heaviest dumbbell' }).getByRole('radio', { name: /None$/ }).click()
   await page.getByRole('button', { name: 'Add Marriott' }).click()
   await expect(page.getByRole('heading', { name: 'Marriott', level: 1 })).toBeVisible()
   await tabs.getByRole('button', { name: 'Today' }).click()

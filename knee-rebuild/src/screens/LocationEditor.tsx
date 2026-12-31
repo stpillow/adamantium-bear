@@ -24,6 +24,7 @@ import {
   nameCheck,
   nameCountWords,
   nameOnLeave,
+  newGymProblem,
   outcomeWords,
   removedExtraWords,
   removeExtraAsk,
@@ -98,14 +99,16 @@ function NewLocation({ locations }: { locations: Location[] }) {
   const nameId = useId()
   const [name, setName] = useState('')
   const [startedFrom, setStartedFrom] = useState<Location['startedFrom']>(DEFAULT_START)
-  const [rack, setRack] = useState(0)
+  // No answer until one is tapped: a new gym must not be saved as "no dumbbells" by default.
+  const [rack, setRack] = useState<number | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const check = nameCheck(name, locations, null)
 
   const create = async () => {
-    if (!check.ok) {
-      setProblem(check.message)
+    const refusal = newGymProblem(check, rack)
+    if (!check.ok || rack === null) {
+      setProblem(refusal)
       return
     }
     setBusy(true)
@@ -159,7 +162,13 @@ function NewLocation({ locations }: { locations: Location[] }) {
         </Section>
 
         <Section label="Dumbbells" saved={false} problem={null}>
-          <RackPicker value={rack} onChange={setRack} />
+          <RackPicker
+            value={rack}
+            onChange={(lb) => {
+              setRack(lb)
+              setProblem(null)
+            }}
+          />
         </Section>
 
         {problem ? (

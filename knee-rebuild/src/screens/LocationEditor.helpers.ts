@@ -66,6 +66,15 @@ export function nameCountWords(text: string): string {
 
 // --- Start and rack -----------------------------------------------------------
 
+/** The refusal for a new gym whose rack has no answer yet, here and on first run's Home gym. */
+export const RACK_UNPICKED = 'Pick the heaviest dumbbell this gym has, or None.'
+
+/** Why Add is refused on New location, or null: the name first, then the rack, which is an answer only once picked (None included). */
+export function newGymProblem(check: NameCheck, rack: number | null): string | null {
+  if (!check.ok) return check.message
+  return rack === null ? RACK_UNPICKED : null
+}
+
 export const START_CHOICES: readonly { value: Location['startedFrom']; label: string }[] = [
   { value: 'planet-fitness', label: 'Start from Planet Fitness’s list' },
   { value: 'empty', label: 'Start empty' },

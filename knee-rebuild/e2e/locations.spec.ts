@@ -33,6 +33,7 @@ async function viaMore(page: Page): Promise<void> {
 async function addGym(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'New location' }).click()
   await page.getByLabel('What you will call it on Today').fill(name)
+  await page.getByRole('radiogroup', { name: 'Heaviest dumbbell' }).getByRole('radio', { name: /None$/ }).click()
   await page.getByRole('button', { name: `Add ${name}` }).click()
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
   await page.getByRole('button', { name: 'Back to Where you train' }).click()
