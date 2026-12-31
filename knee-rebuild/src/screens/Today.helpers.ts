@@ -233,10 +233,13 @@ export function morningPrompt(input: { mode: EngineMode; today: IsoDate; setting
     return check ? { kind: 'done', line: '✓ Logged.' } : { kind: 'due', line: 'Not logged yet.', button: 'Log this morning’s check' }
   }
   if (check) return { kind: 'done', line: '✓ Done for today.', result: morningReading(check).result }
-  const happened = history.workouts.some((w) => w.date === today && w.status === 'finished') || history.runs.some((r) => r.date === today)
+  const lifted = history.workouts.some((w) => w.date === today && w.status === 'finished')
+  const happened = lifted || history.runs.some((r) => r.date === today)
+  // The check is about how the knee woke up, so it names what has been done since: a session, or else the run.
+  const before = lifted ? 'session' : 'run'
   return {
     kind: 'due',
-    line: happened ? 'Not done yet. Answer for how the knee was this morning, before today’s session.' : 'Not done yet. It decides today’s loads and run, and a red flag on it stops the day.',
+    line: happened ? `Not done yet. Answer for how the knee was this morning, before today’s ${before}.` : 'Not done yet. It decides today’s loads and run, and a red flag on it stops the day.',
     button: 'Do this morning’s check',
   }
 }

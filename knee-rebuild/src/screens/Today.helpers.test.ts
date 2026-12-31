@@ -859,7 +859,12 @@ describe('morningPrompt', () => {
   })
   it('asks how the knee was before the session once the session has happened', () => {
     expect(prompt('2026-11-03', { workouts: [workout('w', '2026-11-03', 'finished')] })).toMatchObject({ kind: 'due', line: AFTER })
-    expect(prompt('2026-11-04', { runs: [run('r', '2026-11-04', 1)] })).toMatchObject({ kind: 'due', line: AFTER })
+  })
+  it('names the run, not a session, when a run is what was logged', () => {
+    const RUN = 'Not done yet. Answer for how the knee was this morning, before today’s run.'
+    // A run day, an off day and a lift day with only a run on it.
+    for (const day of ['2026-11-04', '2026-11-08', '2026-11-03']) expect(prompt(day, { runs: [run('r', day, 1)] })).toMatchObject({ kind: 'due', line: RUN })
+    expect(prompt('2026-11-03', { runs: [run('r', '2026-11-03', 1)], workouts: [workout('w', '2026-11-03', 'finished')] })).toMatchObject({ line: AFTER })
   })
   it('asks on an off day, a deload week and inside a down period too; not before the start', () => {
     expect(prompt('2026-11-08')).toMatchObject({ kind: 'due', line: FIRST })
