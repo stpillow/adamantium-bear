@@ -55,13 +55,16 @@ Before installing anything, see what these skills produce:
 
 ## Quick Start
 
-### macOS (one command)
+### macOS
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/GTMify/aigtm/main/setup/bootstrap.sh)"
+git clone https://github.com/stpillow/adamantium-bear.git ~/claude/adamantium-bear
+~/claude/adamantium-bear/setup/bootstrap.sh
 ```
 
-This installs everything — Homebrew, Node.js, Python, Claude Code, content tools (pandoc, ffmpeg, imagemagick, poppler, tesseract, yt-dlp), public CLIs (vercel, stripe, supabase, wrangler, netlify, agent-browser), and all 61 skills. Takes about 5-7 minutes. The script then walks you through an optional Bring-Your-Own-Keys `.env` setup, and Claude launches with a 2-minute profile interview.
+If macOS offers to install the command line tools, accept, wait for it to finish, and run the commands again.
+
+This installs Homebrew, Node.js, Python, Claude Code, content tools (pandoc, ffmpeg, imagemagick, poppler, tesseract, yt-dlp), public CLIs (vercel, stripe, supabase, wrangler, netlify, agent-browser), and the skills in this repo. The script also offers an optional Bring-Your-Own-Keys `.env` setup and an optional GitHub sign-in, then launches Claude, which offers a 2-minute profile interview if you have no profile yet.
 
 See the full breakdown in [What Gets Installed](#what-gets-installed) below.
 
@@ -73,8 +76,8 @@ See the full breakdown in [What Gets Installed](#what-gets-installed) below.
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/GTMify/aigtm.git $env:USERPROFILE\claude\aigtm
-~\claude\aigtm\setup\bootstrap.ps1
+git clone https://github.com/stpillow/adamantium-bear.git $env:USERPROFILE\claude\adamantium-bear
+~\claude\adamantium-bear\setup\bootstrap.ps1
 ```
 
 Requires winget (built into Windows 11, available via App Installer on Windows 10). After setup, close and reopen your terminal, then run `claude "Set up my GTM profile"` from the repo folder.
@@ -263,16 +266,16 @@ The bootstrap script runs **10 phases** end-to-end. Here's everything it install
 | 4 | Node.js 24 | via mise / fnm |
 | 4 | Python 3.13 | via mise (macOS) |
 | 5 | **Claude Code CLI** | `@anthropic-ai/claude-code` from npm |
-| 6 | `vercel` | One-click deploys for microsites and one-pagers |
-| 6 | `stripe` | Payments CLI (used by Proposal skill) |
-| 6 | `supabase` | Supabase project + database management |
-| 6 | `wrangler` | Cloudflare Workers and Pages |
-| 6 | `netlify` | Vercel alternative for static hosting |
-| 6 | `agent-browser` | Token-efficient browser automation |
-| 7 | `.env` BYOK setup | Interactive prompts → writes `~/.claude/.env` (chmod 600) |
-| 8 | 61 GTM skills | Symlinked into `~/.claude/skills/` |
-| 9 | `gh auth login` | Interactive GitHub auth |
-| 10 | Shell configuration | Managed block in `~/.zshrc` or PowerShell profile (PATH, fzf, env auto-source, aliases) |
+| 6 | Shell configuration | Managed block in `~/.zshrc` or PowerShell profile (PATH, fzf, env auto-source, aliases) |
+| 7 | 61 GTM skills | Symlinked into `~/.claude/skills/` |
+| 8 | `vercel` | One-click deploys for microsites and one-pagers |
+| 8 | `stripe` | Payments CLI (used by Proposal skill) |
+| 8 | `supabase` | Supabase project + database management |
+| 8 | `wrangler` | Cloudflare Workers and Pages |
+| 8 | `netlify` | Vercel alternative for static hosting |
+| 8 | `agent-browser` | Token-efficient browser automation |
+| 9 | `.env` BYOK setup | Interactive prompts → writes `~/.claude/.env` (chmod 600) |
+| 10 | `gh auth login` | Optional GitHub sign-in; the skills work without it |
 
 You can run the script again at any time. It fills in what is missing. If you changed a skill folder that is a real folder in `~/.claude/skills`, it leaves that folder alone and names it. Run `./setup/bootstrap.sh --check` (macOS) or `.\setup\bootstrap.ps1 -Check` (Windows) for a read-only health report.
 

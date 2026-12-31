@@ -79,4 +79,77 @@ quiet; rm "$CASE/home/.claude/skills/beta"
 run --check </dev/null
 expect "check-missing: names the missing skill" 'grep -q "Missing skills: beta" "$CASE/out"'
 
+# ── Interrupted or partly failed installs ──
+no_gh() { printf '#!/bin/bash\necho "gh $*" >> "%s/calls"\n[ "$2" = status ] && exit 1\nexit 0\n' "$CASE" > "$CASE/bin/gh"; }
+installed() { [ -f "$CASE/home/.zshrc" ] && [ -L "$CASE/home/.claude/skills/alpha" ]; }
+
+new_case interrupt
+printf '#!/bin/bash\n[ "$2" = status ] && exit 1\nkill -INT $PPID; sleep 0.2; exit 1\n' > "$CASE/bin/gh"
+run --no-launch < <(printf 'y\nn\ny\n')
+expect "interrupt: exits 130" '[ "$CODE" -eq 130 ]'
+expect "interrupt: says where it stopped" 'grep -qF "Stopped during step 10 of 10 (GitHub, optional)" "$CASE/out"'
+expect "interrupt: PATH and skills are already in place" 'installed'
+
+broken_npm() { rm "$CASE/bin/claude"; printf '#!/bin/bash\necho "npm ERR! EACCES"\nexit 1\n' > "$CASE/bin/npm"; }
+new_case why
+broken_npm
+run --yes --no-launch </dev/null
+expect "why: names the failure" 'grep -q "Claude Code installation failed" "$CASE/out"'
+expect "why: shows npm's reason" 'grep -qF "npm ERR! EACCES" "$CASE/out"'
+expect "why: points at the log" 'grep -qF "bootstrap.log" "$CASE/out"'
+expect "why: the rest is still installed" 'installed'
+
+new_case no-claude
+broken_npm
+run --yes </dev/null
+expect "no-claude: exits 1" '[ "$CODE" -eq 1 ]'
+expect "no-claude: says so" 'grep -q "Claude Code is not installed yet" "$CASE/out"'
+expect "no-claude: nothing is launched" '! grep -q "^zsh " "$CASE/calls"'
+
+# ── Keys, GitHub and .env ──
+new_case keys
+no_gh
+run --no-launch < <(printf 'y\ny\nfc-hushhush\n\n\n\n\n\n\nn\n')
+expect "keys: saved" 'grep -qx "FIRECRAWL_API_KEY=fc-hushhush" "$CASE/home/.claude/.env"'
+expect "keys: mode 600" '[ "$(stat -c %a "$CASE/home/.claude/.env")" = 600 ]'
+expect "keys: never printed" '! grep -q hushhush "$CASE/out"'
+expect "keys: no Anthropic prompt" '! grep -q ANTHROPIC_API_KEY "$CASE/out"'
+expect "keys: no login after n" '! grep -q "gh auth login" "$CASE/calls"'
+
+new_case yes-no-login
+no_gh
+run --yes --no-launch </dev/null
+expect "yes-no-login: --yes never logs in" '! grep -q "gh auth login" "$CASE/calls"'
+
+new_case existing-env
+mkdir -p "$CASE/home/.claude"; echo X=1 > "$CASE/home/.claude/.env"
+run --yes --no-launch </dev/null
+expect "existing-env: unchanged" '[ "$(cat "$CASE/home/.claude/.env")" = X=1 ]'
+
+# ── Where and how it runs ──
+new_case not-a-mac
+printf '#!/bin/bash\necho Linux\n' > "$CASE/bin/uname"
+run --yes --no-launch </dev/null
+expect "not-a-mac: exits 1" '[ "$CODE" -eq 1 ]'
+expect "not-a-mac: says so" 'grep -qF "This script sets up a Mac" "$CASE/out"'
+expect "not-a-mac: runs nothing" '[ ! -e "$CASE/calls" ]'
+
+new_case piped
+HOME="$CASE/home" PATH="$CASE/bin:/usr/bin:/bin" bash -c "$(cat "$SRC/setup/bootstrap.sh")" > "$CASE/out" 2>&1 </dev/null; CODE=$?
+expect "piped: exits 1" '[ "$CODE" -eq 1 ]'
+expect "piped: says to clone" 'grep -q "git clone" "$CASE/out"'
+
+new_case check-gh
+no_gh
+run --yes --no-launch </dev/null
+run --check </dev/null
+expect "check-gh: mentions GitHub" 'grep -q "GitHub not connected" "$CASE/out"'
+expect "check-gh: it is not an issue" '[ "$CODE" -eq 0 ]'
+
+new_case help
+run --help </dev/null
+expect "help: exits 0" '[ "$CODE" -eq 0 ]'
+expect "help: lists --no-launch" 'grep -qF -- "--no-launch" "$CASE/out"'
+expect "help: no comment marks" '! grep -q "^#" "$CASE/out"'
+
 echo "$PASS ok, $BAD failed"; [ "$BAD" -eq 0 ]

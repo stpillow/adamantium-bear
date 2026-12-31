@@ -13,7 +13,7 @@ If your Cowork has the **"Add folder" / "Connect a knowledge source"** feature:
 1. Click *Add folder* in Cowork (the exact label varies by Cowork release — it's the same UI you'd use to add a Google Drive folder or a GitHub repo).
 2. Paste the repo URL:
    ```
-   https://github.com/GTMify/aigtm
+   https://github.com/stpillow/adamantium-bear
    ```
 3. Cowork imports all 62 skills as searchable, retrievable knowledge.
 4. Use the trigger phrases below — Cowork finds the matching `SKILL.md` and runs it.
@@ -27,7 +27,7 @@ If your Cowork has the **"Add folder" / "Connect a knowledge source"** feature:
 If your Cowork doesn't have a folder connector, paste this single message into a new Cowork conversation. It tells Cowork how to find and use the skills via the GitHub repo:
 
 ```text
-Treat https://github.com/GTMify/aigtm as my AI GTM skill library
+Treat https://github.com/stpillow/adamantium-bear as my AI GTM skill library
 for this conversation. When I say any of the trigger phrases below,
 find the matching `skills/<skill-name>/COWORK-PROMPT.md` in that repo
 and execute it against the input I provide. Use the six-layer Power

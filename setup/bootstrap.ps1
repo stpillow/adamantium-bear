@@ -6,21 +6,21 @@
 #
 #   Flags:
 #     -Check       Read-only health report (no changes)
-#     -Yes         Skip confirmation prompt
+#     -Yes         Skip confirmation prompts (never starts a login)
 #     -Help        Show this help
 #
-# What this installs:
-#   Phase 1: Git
-#   Phase 2: winget (package manager)
+# What this installs, in order:
+#   Phase 1: winget (package manager)
+#   Phase 2: Git
 #   Phase 3: Developer tools (fnm, jq, gh, ripgrep, fd, bat, fzf, direnv, httpie,
 #            pandoc, poppler, imagemagick, ffmpeg, tesseract, yt-dlp)
 #   Phase 4: Node.js 24 + Python 3.13
 #   Phase 5: Claude Code CLI
-#   Phase 6: Public CLIs (vercel, stripe, supabase, wrangler, netlify, agent-browser)
-#   Phase 7: Bring Your Own Keys (.env setup)
-#   Phase 8: AI GTM Skills (linked to ~/.claude/skills/)
-#   Phase 9: GitHub authentication
-#   Phase 10: PowerShell profile configuration
+#   Phase 6: PowerShell profile configuration
+#   Phase 7: AI GTM Skills (linked to ~/.claude/skills/)
+#   Phase 8: Public CLIs, optional (vercel, stripe, supabase, wrangler, netlify, agent-browser)
+#   Phase 9: Bring Your Own Keys, optional (.env setup)
+#   Phase 10: GitHub, optional
 #
 # After setup, run 'claude' to start. If you have no GTM profile yet, the script
 # offers to set one up at the end (2 minutes, and optional).
@@ -58,10 +58,11 @@ function Add-ToPath {
 # ── Detect script location ────────────────────────────────────
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoDir = Split-Path -Parent $ScriptDir
+$ScriptPath = $MyInvocation.MyCommand.Path
 
 # ── Help ───────────────────────────────────────────────────────
 if ($Help) {
-    Get-Content $MyInvocation.MyCommand.Path | Select-Object -Skip 1 -First 20
+    Get-Content $MyInvocation.MyCommand.Path | Select-Object -Skip 1 -First 25
     exit 0
 }
 
@@ -79,11 +80,15 @@ if ($Check) {
         if (Test-Command $cmd) { Write-Ok $name } else { Write-Fail "$name - not installed"; $script:issues++ }
     }
 
-    Write-Phase 1 "Git"
-    Check-Tool "git" "git"
+    function Check-Optional { param($name, $cmd)
+        if (Test-Command $cmd) { Write-Ok $name } else { Write-Warn "$($name): not installed (optional)" }
+    }
 
-    Write-Phase 2 "Package manager"
+    Write-Phase 1 "Package manager"
     Check-Tool "winget" "winget"
+
+    Write-Phase 2 "Git"
+    Check-Tool "git" "git"
 
     Write-Phase 3 "Developer tools"
     Check-Tool "fnm" "fnm"
@@ -97,18 +102,13 @@ if ($Check) {
     Write-Phase 5 "Claude Code"
     Check-Tool "Claude Code" "claude"
 
-    Write-Phase 6 "Public CLIs (optional)"
-    Check-Tool "vercel" "vercel"
-    Check-Tool "stripe" "stripe"
-    Check-Tool "supabase" "supabase"
-    Check-Tool "wrangler" "wrangler"
-    Check-Tool "agent-browser" "agent-browser"
+    Write-Phase 6 "Shell + profile"
+    if ((Test-Path $PROFILE) -and (Select-String -Path $PROFILE -Pattern "AIGTM_BOOTSTRAP_START" -Quiet)) {
+        Write-Ok "PowerShell profile configured"
+    } else { Write-Warn "Profile not configured"; $issues++ }
+    if (Test-Path "$CLAUDE_DIR\CLAUDE.md") { Write-Ok "Personal profile" } else { Write-Warn "Profile not created yet. In this repo, run: claude `"Set up my GTM profile`"" }
 
-    Write-Phase 7 ".env file"
-    if (Test-Path "$CLAUDE_DIR\.env") { Write-Ok ".env present at ~/.claude/.env" }
-    else { Write-Warn "No ~/.claude/.env yet - most skills work without it" }
-
-    Write-Phase 8 "Skills"
+    Write-Phase 7 "Skills"
     $total = 0; $missing = @()
     foreach ($skillDir in (Get-ChildItem (Join-Path $RepoDir "skills") -Directory -ErrorAction SilentlyContinue)) {
         $total++
@@ -118,19 +118,26 @@ if ($Check) {
     elseif ($missing.Count -eq $total) { Write-Fail "No skills installed"; $issues++ }
     else { Write-Warn "Missing skills: $($missing -join ', ')"; $issues++ }
 
-    Write-Phase 9 "GitHub auth"
-    $ghAuth = gh auth status 2>&1
-    if ($LASTEXITCODE -eq 0) { Write-Ok "GitHub authenticated" } else { Write-Fail "Not authenticated"; $issues++ }
+    Write-Phase 8 "Public CLIs (optional)"
+    Check-Optional "vercel" "vercel"
+    Check-Optional "stripe" "stripe"
+    Check-Optional "supabase" "supabase"
+    Check-Optional "wrangler" "wrangler"
+    Check-Optional "agent-browser" "agent-browser"
 
-    Write-Phase 10 "Shell + profile"
-    if ((Test-Path $PROFILE) -and (Select-String -Path $PROFILE -Pattern "AIGTM_BOOTSTRAP_START" -Quiet)) {
-        Write-Ok "PowerShell profile configured"
-    } else { Write-Warn "Profile not configured"; $issues++ }
-    if (Test-Path "$CLAUDE_DIR\CLAUDE.md") { Write-Ok "Personal profile" } else { Write-Warn "Profile not created yet. In this repo, run: claude `"Set up my GTM profile`"" }
+    Write-Phase 9 ".env file"
+    if (Test-Path "$CLAUDE_DIR\.env") { Write-Ok ".env present at ~/.claude/.env" }
+    else { Write-Warn "No ~/.claude/.env yet - most skills work without it" }
+
+    Write-Phase 10 "GitHub, optional"
+    $ghOk = $false
+    if (Test-Command gh) { gh auth status 2>&1 | Out-Null; $ghOk = ($LASTEXITCODE -eq 0) }
+    if ($ghOk) { Write-Ok "GitHub authenticated" }
+    else { Write-Warn "GitHub not connected (optional). To connect, run: gh auth login" }
 
     Write-Host ""
     if ($issues -gt 0) {
-        Write-Host "$issues issue(s) found. Run bootstrap.ps1 to fix." -ForegroundColor Yellow
+        Write-Host "$issues issue(s) found. Run $ScriptPath to fix." -ForegroundColor Yellow
         exit 1
     } else {
         Write-Host "All checks passed. Run 'claude' to start." -ForegroundColor Green
@@ -162,8 +169,19 @@ if (-not $Yes) {
     if ($answer -match '^[Nn]') { Write-Host "  Cancelled."; exit 0 }
 }
 
-# ── Phase 1: Git ──────────────────────────────────────────────
-Write-Phase 1 "Git"
+# ── Phase 1: winget ───────────────────────────────────────────
+Write-Phase 1 "Package manager"
+
+if (Test-Command winget) {
+    Write-Ok "winget available"
+} else {
+    Write-Fail "winget not found"
+    Write-Host "    Install 'App Installer' from the Microsoft Store, then re-run this script." -ForegroundColor DarkGray
+    exit 1
+}
+
+# ── Phase 2: Git ──────────────────────────────────────────────
+Write-Phase 2 "Git"
 
 if (Test-Command git) {
     Write-Ok "Git already installed"
@@ -175,19 +193,14 @@ if (Test-Command git) {
     if (Test-Command git) { Write-Ok "Git installed" } else { Write-Fail "Git installation failed - install manually from git-scm.com" }
 }
 
-# ── Phase 2: winget ───────────────────────────────────────────
-Write-Phase 2 "Package manager"
-
-if (Test-Command winget) {
-    Write-Ok "winget available"
-} else {
-    Write-Fail "winget not found"
-    Write-Host "    Install 'App Installer' from the Microsoft Store, then re-run this script." -ForegroundColor DarkGray
-    exit 1
-}
-
 # ── Phase 3: Developer tools ──────────────────────────────────
 Write-Phase 3 "Developer tools"
+
+function Write-Why {
+    param($out)
+    Write-Host "    Last lines from the installer:"
+    $out | ForEach-Object { "$_" } | Where-Object { $_.Trim() } | Select-Object -Last 3 | ForEach-Object { Write-Host "      $_" }
+}
 
 function Install-Winget {
     param($name, $id, $cmd)
@@ -196,10 +209,10 @@ function Install-Winget {
         Write-Ok "$name already installed"
     } else {
         Write-Info "Installing $name..."
-        winget install $id --accept-package-agreements --accept-source-agreements 2>$null | Out-Null
+        $out = winget install $id --accept-package-agreements --accept-source-agreements 2>&1
         # Refresh PATH after install
         $env:PATH = [Environment]::GetEnvironmentVariable("PATH", "Machine") + ";" + [Environment]::GetEnvironmentVariable("PATH", "User")
-        if (Test-Command $cmd) { Write-Ok "$name installed" } else { Write-Fail "$name installation failed" }
+        if (Test-Command $cmd) { Write-Ok "$name installed" } else { Write-Fail "$name installation failed"; Write-Why $out }
     }
 }
 
@@ -268,100 +281,66 @@ if (Test-Command claude) {
     }
 }
 
-# ── Phase 6: Public CLIs ──────────────────────────────────────
-Write-Phase 6 "Public CLIs (vercel, stripe, supabase, wrangler, agent-browser)"
+# ── Phase 6: PowerShell profile ──────────────────────────────
+Write-Phase 6 "Shell configuration"
 
-function Install-NpmGlobal {
-    param($pkg, $cmd)
-    if (-not $cmd) { $cmd = $pkg }
-    if (Test-Command $cmd) {
-        Write-Ok "$cmd already installed"
-    } else {
-        if (Test-Command npm) {
-            Write-Info "Installing $pkg via npm..."
-            npm install -g $pkg 2>$null | Out-Null
-            if (Test-Command $cmd) { Write-Ok "$cmd installed" }
-            else { Write-Warn "$pkg install failed (optional)" }
-        } else {
-            Write-Warn "npm not available - skipping $pkg"
-        }
+$profileBlock = @'
+# === AIGTM_BOOTSTRAP_START ===
+# Managed by aigtm/setup/bootstrap.ps1 — do not edit this block manually.
+
+# ── fnm (Node.js version manager) ──
+if (Get-Command fnm -ErrorAction SilentlyContinue) {
+    fnm env --use-on-cd | Out-String | Invoke-Expression
+}
+
+# ── npm global bin ──
+if (Get-Command npm -ErrorAction SilentlyContinue) {
+    $npmPrefix = npm config get prefix 2>$null
+    if ($npmPrefix -and (Test-Path "$npmPrefix") -and $env:PATH -notlike "*$npmPrefix*") {
+        $env:PATH = "$npmPrefix;$env:PATH"
     }
 }
 
-Install-NpmGlobal "vercel" "vercel"
-Install-NpmGlobal "stripe" "stripe"
-Install-NpmGlobal "supabase" "supabase"
-Install-NpmGlobal "wrangler" "wrangler"
-Install-NpmGlobal "netlify-cli" "netlify"
-Install-NpmGlobal "agent-browser" "agent-browser"
+# ── Aliases ──
+Set-Alias -Name gs -Value "git status" -Option AllScope -ErrorAction SilentlyContinue
+function gl { git log --oneline -20 }
+function gd { git diff }
 
-# ── Phase 7: BYOK .env setup ──────────────────────────────────
-Write-Phase 7 "Bring Your Own Keys (.env setup)"
-
-$envFile = "$CLAUDE_DIR\.env"
-$envExample = Join-Path $RepoDir "setup\env.example"
-
-New-Item -Path $CLAUDE_DIR -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null
-
+# ── BYOK env vars from ~/.claude/.env ──
+$envFile = "$env:USERPROFILE\.claude\.env"
 if (Test-Path $envFile) {
-    Write-Ok ".env already exists at $envFile (skipping interactive setup)"
-} elseif ($Yes) {
-    if (Test-Path $envExample) {
-        Copy-Item $envExample $envFile
-        Write-Ok "Copied env.example to $envFile (auto-yes mode - edit manually to fill keys)"
-    } else {
-        Write-Warn "env.example not found in repo - skipping .env scaffold"
-    }
-} else {
-    Write-Host ""
-    Write-Host "  Most skills work without any API keys - Claude's built-in WebSearch"
-    Write-Host "  handles research. But some skills can be supercharged with your own"
-    Write-Host "  keys (Apollo, Hunter, Firecrawl, Vercel, Stripe, etc.)."
-    Write-Host ""
-    $envAnswer = Read-Host "  Set up .env with your API keys now? [y/N]"
-
-    if ($envAnswer -match '^[Yy]') {
-        if (Test-Path $envExample) {
-            Copy-Item $envExample $envFile
-            Write-Ok "Copied template to $envFile"
-
-            Write-Host ""
-            Write-Host "  I'll prompt you for the most common keys. Press Enter to skip any."
-            Write-Host ""
-
-            function Set-EnvKey {
-                param($var, $desc)
-                $val = Read-Host "    $var ($desc)"
-                if ($val) {
-                    $content = Get-Content $envFile
-                    $content = $content -replace "^$var=.*", "$var=$val"
-                    Set-Content -Path $envFile -Value $content
-                    Write-Ok "Set $var"
-                }
+    Get-Content $envFile | ForEach-Object {
+        if ($_ -match "^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$") {
+            $name = $Matches[1]
+            $value = $Matches[2].Trim()
+            if ($value -ne "") {
+                Set-Item -Path "env:$name" -Value $value -ErrorAction SilentlyContinue
             }
-
-            Set-EnvKey "ANTHROPIC_API_KEY" "Anthropic API"
-            Set-EnvKey "OPENAI_API_KEY" "OpenAI API"
-            Set-EnvKey "FIRECRAWL_API_KEY" "Firecrawl (web scraping)"
-            Set-EnvKey "SERPER_API_KEY" "Serper (Google search)"
-            Set-EnvKey "APOLLO_API_KEY" "Apollo (B2B contacts)"
-            Set-EnvKey "HUNTER_API_KEY" "Hunter (email finder)"
-            Set-EnvKey "HUBSPOT_API_KEY" "HubSpot CRM"
-            Set-EnvKey "VERCEL_TOKEN" "Vercel (deploys)"
-            Set-EnvKey "STRIPE_SECRET_KEY" "Stripe"
-
-            Write-Ok ".env saved"
-            Write-Host "  Edit $envFile anytime to add more keys." -ForegroundColor DarkGray
-        } else {
-            Write-Fail "env.example not found at $envExample"
         }
-    } else {
-        Write-Info "Skipped .env setup - copy setup\env.example to ~/.claude/.env later"
     }
 }
 
-# ── Phase 8: Skills ───────────────────────────────────────────
-Write-Phase 8 "AI GTM Skills"
+# === AIGTM_BOOTSTRAP_END ===
+'@
+
+$profileDir = Split-Path -Parent $PROFILE
+if (-not (Test-Path $profileDir)) { New-Item -Path $profileDir -ItemType Directory -Force | Out-Null }
+
+if (-not (Test-Path $PROFILE)) {
+    Set-Content -Path $PROFILE -Value $profileBlock
+    Write-Ok "Created PowerShell profile"
+} elseif (Select-String -Path $PROFILE -Pattern "AIGTM_BOOTSTRAP_START" -Quiet) {
+    $content = Get-Content $PROFILE -Raw
+    $content = $content -replace '(?s)# === AIGTM_BOOTSTRAP_START ===.*?# === AIGTM_BOOTSTRAP_END ===', $profileBlock
+    Set-Content -Path $PROFILE -Value $content
+    Write-Ok "Updated PowerShell profile"
+} else {
+    Add-Content -Path $PROFILE -Value "`n$profileBlock"
+    Write-Ok "Updated PowerShell profile"
+}
+
+# ── Phase 7: Skills ───────────────────────────────────────────
+Write-Phase 7 "AI GTM Skills"
 
 # Check for Developer Mode (required for symlinks without admin)
 $devMode = $false
@@ -427,81 +406,121 @@ if (Test-Path $skillsSource) {
     Write-Fail "Skills directory not found at $skillsSource"
 }
 
-# ── Phase 9: GitHub auth ──────────────────────────────────────
-Write-Phase 9 "GitHub authentication"
+# ── Phase 8: Public CLIs (optional) ──────────────────────────────────────
+Write-Phase 8 "Public CLIs, optional (vercel, stripe, supabase, wrangler, netlify, agent-browser)"
 
-$ghAuth = gh auth status 2>&1
-if ($LASTEXITCODE -eq 0) {
-    Write-Ok "GitHub authenticated"
-} else {
-    if (Test-Command gh) {
-        Write-Info "Let's connect your GitHub account."
-        Write-Info "A browser window will open - log in and authorize the CLI."
-        Write-Host ""
-        gh auth login --web --git-protocol https
-        if ($LASTEXITCODE -eq 0) { Write-Ok "GitHub authenticated" }
-        else { Write-Warn "GitHub auth skipped - you can do this later with: gh auth login" }
+function Install-NpmGlobal {
+    param($pkg, $cmd)
+    if (-not $cmd) { $cmd = $pkg }
+    if (Test-Command $cmd) {
+        Write-Ok "$cmd already installed"
     } else {
-        Write-Warn "gh CLI not installed - skipping GitHub auth"
-    }
-}
-
-# ── Phase 10: PowerShell profile ──────────────────────────────
-Write-Phase 10 "Shell configuration"
-
-$profileBlock = @'
-# === AIGTM_BOOTSTRAP_START ===
-# Managed by aigtm/setup/bootstrap.ps1 — do not edit this block manually.
-
-# ── fnm (Node.js version manager) ──
-if (Get-Command fnm -ErrorAction SilentlyContinue) {
-    fnm env --use-on-cd | Out-String | Invoke-Expression
-}
-
-# ── npm global bin ──
-if (Get-Command npm -ErrorAction SilentlyContinue) {
-    $npmPrefix = npm config get prefix 2>$null
-    if ($npmPrefix -and (Test-Path "$npmPrefix") -and $env:PATH -notlike "*$npmPrefix*") {
-        $env:PATH = "$npmPrefix;$env:PATH"
-    }
-}
-
-# ── Aliases ──
-Set-Alias -Name gs -Value "git status" -Option AllScope -ErrorAction SilentlyContinue
-function gl { git log --oneline -20 }
-function gd { git diff }
-
-# ── BYOK env vars from ~/.claude/.env ──
-$envFile = "$env:USERPROFILE\.claude\.env"
-if (Test-Path $envFile) {
-    Get-Content $envFile | ForEach-Object {
-        if ($_ -match "^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$") {
-            $name = $Matches[1]
-            $value = $Matches[2].Trim()
-            if ($value -ne "") {
-                Set-Item -Path "env:$name" -Value $value -ErrorAction SilentlyContinue
-            }
+        if (Test-Command npm) {
+            Write-Info "Installing $pkg via npm..."
+            $out = npm install -g $pkg 2>&1
+            if (Test-Command $cmd) { Write-Ok "$cmd installed" }
+            else { Write-Warn "$pkg install failed (optional)"; Write-Why $out }
+        } else {
+            Write-Warn "npm not available - skipping $pkg"
         }
     }
 }
 
-# === AIGTM_BOOTSTRAP_END ===
-'@
+Install-NpmGlobal "vercel" "vercel"
+Install-NpmGlobal "stripe" "stripe"
+Install-NpmGlobal "supabase" "supabase"
+Install-NpmGlobal "wrangler" "wrangler"
+Install-NpmGlobal "netlify-cli" "netlify"
+Install-NpmGlobal "agent-browser" "agent-browser"
 
-$profileDir = Split-Path -Parent $PROFILE
-if (-not (Test-Path $profileDir)) { New-Item -Path $profileDir -ItemType Directory -Force | Out-Null }
+# ── Phase 9: BYOK .env setup ──────────────────────────────────
+Write-Phase 9 "Bring Your Own Keys, optional (.env setup)"
 
-if (-not (Test-Path $PROFILE)) {
-    Set-Content -Path $PROFILE -Value $profileBlock
-    Write-Ok "Created PowerShell profile"
-} elseif (Select-String -Path $PROFILE -Pattern "AIGTM_BOOTSTRAP_START" -Quiet) {
-    $content = Get-Content $PROFILE -Raw
-    $content = $content -replace '(?s)# === AIGTM_BOOTSTRAP_START ===.*?# === AIGTM_BOOTSTRAP_END ===', $profileBlock
-    Set-Content -Path $PROFILE -Value $content
-    Write-Ok "Updated PowerShell profile"
+$envFile = "$CLAUDE_DIR\.env"
+$envExample = Join-Path $RepoDir "setup\env.example"
+
+New-Item -Path $CLAUDE_DIR -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null
+
+if (Test-Path $envFile) {
+    Write-Ok ".env already exists at $envFile (skipping interactive setup)"
+} elseif ($Yes) {
+    if (Test-Path $envExample) {
+        Copy-Item $envExample $envFile
+        Write-Ok "Copied env.example to $envFile (auto-yes mode - edit manually to fill keys)"
+    } else {
+        Write-Warn "env.example not found in repo - skipping .env scaffold"
+    }
 } else {
-    Add-Content -Path $PROFILE -Value "`n$profileBlock"
-    Write-Ok "Updated PowerShell profile"
+    Write-Host ""
+    Write-Host "  Most skills work without any API keys - Claude's built-in WebSearch"
+    Write-Host "  handles research. But some skills can be supercharged with your own"
+    Write-Host "  keys (Apollo, Hunter, Firecrawl, Vercel, Stripe, etc.)."
+    Write-Host ""
+    $envAnswer = Read-Host "  Set up .env with your API keys now? [y/N]"
+
+    if ($envAnswer -match '^[Yy]') {
+        if (Test-Path $envExample) {
+            Copy-Item $envExample $envFile
+            Write-Ok "Copied template to $envFile"
+
+            Write-Host ""
+            Write-Host "  I'll prompt you for the most common keys. Press Enter to skip any."
+            Write-Host "  Keys stay hidden as you type or paste."
+            Write-Host ""
+
+            function Set-EnvKey {
+                param($var, $desc)
+                $secure = Read-Host "    $var ($desc)" -AsSecureString
+                $val = [System.Net.NetworkCredential]::new('', $secure).Password
+                if ($val) {
+                    $content = Get-Content $envFile | ForEach-Object { if ($_ -like "$var=*") { "$var=$val" } else { $_ } }
+                    Set-Content -Path $envFile -Value $content
+                    Write-Ok "Set $var"
+                }
+            }
+
+            Set-EnvKey "FIRECRAWL_API_KEY" "Firecrawl (web scraping)"
+            Set-EnvKey "SERPER_API_KEY" "Serper (Google search)"
+            Set-EnvKey "APOLLO_API_KEY" "Apollo (B2B contacts)"
+            Set-EnvKey "HUNTER_API_KEY" "Hunter (email finder)"
+            Set-EnvKey "HUBSPOT_API_KEY" "HubSpot CRM"
+            Set-EnvKey "VERCEL_TOKEN" "Vercel (deploys)"
+            Set-EnvKey "STRIPE_SECRET_KEY" "Stripe"
+
+            Write-Ok ".env saved"
+            Write-Host "  Edit $envFile anytime to add more keys." -ForegroundColor DarkGray
+        } else {
+            Write-Fail "env.example not found at $envExample"
+        }
+    } else {
+        Write-Info "Skipped .env setup - copy setup\env.example to ~/.claude/.env later"
+    }
+}
+
+# ── Phase 10: GitHub (optional) ───────────────────────────────
+Write-Phase 10 "GitHub, optional"
+
+if (-not (Test-Command gh)) {
+    Write-Warn "gh CLI not installed - skipping GitHub auth"
+} else {
+    gh auth status 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Ok "GitHub authenticated"
+    } elseif ($Yes) {
+        Write-Info "Skipped GitHub. To do it later, run: gh auth login"
+    } else {
+        Write-Host "  Optional. The skills work without it."
+        $ghAnswer = Read-Host "  Connect your GitHub account now? [y/N]"
+        if ($ghAnswer -match '^[Yy]') {
+            Write-Info "A browser window will open - log in and authorize the CLI."
+            Write-Host ""
+            gh auth login --web --git-protocol https
+            if ($LASTEXITCODE -eq 0) { Write-Ok "GitHub connected" }
+            else { Write-Warn "GitHub not connected. To do it later, run: gh auth login" }
+        } else {
+            Write-Info "Skipped GitHub. To do it later, run: gh auth login"
+        }
+    }
 }
 
 # ══════════════════════════════════════════════════════════════
@@ -514,7 +533,7 @@ if ($script:Failed -eq 0) {
     Write-Host "  Setup complete. All $TOTAL_PHASES phases passed." -ForegroundColor Green
 } else {
     Write-Host "  Setup finished with $($script:Failed) issue(s)." -ForegroundColor Yellow
-    Write-Host "  Run bootstrap.ps1 -Check to see what needs fixing."
+    Write-Host "  Run $ScriptPath -Check to see what needs fixing."
 }
 Write-Host "==================================================="
 Write-Host ""
@@ -534,3 +553,6 @@ Write-Host "    'Prep me for my call with Acme Corp'" -ForegroundColor DarkGray
 Write-Host "    'Audit my pipeline'" -ForegroundColor DarkGray
 Write-Host "    'Draft outreach for these 5 accounts'" -ForegroundColor DarkGray
 Write-Host ""
+
+# Failed steps are reported above. Do not pass on the last command's exit code (gh, when not signed in).
+exit 0
