@@ -178,17 +178,23 @@ run_check() {
   fi
 
   phase 8 "Skills"
-  local skill_count=0
-  if [ -d "$CLAUDE_DIR/skills" ]; then
-    skill_count=$(find "$CLAUDE_DIR/skills" -maxdepth 1 -mindepth 1 \( -type d -o -type l \) 2>/dev/null | wc -l | tr -d ' ')
-  fi
-  if [ "$skill_count" -ge 16 ]; then
-    ok "Skills installed ($skill_count linked)"
-  elif [ "$skill_count" -gt 0 ]; then
-    warn "Only $skill_count skills linked (expected 16+)"
+  local total=0 missing="" missing_count=0 skill_dir skill_name
+  for skill_dir in "$REPO_DIR/skills"/*/; do
+    [ -d "$skill_dir" ] || continue
+    total=$((total + 1))
+    skill_name=$(basename "$skill_dir")
+    if [ ! -f "$CLAUDE_DIR/skills/$skill_name/SKILL.md" ]; then
+      missing="${missing:+$missing, }$skill_name"
+      missing_count=$((missing_count + 1))
+    fi
+  done
+  if [ "$total" -gt 0 ] && [ "$missing_count" -eq 0 ]; then
+    ok "All skills from this repo are installed"
+  elif [ "$missing_count" -eq "$total" ]; then
+    fail "No skills installed"
     issues=$((issues + 1))
   else
-    fail "No skills installed"
+    warn "Missing skills: $missing"
     issues=$((issues + 1))
   fi
 
@@ -587,30 +593,38 @@ mkdir -p "$CLAUDE_DIR/skills"
 local_skills_dir="$REPO_DIR/skills"
 
 if [ -d "$local_skills_dir" ]; then
-  skill_count=0
+  ready=0; found=0; kept_names=""
   for skill_dir in "$local_skills_dir"/*/; do
     [ -d "$skill_dir" ] || continue
+    found=$((found + 1))
+    skill_dir="${skill_dir%/}"
     skill_name=$(basename "$skill_dir")
     target="$CLAUDE_DIR/skills/$skill_name"
-
-    # Create or update symlink
     if [ -L "$target" ]; then
+      # A link holds no work of the user's, so pointing it here loses nothing.
+      old_target=$(readlink "$target")
+      [ "${old_target%/}" = "$skill_dir" ] || info "Relinked $skill_name (it pointed to $old_target)"
       ln -sfn "$skill_dir" "$target"
-    elif [ -d "$target" ]; then
-      # Directory exists (not a symlink) — skip to avoid overwriting
-      continue
+    elif [ -e "$target" ]; then
+      # A real folder is the user's. Never replace it.
+      if ! diff -rq -x .DS_Store "$skill_dir" "$target" &>/dev/null; then
+        kept_names="${kept_names:+$kept_names, }$skill_name"
+        continue
+      fi
     else
-      ln -sfn "$skill_dir" "$target"
+      ln -s "$skill_dir" "$target"
     fi
-    skill_count=$((skill_count + 1))
+    ready=$((ready + 1))
   done
-
-  if [ "$skill_count" -ge 16 ]; then
-    ok "Linked $skill_count skills to ~/.claude/skills/"
-  elif [ "$skill_count" -gt 0 ]; then
-    warn "Linked $skill_count skills (expected 16)"
-  else
+  if [ "$found" -eq 0 ]; then
     fail "No skills found in $local_skills_dir"
+  else
+    ok "Skills ready in ~/.claude/skills: $ready"
+  fi
+  if [ -n "$kept_names" ]; then
+    warn "Kept your own copy (not updated): $kept_names"
+    echo "    To get this repo's version of one, rename or delete that folder in ~/.claude/skills,"
+    echo "    then run this script again."
   fi
 else
   fail "Skills directory not found at $local_skills_dir"

@@ -274,7 +274,7 @@ The bootstrap script runs **10 phases** end-to-end. Here's everything it install
 | 9 | `gh auth login` | Interactive GitHub auth |
 | 10 | Shell configuration | Managed block in `~/.zshrc` or PowerShell profile (PATH, fzf, env auto-source, aliases) |
 
-The script is **idempotent** — re-running it heals missing pieces without breaking anything that's already there. Run `./setup/bootstrap.sh --check` (macOS) or `.\setup\bootstrap.ps1 -Check` (Windows) for a read-only health report.
+You can run the script again at any time. It fills in what is missing. If you changed a skill folder that is a real folder in `~/.claude/skills`, it leaves that folder alone and names it. Run `./setup/bootstrap.sh --check` (macOS) or `.\setup\bootstrap.ps1 -Check` (Windows) for a read-only health report.
 
 ---
 

@@ -109,13 +109,14 @@ if ($Check) {
     else { Write-Warn "No ~/.claude/.env yet - most skills work without it" }
 
     Write-Phase 8 "Skills"
-    $skillCount = 0
-    if (Test-Path "$CLAUDE_DIR\skills") {
-        $skillCount = (Get-ChildItem "$CLAUDE_DIR\skills" -Directory -ErrorAction SilentlyContinue).Count
+    $total = 0; $missing = @()
+    foreach ($skillDir in (Get-ChildItem (Join-Path $RepoDir "skills") -Directory -ErrorAction SilentlyContinue)) {
+        $total++
+        if (-not (Test-Path "$CLAUDE_DIR\skills\$($skillDir.Name)\SKILL.md" -PathType Leaf)) { $missing += $skillDir.Name }
     }
-    if ($skillCount -ge 16) { Write-Ok "Skills installed ($skillCount linked)" }
-    elseif ($skillCount -gt 0) { Write-Warn "Only $skillCount skills linked (expected 16+)"; $issues++ }
-    else { Write-Fail "No skills installed"; $issues++ }
+    if ($total -gt 0 -and $missing.Count -eq 0) { Write-Ok "All skills from this repo are installed" }
+    elseif ($missing.Count -eq $total) { Write-Fail "No skills installed"; $issues++ }
+    else { Write-Warn "Missing skills: $($missing -join ', ')"; $issues++ }
 
     Write-Phase 9 "GitHub auth"
     $ghAuth = gh auth status 2>&1
@@ -381,23 +382,47 @@ New-Item -Path "$CLAUDE_DIR\skills" -ItemType Directory -Force -ErrorAction Sile
 
 $skillsSource = Join-Path $RepoDir "skills"
 if (Test-Path $skillsSource) {
-    $skillCount = 0
+    # True when both folders hold the same files with the same content.
+    function Test-SameFolder {
+        param([string]$a, [string]$b)
+        $lists = foreach ($root in @($a, $b)) {
+            (Get-ChildItem -LiteralPath $root -Recurse -File -Force |
+                Where-Object { $_.Name -notin @('desktop.ini', 'Thumbs.db') } |
+                ForEach-Object { $_.FullName.Substring($root.Length) + '|' + (Get-FileHash -LiteralPath $_.FullName).Hash } |
+                Sort-Object) -join "`n"
+        }
+        return $lists[0] -eq $lists[1]
+    }
+
+    $found = 0; $ready = 0; $kept = @()
     foreach ($skillDir in (Get-ChildItem $skillsSource -Directory)) {
+        $found++
         $target = Join-Path "$CLAUDE_DIR\skills" $skillDir.Name
-        # Remove existing symlink or junction
-        if (Test-Path $target) { Remove-Item $target -Force -Recurse -ErrorAction SilentlyContinue }
+        # Get-Item, not Test-Path: Test-Path is false for a link whose target is gone.
+        $existing = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+        if ($existing -and $existing.LinkType) {
+            # Delete() removes the link itself, never what it points to.
+            $existing.Delete()
+        } elseif ($existing) {
+            # A real folder is the user's. Never delete it.
+            if (Test-SameFolder $skillDir.FullName $existing.FullName) { $ready++ } else { $kept += $skillDir.Name }
+            continue
+        }
         try {
-            New-Item -Path $target -ItemType SymbolicLink -Value $skillDir.FullName -Force -ErrorAction Stop | Out-Null
-            $skillCount++
+            New-Item -Path $target -ItemType SymbolicLink -Value $skillDir.FullName -ErrorAction Stop | Out-Null
         } catch {
             # Fallback: copy instead of symlink
-            Copy-Item $skillDir.FullName $target -Recurse -Force
-            $skillCount++
+            Copy-Item $skillDir.FullName $target -Recurse
         }
+        if (Test-Path (Join-Path $target 'SKILL.md')) { $ready++ } else { Write-Fail "Could not install $($skillDir.Name)" }
     }
-    if ($skillCount -ge 16) { Write-Ok "Linked $skillCount skills to ~/.claude/skills/" }
-    elseif ($skillCount -gt 0) { Write-Warn "Linked $skillCount skills (expected 16)" }
-    else { Write-Fail "No skills found" }
+    if ($found -eq 0) { Write-Fail "No skills found" }
+    else { Write-Ok "Skills ready in ~/.claude/skills: $ready" }
+    if ($kept.Count -gt 0) {
+        Write-Warn "Kept your own copy (not updated): $($kept -join ', ')"
+        Write-Host "    To get this repo's version of one, rename or delete that folder in ~/.claude/skills,"
+        Write-Host "    then run this script again."
+    }
 } else {
     Write-Fail "Skills directory not found at $skillsSource"
 }
