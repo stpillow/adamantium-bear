@@ -3,6 +3,7 @@ import { program } from '../program/program.ts'
 import { withPresent } from '../rules/locations.ts'
 import {
   DEFAULT_GYM_NAME,
+  DONE_WORDS,
   FIRST_RUN_STEPS,
   IMPORT_NOTE,
   INSTALL_LABEL,
@@ -14,6 +15,7 @@ import {
   kitWords,
   newFirstRunDraft,
   nextStep,
+  openedFromReady,
   readFirstRunDraft,
   readyLines,
   resumeWords,
@@ -132,6 +134,27 @@ describe('which step a link opens: a default counts only once its step was shown
     expect(stepWords('side')).toEqual({ title: 'Injured side', lead: 'Step 1 of 6 · The side the program rehabs.', next: 'Next: start date' })
     expect(stepWords('time').lead).toBe('Step 5 of 6 · Today’s date and every week boundary are counted in it.')
     expect(stepWords('ready')).toEqual({ title: 'Ready', lead: 'Step 6 of 6 · Check it, then Today.', next: 'Start the program' })
+  })
+})
+
+describe('a step opened by Change on Ready goes straight back to it', () => {
+  const done = () => allSeen({ ...fresh(), injuredSide: 'right', rackPicked: true })
+  it('only with Ready under it in history and every step passed', () => {
+    expect(openedFromReady('gym', done(), true)).toBe(true)
+    // Reached by Next, Back, a link or a redirect.
+    expect(openedFromReady('gym', done(), false)).toBe(false)
+    expect(openedFromReady('ready', done(), true)).toBe(false)
+    // History says Ready, but the answers are gone.
+    expect(openedFromReady('side', fresh(), true)).toBe(false)
+    expect(openedFromReady('gym', { ...done(), seen: done().seen.filter((s) => s !== 'equipment') }, true)).toBe(false)
+    // An emptied name: Done then shows the problem on this step.
+    expect(openedFromReady('gym', { ...done(), gymName: '' }, true)).toBe(true)
+    expect(DONE_WORDS).toBe('Done: back to the check')
+  })
+  it('after a new list start, What it has is asked again: the rebuilt list wasn’t shown', () => {
+    const changed = withListStart(done(), 'empty', program)
+    expect(changed.seen).toEqual(FIRST_RUN_STEPS.filter((s) => s !== 'equipment'))
+    expect(firstIncompleteStep(changed)).toBe('equipment')
   })
 })
 

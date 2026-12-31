@@ -255,7 +255,7 @@ test('the steps can’t be skipped: the side has no default, a link further on o
   // An emptied gym name stops Next on its own step, in words.
   await page.getByRole('button', { name: 'Change' }).nth(2).click()
   await page.getByLabel('What you will call it on Today').fill('   ')
-  await page.getByRole('button', { name: 'Next: what it has' }).click()
+  await page.getByRole('button', { name: 'Done: back to the check' }).click()
   await expect(page.getByRole('alert')).toHaveText('A gym needs a name: type the one you will look for on Today.')
   await expect(page.getByRole('heading', { name: 'Home gym', level: 1 })).toBeVisible()
 })

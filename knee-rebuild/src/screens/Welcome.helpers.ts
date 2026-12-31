@@ -112,10 +112,10 @@ export function withZone(draft: FirstRunDraft, zone: string, todayThere: IsoDate
   return { ...draft, zone, ...(draft.startTouched ? {} : { startDate: comingMonday(todayThere) }) }
 }
 
-/** A new list start: the gym's list as `newLocation` builds it from that start, its name, rack and day kept; any marks made on What it has go. */
+/** A new list start: the gym's list as `newLocation` builds it from that start, its name, rack and day kept; any marks made on What it has go. The rebuilt list hasn't been shown, so What it has is asked again. */
 export function withListStart(draft: FirstRunDraft, startedFrom: Location['startedFrom'], lists: FirstRunLists): FirstRunDraft {
   const { name, dumbbellMaxLb, createdOn } = draft.home
-  return { ...draft, home: newLocation(PLANET_FITNESS_LOCATION_ID, { name, startedFrom, dumbbellMaxLb, createdOn }, lists), equipmentTouched: false }
+  return { ...draft, home: newLocation(PLANET_FITNESS_LOCATION_ID, { name, startedFrom, dumbbellMaxLb, createdOn }, lists), equipmentTouched: false, seen: draft.seen.filter((s) => s !== 'equipment') }
 }
 
 export const RACK_UNPICKED = 'Pick the heaviest dumbbell this gym has, or None.'
@@ -165,6 +165,13 @@ export function firstIncompleteStep(draft: FirstRunDraft, locations: readonly Pi
 export function stepToShow(asked: FirstRunStep, draft: FirstRunDraft, locations: readonly Pick<Location, 'id' | 'name' | 'archived'>[] = []): FirstRunStep {
   const allowed = firstIncompleteStep(draft, locations)
   return FIRST_RUN_STEPS.indexOf(asked) <= FIRST_RUN_STEPS.indexOf(allowed) ? asked : allowed
+}
+
+export const DONE_WORDS = 'Done: back to the check'
+
+/** Whether this step was opened by Change on Ready: Ready lies under it in history and every step was passed. */
+export function openedFromReady(step: FirstRunStep, draft: FirstRunDraft, readyBelow: boolean): boolean {
+  return readyBelow && step !== 'ready' && FIRST_RUN_STEPS.every((s) => s === 'ready' || draft.seen.includes(s))
 }
 
 /** The step after this one, for Next; null after Ready. */

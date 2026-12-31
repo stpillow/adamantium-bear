@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { inIosBrowser } from '../app/install.ts'
 import { useEngineMode } from '../app/mode.ts'
-import { backTo, navigate, navigateFrom, replaceRoute } from '../app/router.ts'
+import { backPops, backTo, navigate, navigateFrom, replaceRoute } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
 import { IS_IOS_APP } from '../app/shell.ts'
 import { canonicalZone, deviceTimeZone, supportedTimeZones } from '../app/timeZone.ts'
@@ -23,6 +23,7 @@ import { EquipmentChecklist, KitList, RackPicker } from './location/parts.tsx'
 import { SIDES, checkStartDate, errorWords, sideNote, sideWords, weekLine, zoneOptions, zoneWords } from './Settings.helpers.ts'
 import { ImportSection, StartDatePicker } from './settings/parts.tsx'
 import {
+  DONE_WORDS,
   FIRST_RUN_STEPS,
   IMPORT_NOTE,
   INSTALL_LABEL,
@@ -33,6 +34,7 @@ import {
   firstRunProblems,
   newFirstRunDraft,
   nextStep,
+  openedFromReady,
   readyLines,
   resumeWords,
   showInstall,
@@ -150,6 +152,8 @@ function Step({
   locations: readonly Location[]
 }) {
   const shown = stepToShow(asked, draft, locations)
+  // Read in render: `navigateFrom` writes it before the hashchange that renders the step, and the browser keeps it over a reload.
+  const fromReady = shown === asked && openedFromReady(shown, draft, backPops(window.history.state, { name: 'welcome', step: 'ready' }))
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -165,7 +169,8 @@ function Step({
   const words = stepWords(shown)
   const index = FIRST_RUN_STEPS.indexOf(shown)
   // A step reached with Next steps back through history, so the back gesture after it doesn't land on
-  // the same step again; one reached by a link, a redirect or Change replaces itself in place.
+  // the same step again; one reached by a link or a redirect replaces itself in place. Change records
+  // Ready under the step, and its way back is Done.
   const back = () => backTo(index === 0 ? { name: 'welcome' } : { name: 'welcome', step: FIRST_RUN_STEPS[index - 1] ?? 'side' })
   const change = (next: FirstRunDraft) => {
     setProblem(null)
@@ -180,6 +185,10 @@ function Step({
       return
     }
     setDraft({ ...draft, seen: draft.seen.includes(shown) ? draft.seen : [...draft.seen, shown] })
+    if (fromReady) {
+      backTo({ name: 'welcome', step: 'ready' })
+      return
+    }
     const following = nextStep(shown)
     if (following) navigateFrom({ name: 'welcome', step: following }, { name: 'welcome', step: shown })
   }
@@ -218,7 +227,7 @@ function Step({
         ? readyLines(draft, today, PROGRAM.equipment, storedHome).map((line) => (
             <div key={line.step} className="flex items-start justify-between gap-3 border-t border-on-dark-faint pt-3">
               <p className="min-w-0 text-body text-on-dark wrap-anywhere">{line.text}</p>
-              <Button variant="quiet" className="shrink-0" onClick={() => navigate({ name: 'welcome', step: line.step })}>
+              <Button variant="quiet" className="shrink-0" onClick={() => navigateFrom({ name: 'welcome', step: line.step }, { name: 'welcome', step: 'ready' })}>
                 Change
               </Button>
             </div>
@@ -235,12 +244,14 @@ function Step({
         </Button>
       ) : (
         <Button variant="primary" wide onClick={next}>
-          {words.next}
+          {fromReady ? DONE_WORDS : words.next}
         </Button>
       )}
-      <Button variant="quiet" wide disabled={busy} onClick={back}>
-        Back
-      </Button>
+      {fromReady ? null : (
+        <Button variant="quiet" wide disabled={busy} onClick={back}>
+          Back
+        </Button>
+      )}
     </Screen>
   )
 }
