@@ -49,3 +49,27 @@ test('a saved run is corrected in place', async ({ page }) => {
   await expect(weekRows(page)).toHaveCount(1)
   await expect(weekRows(page)).toContainText('max pain 4')
 })
+
+test('a stray tab tap and a reload keep the run form', async ({ page }) => {
+  await effort(page, 4).click()
+  await pain(page, 2).click()
+  const tabs = page.getByRole('navigation', { name: 'Sections' })
+  await tabs.getByRole('button', { name: 'Week' }).or(tabs.getByRole('link', { name: 'Week' })).click()
+  await expect(page.getByRole('heading', { name: 'Week', level: 1 })).toBeVisible()
+  await tabs.getByRole('button', { name: 'More' }).or(tabs.getByRole('link', { name: 'More' })).click()
+  await page.getByRole('button', { name: 'Log a run' }).click()
+
+  const restored = page.getByText('This is the run you were filling in, for today. It isn’t saved yet.')
+  await expect(page.getByText('Effort (RPE): 4')).toBeVisible()
+  await expect(restored).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Effort (RPE): 4')).toBeVisible()
+  await expect(restored).toBeVisible()
+
+  await page.getByRole('button', { name: 'Save run', exact: true }).click()
+  await expect(weekRows(page)).toHaveCount(1)
+  await page.goto('/#/week')
+  await page.goto('/#/run')
+  await expect(page.getByText('Effort (RPE): not rated')).toBeVisible()
+  await expect(restored).toHaveCount(0)
+})

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM, availableAt } from '../app/session.ts'
@@ -27,6 +27,7 @@ import {
   splitTime,
   RUN_TYPES,
   changedWords,
+  dateChoices,
   dateLostWords,
   dayChoiceWords,
   dayChoicesNote,
@@ -44,7 +45,6 @@ import {
   noSuggestionWords,
   notSavedWords,
   painRequiredWords,
-  formFromDraft,
   openForm,
   reasonSentence,
   resolveForm,
@@ -66,6 +66,7 @@ import {
   type RunEntry,
   type RunForm,
 } from './RunLogger.helpers.ts'
+import { clearRunDraft, openingEntry, readRunDraft, restoredWords, writeRunDraft } from './RunDraft.helpers.ts'
 
 const TITLE = 'Log a run'
 const LABEL = 'font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted'
@@ -110,11 +111,13 @@ export function RunLogger() {
 
 function Logger({ today, settings, history, active, locations }: { today: IsoDate; settings: Settings; history: History; active: Location; locations: Location[] }) {
   // The date is pinned when the logger opens: useToday() moves at midnight, and the form must not move with it.
-  // Opened from the Strava screen, the form starts from that activity (max pain still to rate); otherwise empty for today.
-  const [entry, setEntry] = useState<RunEntry>(() => {
-    const draft = takeDraft()
-    return draft ? { form: formFromDraft(draft), editing: null, touched: true } : { form: openForm(today), editing: null, touched: false }
-  })
+  // Opened from the Strava screen, the form starts from that activity (max pain still to rate); else from
+  // the draft kept when the screen was last left, else empty for today.
+  const [opened] = useState(() =>
+    openingEntry({ handed: takeDraft(), kept: readRunDraft(window.localStorage, { today, dates: dateChoices(today, settings.startDate), runs: history.runs }), today }),
+  )
+  const [entry, setEntry] = useState<RunEntry>({ form: opened.form, editing: opened.editing, touched: opened.touched })
+  const [restored, setRestored] = useState(opened.restored)
   const { form } = entry
   const [saved, setSaved] = useState<Run | null>(null)
   const [saving, setSaving] = useState(false)
@@ -122,6 +125,11 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
   // Shawn's max and resting HR (metrics phase 2): only the saved screen's HR-load line reads them here.
   const hrSettings = useHrSettings()
   const { mode } = useEngineMode()
+
+  // Kept on every change, so leaving the screen or a reload loses nothing; never once it is saved.
+  useEffect(() => {
+    if (saved === null) writeRunDraft(window.localStorage, entry, today)
+  }, [entry, saved, today])
 
   // A swap is judged and stored at the gym it was done at: today's at the active gym; an earlier day's
   // at the gym picked for it, else that day's lift's gym, else the active one (runSwapGym).
@@ -150,12 +158,20 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
   // Every change of what the form holds starts at the top, with the last save and its error gone.
   const openEntry = (next: RunEntry) => {
     setEntry(next)
+    setRestored(false)
     setError(null)
     setSaved(null)
     window.scrollTo(0, 0)
   }
-  const openFresh = () => openEntry({ form: openForm(today), editing: null, touched: false })
-  const startEdit = (run: Run) => openEntry({ form: formFromRun(run), editing: run.id, touched: false })
+  // Start over, Cancel, Log another run and Edit all leave the typed form behind, so its draft goes with it.
+  const openFresh = () => {
+    clearRunDraft(window.localStorage)
+    openEntry({ form: openForm(today), editing: null, touched: false })
+  }
+  const startEdit = (run: Run) => {
+    clearRunDraft(window.localStorage)
+    openEntry({ form: formFromRun(run), editing: run.id, touched: false })
+  }
 
   // Removing the run just logged goes back to the form as it was typed, so it can be corrected and saved again as a new run.
   const onRemoved = (id: string) => {
@@ -215,6 +231,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
       return
     }
     setSaving(false)
+    clearRunDraft(window.localStorage)
     setSaved(draft.run)
     window.scrollTo(0, 0)
   }
@@ -222,6 +239,23 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
   return (
     <Screen title={editing ? 'Edit a run' : TITLE} lead={editing ? editLead(view.date) : leadWords(view)}>
       {view.stop ? <StopBlock headline={view.stop.headline} items={view.stop.items} /> : null}
+
+      {restored && !view.dateLost ? (
+        editing ? (
+          <p role="status" className="text-body text-on-dark">
+            Your changes to this run aren’t saved yet.
+          </p>
+        ) : (
+          <div className="flex flex-col items-start gap-2">
+            <p role="status" className="text-body text-on-dark">
+              {restoredWords(form.date ?? today, today)}
+            </p>
+            <Button variant="quiet" onClick={openFresh}>
+              Start over
+            </Button>
+          </div>
+        )
+      ) : null}
 
       {editing ? (
         <Section label="Day">
