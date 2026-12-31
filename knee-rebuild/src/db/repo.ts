@@ -16,7 +16,7 @@ import {
   type Extra,
   type NewLocationInput,
 } from '../rules/locations.ts'
-import { addedSlotProblem, phaseExerciseIds } from '../rules/addedSlots.ts'
+import { addedSlotProblem, carryForward, phaseExerciseIds, type CarryForward } from '../rules/addedSlots.ts'
 import { cleanWindow } from '../rules/fitWindow.ts'
 import { overrideProblems } from '../rules/overrides.ts'
 import { declareProblem, endProblem, endedEarly, extendProblem, extended, newDownPeriod, resumeProblem, resumed } from '../rules/downPeriod.ts'
@@ -140,17 +140,23 @@ export async function getPhaseUndo(): Promise<PhaseUndo | null> {
 }
 
 /**
- * Advances the phase and keeps what it changed, in one transaction. Only the phase and its entry
- * week are taken from `next`, so a stale screen never overwrites another setting; a phase that has
- * already changed on this phone is refused.
+ * Advances the phase, brings the added upper-body and core exercises along (`carryForward`) and
+ * keeps what it changed, in one transaction. Only the phase and its entry week are taken from
+ * `next`, so a stale screen never overwrites another setting; a phase that has already changed on
+ * this phone is refused.
  */
-export async function saveAdvance(next: Settings, today: IsoDate): Promise<void> {
-  await db.transaction('rw', db.settings, async () => {
+export async function saveAdvance(next: Settings, today: IsoDate, seed: Pick<Program, 'templates' | 'exercises'>): Promise<CarryForward> {
+  return db.transaction('rw', db.settings, db.addedSlots, async () => {
     const stored = await getSettings()
     if (!stored || stored.currentPhase !== next.currentPhase - 1) throw new Error('the phase on this phone has already changed')
     const after: Settings = { ...stored, currentPhase: next.currentPhase, phaseEnteredWeek: next.phaseEnteredWeek }
+    const catalog = new Map(seed.exercises.map((e) => [e.id, e]))
+    const carry = carryForward({ added: await getAddedSlots(), fromPhase: stored.currentPhase, toPhase: after.currentPhase, templates: seed.templates, catalog })
+    const rows = carry.rows.map((row) => AddedSlot.parse(row))
     await saveSettings(after)
-    await db.settings.put({ ...PhaseUndo.parse(phaseUndoRecord(stored, after, today)), id: PHASE_UNDO_ID })
+    await db.addedSlots.bulkPut(rows)
+    await db.settings.put({ ...PhaseUndo.parse(phaseUndoRecord(stored, after, today, rows.map((r) => r.id))), id: PHASE_UNDO_ID })
+    return carry
   })
 }
 

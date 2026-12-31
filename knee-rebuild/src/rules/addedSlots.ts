@@ -1,4 +1,4 @@
-import { ADDED_SLOTS_MAX, Pattern, Slot, type AddedSlot, type Exercise, type ProgressionRule, type RepUnit, type SessionTemplate } from '../schema/index.ts'
+import { ADDED_SLOTS_MAX, Pattern, Slot, type AddedSlot, type Exercise, type ProgressionRule, type RepUnit, type SessionLetter, type SessionTemplate } from '../schema/index.ts'
 
 /*
  * Exercises Shawn adds to a session (Program screen, Dexie version 5). An added exercise is stored as
@@ -143,6 +143,62 @@ export function withAddedSlots(template: SessionTemplate, added: readonly AddedS
     return exercise ? [slotFromAdded(a, exercise, i + 1, top + i + 1)] : []
   })
   return { ...template, slots: [...template.slots, ...slots] }
+}
+
+/** Why an added exercise stays with the phase it was added in. */
+export type StaysWhy = 'leg-work' | 'in-program' | 'full' | 'not-written'
+
+export interface CarryForward {
+  /** New rows for the next phase's sessions; the old rows stay where they are. */
+  rows: AddedSlot[]
+  carried: { letter: SessionLetter; exerciseId: string }[]
+  stays: { letter: SessionLetter; exerciseId: string; why: StaysWhy }[]
+}
+
+/** The patterns that follow into a new phase: the rest is leg work, and a new phase already raises leg load. */
+const CARRIED_PATTERNS: readonly Exercise['pattern'][] = ['push', 'pull', 'core']
+
+/**
+ * What a phase change brings along: the added push, pull and core exercises that run in each
+ * session of the old phase, copied onto the same session of the new one. Leg work never follows on
+ * its own, nor does an exercise the new session already writes or one it has no room for. A row
+ * already stored on the new session is skipped silently, so advancing twice never doubles it.
+ */
+export function carryForward(input: { added: readonly AddedSlot[]; fromPhase: number; toPhase: number; templates: readonly SessionTemplate[]; catalog: ReadonlyMap<string, Exercise> }): CarryForward {
+  const { added, fromPhase, toPhase, templates, catalog } = input
+  const out: CarryForward = { rows: [], carried: [], stays: [] }
+  const inPhase = phaseExerciseIds(templates, fromPhase)
+  for (const template of templates.filter((t) => t.phase === fromPhase)) {
+    const target = templates.find((t) => t.phase === toPhase && t.letter === template.letter)
+    for (const row of addedFor(template.id, added, catalog, inPhase).slice(0, ADDED_SLOTS_MAX)) {
+      const exercise = catalog.get(row.exerciseId)
+      if (!exercise) continue
+      const stays = (why: StaysWhy) => out.stays.push({ letter: template.letter, exerciseId: row.exerciseId, why })
+      if (!target) {
+        stays('not-written')
+        continue
+      }
+      if (!CARRIED_PATTERNS.includes(exercise.pattern)) {
+        stays('leg-work')
+        continue
+      }
+      if (target.slots.some((s) => s.exerciseId === row.exerciseId)) {
+        stays('in-program')
+        continue
+      }
+      const stored = added.filter((a) => a.templateId === target.id)
+      if (stored.some((a) => a.exerciseId === row.exerciseId)) continue
+      if (stored.length + out.rows.filter((r) => r.templateId === target.id).length >= ADDED_SLOTS_MAX) {
+        stays('full')
+        continue
+      }
+      const id = `${row.id}-p${toPhase}`
+      if (added.some((a) => a.id === id)) continue
+      out.rows.push({ ...row, id, templateId: target.id })
+      out.carried.push({ letter: template.letter, exerciseId: row.exerciseId })
+    }
+  }
+  return out
 }
 
 /** The catalog's exercises that can be added to a session of `phase`, by name, for the picker. */

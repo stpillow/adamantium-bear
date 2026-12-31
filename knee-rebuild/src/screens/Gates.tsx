@@ -3,6 +3,7 @@ import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
 import { useToday } from '../app/today.ts'
+import { carryForward } from '../rules/addedSlots.ts'
 import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { Stepper } from '../components/Stepper.tsx'
@@ -18,8 +19,10 @@ import {
   advancedWords,
   bestWords,
   buildTest,
+  carryWords,
   clearWords,
   currentGate,
+  editedSlotCount,
   enterStart,
   enterWords,
   focusAfterConfirm,
@@ -50,6 +53,7 @@ import {
 import { GateCitation } from './program/Evidence.tsx'
 
 const TITLE = 'Gates'
+const CATALOG = new Map(PROGRAM.exercises.map((e) => [e.id, e]))
 const LABEL = 'font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted'
 const HEADING = 'font-sans text-h3 font-medium text-on-dark'
 const SECTION = 'flex flex-col gap-3'
@@ -238,6 +242,11 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }
 
   const steps = nextSteps(mode, { today, settings, history, program: PROGRAM, aclRsiEntries, view })
 
+  // What Yes, advance would bring along and leave behind (PROGRAM-QUESTIONS 119), said under the question.
+  const moving = { fromPhase: settings.currentPhase, toPhase: gate.toPhase }
+  const edits = editedSlotCount(history.programOverrides ?? [], PROGRAM.templates, moving.fromPhase, CATALOG)
+  const carryNotes = carryWords({ carry: carryForward({ added: history.addedSlots ?? [], ...moving, templates: PROGRAM.templates, catalog: CATALOG }), edits, ...moving, exercises: PROGRAM.exercises })
+
   async function tick(item: GateItem, value: boolean) {
     if (pending) return
     // new Date() only stamps the id, so two ticks on one day keep the order they were made in.
@@ -296,7 +305,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }
       // advancePhase refuses a gate that doesn't pass or doesn't lead to the next phase; the refusal is shown in words.
       // The week is phaseEntryWeek's, through the view: next week once this week's lifts have begun (PROGRAM-QUESTIONS 113).
       const next = advanceSettings(body, settings)
-      await saveAdvance(next, today)
+      const carry = await saveAdvance(next, today, PROGRAM)
       closedBy.current = 'advanced'
       setConfirming(false)
       setDrafts({})
@@ -305,7 +314,8 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }
       setNotes({})
       setKept([])
       clearGateDrafts(window.localStorage)
-      setAdvanced(advancedWords(next, PROGRAM.phases))
+      // Read again once the phase has changed, in the announced status line.
+      setAdvanced([advancedWords(next, PROGRAM.phases), ...carryWords({ carry, edits, ...moving, exercises: PROGRAM.exercises })].join(' '))
     } catch (e: unknown) {
       setError('advance', advanceErrorSentence(e))
     } finally {
@@ -393,6 +403,7 @@ function GateScreen({ today, settings, history, locations, aclRsiEntries, undo }
 
       <AdvanceBlock
         body={view}
+        notes={carryNotes}
         confirming={confirming && view.advance.enabled}
         saving={pending?.kind === 'advance'}
         busy={pending !== null}
@@ -747,6 +758,7 @@ function EarlierTests({ entry }: { entry: SymmetryEntry }) {
 
 function AdvanceBlock({
   body,
+  notes,
   confirming,
   saving,
   busy,
@@ -757,6 +769,8 @@ function AdvanceBlock({
   onYes,
 }: {
   body: GateBody
+  /** What comes along and what stays (carryWords); empty with nothing added or edited. */
+  notes: readonly string[]
   confirming: boolean
   saving: boolean
   busy: boolean
@@ -790,6 +804,11 @@ function AdvanceBlock({
           <p data-confirm-question tabIndex={-1} className="text-body text-on-dark">
             {body.question}
           </p>
+          {notes.map((note) => (
+            <p key={note} className="text-small text-on-dark-dim">
+              {note}
+            </p>
+          ))}
           <div className="flex flex-wrap gap-3">
             <Button variant="primary" disabled={busy} onClick={onYes}>
               {saving ? 'Saving…' : 'Yes, advance'}

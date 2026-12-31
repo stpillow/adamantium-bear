@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { program } from '../program/program.ts'
+import type { CarryForward } from '../rules/addedSlots.ts'
 import { addDays, weekOf } from '../rules/calendar.ts'
 import { evaluateGate } from '../rules/gates.ts'
 import { attachChecks } from '../rules/history.ts'
@@ -14,10 +15,12 @@ import {
   advancedWords,
   bestWords,
   buildTest,
+  carryWords,
   clearWords,
   currentGate,
   detailWords,
   earlierTests,
+  editedSlotCount,
   enterStart,
   enterWords,
   errorWords,
@@ -1172,5 +1175,67 @@ describe('nextSteps', () => {
     expect(steps(failing, { settings: settings({ redFlag: { active: true, since: TODAY, items: ['locking'] } }) })).toEqual({})
     expect(steps({ ...failing, downPeriods: [covering] })).toEqual({})
     expect(steps(failing, { settings: settings({ currentPhase: 4, phaseEnteredWeek: 12 }) })).toEqual({})
+  })
+})
+
+describe('what comes along at a phase change', () => {
+  const none: CarryForward = { rows: [], carried: [], stays: [] }
+  const name = (id: string) => program.exercises.find((e) => e.id === id)?.name ?? id
+  const words = (carry: Partial<CarryForward>, edits = 0, fromPhase = 1) => carryWords({ carry: { ...none, ...carry }, edits, fromPhase, toPhase: fromPhase + 1, exercises: program.exercises })
+
+  it('says nothing with nothing added or edited', () => {
+    expect(words({})).toEqual([])
+    expect(words({}, 0, 3)).toEqual([])
+  })
+
+  it('names what comes, what stays and why, in order', () => {
+    expect(
+      words(
+        {
+          carried: [
+            { letter: 'A', exerciseId: 'db-curl' },
+            { letter: 'A', exerciseId: 'lateral-raise' },
+            { letter: 'C', exerciseId: 'ab-rollout' },
+          ],
+          stays: [
+            { letter: 'B', exerciseId: 'seated-leg-curl', why: 'leg-work' },
+            { letter: 'A', exerciseId: 'face-pull', why: 'in-program' },
+            { letter: 'C', exerciseId: 'db-curl', why: 'full' },
+          ],
+        },
+        1,
+      ),
+    ).toEqual([
+      `Coming with you: ${name('db-curl')} (Session A), ${name('lateral-raise')} (Session A) and ${name('ab-rollout')} (Session C).`,
+      `Staying in Phase 1: ${name('seated-leg-curl')} (Session B). Added leg work doesn’t move into a new phase on its own; add it again on Program if you want it.`,
+      `Already written in Phase 2, so the added one stays behind: ${name('face-pull')} (Session A).`,
+      `No room in Phase 2: ${name('db-curl')} (Session C). A session takes 6 added exercises.`,
+      'Your cue and substitution edits on 1 slot stay with Phase 1. Phase 2 starts on program.md’s own.',
+    ])
+    expect(words({}, 2)).toEqual(['Your cue and substitution edits on 2 slots stay with Phase 1. Phase 2 starts on program.md’s own.'])
+  })
+
+  it('into Phase 4 is one line', () => {
+    const line = ['Phase 4’s sessions aren’t written, so your added exercises and edits stay with Phase 3.']
+    expect(words({ stays: [{ letter: 'A', exerciseId: 'db-curl', why: 'not-written' }] }, 2, 3)).toEqual(line)
+    expect(words({}, 1, 3)).toEqual(line)
+  })
+
+  it('counts the edited slots of the phase asked for, not an edit equal to program.md’s own', () => {
+    const catalog = new Map(program.exercises.map((e) => [e.id, e]))
+    const slotOf = (templateId: string, i: number) => {
+      const slot = program.templates.find((t) => t.id === templateId)?.slots[i]
+      if (!slot) throw new Error('no slot')
+      return slot
+    }
+    const first = slotOf('p1-a', 0)
+    const overrides: ProgramOverride[] = [
+      { slotId: first.id, cues: ['slow on the way down'], editedOn: TODAY },
+      { slotId: slotOf('p1-a', 1).id, cues: [...slotOf('p1-a', 1).cues], substitutionIds: [...slotOf('p1-a', 1).substitutionIds], editedOn: TODAY },
+      { slotId: slotOf('p2-a', 0).id, cues: ['knees out'], editedOn: TODAY },
+    ]
+    expect(editedSlotCount(overrides, program.templates, 1, catalog)).toBe(1)
+    expect(editedSlotCount(overrides, program.templates, 2, catalog)).toBe(1)
+    expect(editedSlotCount(overrides, program.templates, 3, catalog)).toBe(0)
   })
 })

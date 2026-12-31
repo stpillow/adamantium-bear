@@ -5,14 +5,15 @@ import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord 
 import { addDays, weekOf } from '../rules/calendar.ts'
 import { lateCheckFor } from '../rules/lateCheck.ts'
 import { locationOrHome } from '../rules/locations.ts'
-import { withAddedSlots } from '../rules/addedSlots.ts'
-import { applyToTemplate, overridesBySlot } from '../rules/overrides.ts'
+import { withAddedSlots, type CarryForward, type StaysWhy } from '../rules/addedSlots.ts'
+import { applyToTemplate, editedParts, overridesBySlot } from '../rules/overrides.ts'
 import { advancePhase, advanceWaitsFor, awaitingMorningCheck, loadTestPrefill, phaseEntryWeek, phaseUndoOpen, type LoadTestPrefill, type LoadTestSession } from '../rules/progress.ts'
 import { lateFlagNotes, progressionSuspended, stopMessage, type RedFlagState } from '../rules/redFlags.ts'
 import { activeDownPeriod, lastPausedDay } from '../rules/downPeriod.ts'
 import { phaseLogsBothSides, phaseRunsExercise } from '../rules/session.ts'
 import { bestOfTrials, fastestOfTrials, meetsSymmetry, meetsTimedSymmetry, symmetryPercent, timedSymmetryPercent } from '../rules/unilateral.ts'
-import type { AclRsiEntry, DownPeriod, Exercise, Gate, GateItem, GateTest, IsoDate, Location, Phase, PhaseUndo, Program, SessionTemplate, Settings, Side, Workout } from '../schema/index.ts'
+import { ADDED_SLOTS_MAX } from '../schema/index.ts'
+import type { AclRsiEntry, DownPeriod, Exercise, Gate, GateItem, GateTest, IsoDate, Location, Phase, PhaseUndo, Program, ProgramOverride, SessionTemplate, Settings, Side, Workout } from '../schema/index.ts'
 import { lateFlagWords } from './MorningCheck.helpers.ts'
 import { dateWords, runLabel, shortDateWords, workoutLabel } from './Today.helpers.ts'
 
@@ -568,6 +569,41 @@ export function advanceQuestion(gate: Pick<Gate, 'toPhase'>, phases: readonly Ph
   if (currentWeek < 1) return `${lead} and week bands count from week ${entryWeek}.`
   if (entryWeek > currentWeek) return `${lead}; week bands count from next week, week ${entryWeek}, since this week’s lifts have begun.`
   return `${lead} and week bands count from this week.`
+}
+
+/** How many of a phase's slots run Shawn's cues or substitutions rather than program.md's; those edits stay with the phase (PROGRAM-QUESTIONS 119). */
+export function editedSlotCount(overrides: readonly ProgramOverride[], templates: readonly SessionTemplate[], phase: number, catalog: ReadonlyMap<string, Exercise>): number {
+  const bySlot = overridesBySlot(overrides)
+  return templates
+    .filter((t) => t.phase === phase)
+    .flatMap((t) => t.slots)
+    .filter((slot) => {
+      const parts = editedParts(slot, bySlot.get(slot.id), catalog)
+      return parts.cues || parts.substitutions
+    }).length
+}
+
+/** "A", "A and B", "A, B and C". */
+function listWords(items: readonly string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+}
+
+/** What a phase change brings along and what stays behind, one sentence a line; empty with nothing added or edited. */
+export function carryWords(input: { carry: CarryForward; edits: number; fromPhase: number; toPhase: number; exercises: readonly Exercise[] }): string[] {
+  const { carry, edits, fromPhase, toPhase, exercises } = input
+  if (toPhase === 4) return carry.stays.length > 0 || edits > 0 ? [`Phase 4’s sessions aren’t written, so your added exercises and edits stay with Phase ${fromPhase}.`] : []
+  const list = (entries: readonly { letter: string; exerciseId: string }[]) => listWords(entries.map((e) => `${exercises.find((x) => x.id === e.exerciseId)?.name ?? e.exerciseId} (Session ${e.letter})`))
+  const stays = (why: StaysWhy) => carry.stays.filter((s) => s.why === why)
+  const legs = stays('leg-work')
+  const written = stays('in-program')
+  const full = stays('full')
+  const lines: string[] = []
+  if (carry.carried.length > 0) lines.push(`Coming with you: ${list(carry.carried)}.`)
+  if (legs.length > 0) lines.push(`Staying in Phase ${fromPhase}: ${list(legs)}. Added leg work doesn’t move into a new phase on its own; add it again on Program if you want it.`)
+  if (written.length > 0) lines.push(`Already written in Phase ${toPhase}, so the added one stays behind: ${list(written)}.`)
+  if (full.length > 0) lines.push(`No room in Phase ${toPhase}: ${list(full)}. A session takes ${ADDED_SLOTS_MAX} added exercises.`)
+  if (edits > 0) lines.push(`Your cue and substitution edits on ${edits} ${edits === 1 ? 'slot stay' : 'slots stay'} with Phase ${fromPhase}. Phase ${toPhase} starts on program.md’s own.`)
+  return lines
 }
 
 /** How the inline confirm closed: Not yet, Yes (the phase advanced), or a change to the checklist under it. */
