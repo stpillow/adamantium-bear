@@ -52,7 +52,7 @@ On an exercise's last open set the bar asks whether the rating is still its wors
 
 ## 8. Rest timer
 
-No timer state: the start is the `loggedAt` of the newest set when that set ends a round, fed to `RestTimer` with `settings.restTimerSeconds`. Lock, reload or app switch cannot stretch it. "Skip rest" hides it. "Go" hides five minutes after the rest ends.
+No timer state: the start is the `loggedAt` of the newest set when that set ends a round, fed to `RestTimer` with `settings.restTimerSeconds`. Lock, reload or app switch cannot stretch it. "Skip rest" hides it. While the timer shows, the screen is kept on where the browser supports it. Past zero it says "Go" and counts up how far over, the button reads "Hide", and it hides five minutes after the rest ends.
 
 Corrections keep the stored `loggedAt`; only a new set stamps now (**fix**: a fresh stamp would restart the timer and reorder sets for the climbing check).
 
