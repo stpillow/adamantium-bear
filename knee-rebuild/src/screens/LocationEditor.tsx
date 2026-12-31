@@ -6,10 +6,10 @@ import { Button } from '../components/Button.tsx'
 import { Choice, Note, Section } from '../components/FormParts.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useActiveLocation, useLocations, useProgramOverrides, useSettings } from '../db/hooks.ts'
-import { addExtra, addLocation, markOff, removeExtra, renameLocation, setActiveLocation, setDumbbellMax, setKit, setPresent } from '../db/repo.ts'
+import { addExtra, addLocation, markOff, removeExtra, renameLocation, setActiveLocation, setDumbbellMax, setKit, setPresent, unarchiveLocation } from '../db/repo.ts'
 import { usedEquipment, type Available } from '../rules/equipment.ts'
 import { extraTooLong } from '../rules/locations.ts'
-import { itemOutcome, notHereWrite, typedOutcome, type TypedOutcome } from '../rules/whereYouTrain.ts'
+import { bringBackProblem, itemOutcome, notHereWrite, typedOutcome, type TypedOutcome } from '../rules/whereYouTrain.ts'
 import type { EquipmentId, IsoDate, Location, ProgramOverride, Settings } from '../schema/index.ts'
 import {
   DEFAULT_START,
@@ -31,7 +31,7 @@ import {
   templatesAsRun,
   type KeptRow,
 } from './LocationEditor.helpers.ts'
-import { failedWords } from './Locations.helpers.ts'
+import { broughtBackWords, failedWords } from './Locations.helpers.ts'
 import { EquipmentChecklist, KitList, RackPicker } from './location/parts.tsx'
 
 const USED = usedEquipment(PROGRAM.exercises)
@@ -240,6 +240,15 @@ function EditLocation({
       else await setPresent(location.id, itemId, false)
     })
 
+  const bringBack = () => {
+    const refusal = bringBackProblem(location, locations)
+    if (refusal) setProblem({ field: 'use', text: refusal })
+    else
+      void run('use', () => unarchiveLocation(location.id)).then((ok) => {
+        if (ok) setNotice(broughtBackWords(location.name, false))
+      })
+  }
+
   const lead = [startedFromWords(location.startedFrom), isActive ? 'Active: Today plans here.' : null, 'Each change saves on its own.'].filter(Boolean).join(' ')
 
   return (
@@ -249,7 +258,19 @@ function EditLocation({
           {notice}
         </p>
       ) : null}
-      {location.archived ? <p className="text-body text-on-dark">Archived: it has left the lists, and its sessions still point at it.</p> : null}
+      {location.archived ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-body text-on-dark">Archived: it has left the lists, and its sessions still point at it.</p>
+          <Button wide className="wrap-anywhere" onClick={bringBack}>
+            Bring back {location.name}
+          </Button>
+          {problemFor('use') ? (
+            <p role="alert" className="text-body text-on-dark">
+              {problemFor('use')}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {!isActive && !location.archived ? (
         <div className="flex flex-col gap-2">
           <Button wide className="wrap-anywhere" onClick={() => void run('use', () => setActiveLocation(location.id))}>

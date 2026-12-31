@@ -28,6 +28,7 @@ import {
   setKit,
   setPresent,
   setWorkoutLocation,
+  unarchiveLocation,
   upsertSet,
 } from './repo.ts'
 
@@ -137,6 +138,41 @@ describe('the active gym and the bag', () => {
   it('never archives Planet Fitness', async () => {
     await expect(archiveLocation(PLANET_FITNESS_LOCATION_ID)).rejects.toThrow()
     expect((await getLocation(PLANET_FITNESS_LOCATION_ID))?.archived).toBe(false)
+  })
+
+  it('brings an archived gym back as it was, and it can be made active again', async () => {
+    const gym = await hotel('planet-fitness')
+    await addExtra(gym.id, 'Sled', '2026-11-10')
+    await markOff(gym.id, 'seated-leg-press', '2026-11-11')
+    const before = await getLocation(gym.id)
+    await archiveLocation(gym.id)
+    expect(await unarchiveLocation(gym.id)).toEqual(before)
+    expect(await getLocation(gym.id)).toEqual(before)
+    await setActiveLocation(gym.id)
+    expect((await getSettings())?.activeLocationId).toBe(gym.id)
+  })
+
+  it('leaves the active gym alone, unless asked to make the gym active', async () => {
+    const gym = await hotel()
+    await archiveLocation(gym.id)
+    await unarchiveLocation(gym.id)
+    expect((await getSettings())?.activeLocationId).toBe(PLANET_FITNESS_LOCATION_ID)
+    await archiveLocation(gym.id)
+    await unarchiveLocation(gym.id, { makeActive: true })
+    expect((await getSettings())?.activeLocationId).toBe(gym.id)
+  })
+
+  it('refuses a gym whose name a new one took, writing nothing', async () => {
+    const gym = await hotel()
+    await archiveLocation(gym.id)
+    await hotel()
+    await expect(unarchiveLocation(gym.id, { makeActive: true })).rejects.toThrow('A gym on the list is already called Marriott Downtown.')
+    expect((await getLocation(gym.id))?.archived).toBe(true)
+    expect((await getSettings())?.activeLocationId).toBe(PLANET_FITNESS_LOCATION_ID)
+  })
+
+  it('refuses to bring back a gym that is not stored', async () => {
+    await expect(unarchiveLocation('loc-9')).rejects.toThrow('no location loc-9')
   })
 
   it('sets the kit, each item once', async () => {

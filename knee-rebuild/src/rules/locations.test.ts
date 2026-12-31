@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Location, PLANET_FITNESS_LOCATION_ID } from '../schema/index.ts'
 import {
   activeAfterArchive,
+  archivedLocations,
   canArchive,
   extraTooLong,
   gymLocked,
@@ -57,6 +58,11 @@ describe('which gym', () => {
     const later = { ...hotel, id: 'loc-3', name: 'Airport', createdOn: '2026-11-10' }
     expect(inListOrder([hotel, cabin, later, home]).map((l) => l.id)).toEqual(['planet-fitness', 'loc-2', 'loc-3', 'loc-1'])
     expect(listedLocations([hotel, cabin, later, home]).map((l) => l.id)).toEqual(['planet-fitness', 'loc-3', 'loc-1'])
+  })
+
+  it('offers the archived gyms back, in list order', () => {
+    expect(archivedLocations([hotel, cabin, home]).map((l) => l.id)).toEqual(['loc-2'])
+    expect(archivedLocations([home, hotel])).toEqual([])
   })
 })
 
