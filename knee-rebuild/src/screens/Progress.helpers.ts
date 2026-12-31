@@ -4,6 +4,7 @@ import { addDays, daysBetween, todayIn, weekOf } from '../rules/calendar.ts'
 import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord } from '../rules/history.ts'
 import { awaitingMorningCheck, consecutiveCleanDays, loadSeries, milesSeries, symmetryLeftOut, symmetrySeries, type LoadPoint, type MilesWeek, type SymmetryLeftOut, type SymmetryPoint } from '../rules/progress.ts'
 import { bestSets, type BestSet } from '../rules/bests.ts'
+import { setUnit } from '../rules/setUnit.ts'
 import {
   ACUTE_HIGH,
   ACUTE_LOW,
@@ -28,7 +29,7 @@ import { downPeriodWords } from '../rules/downPeriod.ts'
 import { TAG_MIN_SAMPLE, anyTagged, tagCounts, type ReadingCounts } from '../rules/morningTags.ts'
 import { LOWER_BODY_PATTERNS } from '../rules/wholeKnee.ts'
 import { VO2_MAX, VO2_MIN } from '../schema/index.ts'
-import type { DownPeriod, Exercise, Gate, HrSettings, IsoDate, KoosEntry, MileageWeek, MorningCheck, MorningTag, Program, Run, SessionMove, SessionTemplate, SetLog, SetSide, Settings, Side, Vo2Reading, WeeklyTemplate, Workout } from '../schema/index.ts'
+import type { DownPeriod, Exercise, Gate, HrSettings, IsoDate, KoosEntry, MileageWeek, MorningCheck, MorningTag, Program, RepUnit, Run, SessionMove, SessionTemplate, SetLog, SetSide, Settings, Side, Slot, Vo2Reading, WeeklyTemplate, Workout } from '../schema/index.ts'
 import { runLabel, shortDateWords, workoutLabel } from './Today.helpers.ts'
 
 /**
@@ -1536,11 +1537,21 @@ export interface BestSetsView {
   note: string | null
 }
 
-/** A best set's value and setup in words: "100 lb × 12", "20 lb × 10, 8 in. step", "45 s", "12 reps". */
-export function bestSetWords(set: SetLog, exercise: Pick<Exercise, 'stages'> | null): string {
-  const seconds = set.seconds !== undefined
+/** A count in its unit: "12" beside a load and "12 reps" alone, "45 s", "40 yd", "10 min", "12 steps". */
+function countInUnit(count: number, unit: RepUnit, loaded: boolean): string {
+  const n = fmt(count)
+  if (unit === 'reps') return loaded ? n : `${n} ${plural(count, 'rep', 'reps')}`
+  return `${n} ${{ seconds: 's', minutes: 'min', yards: 'yd', steps: plural(count, 'step', 'steps') }[unit]}`
+}
+
+/**
+ * A best set's value and setup in words: "100 lb × 12", "20 lb × 10, 8 in. step", "45 s", "12 reps",
+ * "50 lb × 40 yd", "10 min". `unit` is what the set was counted in (src/rules' `setUnit`): a carry's
+ * 40 is yards and the elliptical's 10 is minutes, never reps (PROGRAM-QUESTIONS 243(j)).
+ */
+export function bestSetWords(set: SetLog, exercise: Pick<Exercise, 'stages'> | null, unit: RepUnit = set.seconds !== undefined ? 'seconds' : 'reps'): string {
   const count = set.seconds ?? set.reps ?? 0
-  const value = set.load > 0 ? `${fmt(set.load)} lb × ${fmt(count)}${seconds ? ' s' : ''}` : `${fmt(count)} ${seconds ? 's' : plural(count, 'rep', 'reps')}`
+  const value = set.load > 0 ? `${fmt(set.load)} lb × ${countInUnit(count, unit, true)}` : countInUnit(count, unit, false)
   const setup = [
     set.heightIn !== undefined ? `${fmt(set.heightIn)} in. step` : null,
     set.rangeStopDeg !== undefined ? `to ${fmt(set.rangeStopDeg)}°` : null,
@@ -1549,7 +1560,7 @@ export function bestSetWords(set: SetLog, exercise: Pick<Exercise, 'stages'> | n
   return [value, ...setup].join(', ')
 }
 
-/** How long a best has stood, by sessions: the only one so far, the latest, or how many have come since. */
+/** How long a best has stood, by the sessions that logged the side at all (a stopped one is one): the only one so far, the latest, or how many have come since. */
 export function sinceWords(best: Pick<BestSet, 'sessions' | 'since'>): string {
   if (best.sessions === 1) return 'the only session so far'
   if (best.since === 0) return 'the latest session'
@@ -1559,23 +1570,35 @@ export function sinceWords(best: Pick<BestSet, 'sessions' | 'since'>): string {
 /**
  * The picked exercise's best finished set on each side (src/rules' `bestSets`), under its load
  * chart, in words. A record and never a target: no word of beating it, and it is never shown in
- * the session runner. The same in full and tester mode: it is the log, and carries no reading.
+ * the session runner. The lines are the log in both modes and carry no reading. The note differs by
+ * one clause: full mode says the program sets the load; a tester types their own, the app proposes
+ * none, so their note doesn't say it (PROGRAM-QUESTIONS 243(k)). `slots` are program.md's by id
+ * (`slotsById`), for the unit each set was counted in.
  */
-export function bestSetsView(input: { records: readonly WorkoutRecord[]; row: Pick<ExerciseRow, 'id'>; exercise: Pick<Exercise, 'stages' | 'loadDirection'> | null; injuredSide: Side }): BestSetsView {
+export function bestSetsView(input: {
+  mode: EngineMode
+  records: readonly WorkoutRecord[]
+  row: Pick<ExerciseRow, 'id'>
+  exercise: Exercise | null
+  injuredSide: Side
+  slots: ReadonlyMap<string, Slot>
+}): BestSetsView {
   const { injuredSide, exercise } = input
   const other: Side = injuredSide === 'left' ? 'right' : 'left'
   const order: SetSide[] = [injuredSide, other, 'both']
-  const bests = bestSets(input.records, input.row.id, exercise?.loadDirection ?? 'up')
+  const unitOf = (set: SetLog) => setUnit(set, exercise, input.slots)
+  const bests = bestSets(input.records, input.row.id, exercise?.loadDirection ?? 'up', unitOf)
   const perSide = bests.some((b) => b.side !== 'both')
   const lines = order.flatMap((side) => {
     const best = bests.find((b) => b.side === side)
     if (!best) return []
     const label = side === 'both' ? (perSide ? 'Both legs' : 'Best set') : side === injuredSide ? `${sideWord(side)} (injured)` : sideWord(side)
-    return [`${label}: ${bestSetWords(best.set, exercise)} · ${shortDateWords(best.date)} · ${sinceWords(best)}`]
+    return [`${label}: ${bestSetWords(best.set, exercise, unitOf(best.set))} · ${shortDateWords(best.date)} · ${sinceWords(best)}`]
   })
   if (lines.length === 0) return { lines, note: null }
   const assist = exercise?.loadDirection === 'down' ? ' The load is the assist, so less of it is the better set.' : ''
-  return { lines, note: `The best finished set${perSide ? ' on each side' : ''} at the setup the latest session used. A record, not a target: the program sets the load.${assist}` }
+  const record = input.mode === 'full' ? 'A record, not a target: the program sets the load.' : 'A record, not a target.'
+  return { lines, note: `The best finished set${perSide ? ' on each side' : ''} at the setup the latest session used. ${record}${assist}` }
 }
 
 // ---------------------------------------------------------------------------------------------

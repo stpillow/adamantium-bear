@@ -575,6 +575,21 @@ describe('fitness, fatigue and form: the long and short smoothed rates and their
     expect(r.word).toBe('level')
   })
 
+  it('known, and why it is on no screen yet (PROGRAM-QUESTIONS 244(j)): on an unchanged three-day week the word swings with the weekday', () => {
+    // The same session every Monday, Wednesday and Friday from Aug 3 to Nov 20, nothing else and nothing changed.
+    const entries = daily('s', '2026-08-03', '2026-11-20', 300).filter((e) => [1, 3, 5].includes(new Date(`${e.date}T00:00:00Z`).getUTCDay()))
+    expect(entries.length).toBe(48)
+    // Monday morning, two rest days behind it: the 7-day rate has sagged under the 42-day one.
+    expect(fitnessForm(entries, '2026-11-16').word).toBe('below')
+    // Wednesday morning: level.
+    expect(fitnessForm(entries, '2026-11-18').word).toBe('level')
+    // Saturday morning, the week's three sessions just behind it: above.
+    expect(fitnessForm(entries, '2026-11-21').word).toBe('above')
+    // The 42-day rate itself barely moves across those days: the swing is the short rate's weekly ripple, not a change in training.
+    const [monday, saturday] = [fitnessForm(entries, '2026-11-16').fitness ?? 0, fitnessForm(entries, '2026-11-21').fitness ?? 0]
+    expect(Math.abs(saturday - monday) / monday).toBeLessThan(0.06)
+  })
+
   it('a harder recent stretch reads above: fatigue climbs faster than fitness, form goes negative', () => {
     const r = fitnessForm([...daily('base', '2026-10-01', '2026-12-07', 100), ...daily('hard', '2026-12-08', '2026-12-14', 200)], today)
     expect(r.word).toBe('above')

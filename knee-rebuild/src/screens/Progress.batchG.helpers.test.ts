@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { exerciseById, program } from '../program/program.ts'
 import { attachChecks } from '../rules/history.ts'
+import { slotsById } from '../rules/setUnit.ts'
 import type { Run, SetLog, Workout } from '../schema/index.ts'
 import { bestSetWords, bestSetsView, fitnessFormNumbers, fitnessFormView, signedNumber, sinceWords } from './Progress.helpers.ts'
 
@@ -26,6 +28,9 @@ const set = (workoutId: string, side: SetLog['side'], n: number, load: number, r
 })
 const run = (id: string, date: string, minutes: number, rpe: number): Run => ({ id, date, type: 'easy', miles: 3, minutes, effort: 'moderate', rpe, maxPain: 1, strides: false, tempo: false })
 const row = { id: 'bulgarian-split-squat' }
+const SLOTS = slotsById(program.templates)
+/** The view as Progress asks for it in full mode, on program.md's slots. */
+const full = { mode: 'full', slots: SLOTS } as const
 
 /** A run a day, `from` to `to`, each `minutes` long at RPE 5. */
 function dailyRuns(prefix: string, from: string, to: string, minutes: number): Run[] {
@@ -44,16 +49,16 @@ describe('best sets under the load chart (PROGRAM-QUESTIONS 243)', () => {
       [set('w1', 'right', 1, 20, 8), set('w1', 'left', 1, 30, 8), set('w2', 'right', 1, 25, 8), set('w2', 'left', 1, 30, 7)],
       [],
     )
-    const view = bestSetsView({ records, row, exercise: null, injuredSide: 'right' })
+    const view = bestSetsView({ ...full, records, row, exercise: null, injuredSide: 'right' })
     expect(view.lines).toEqual(['Right (injured): 25 lb × 8 · Tuesday Dec 8 · the latest session', 'Left: 30 lb × 8 · Tuesday Dec 1 · 1 session since'])
     expect(view.note).toBe('The best finished set on each side at the setup the latest session used. A record, not a target: the program sets the load.')
     // The injured side leads whichever it is.
-    expect(bestSetsView({ records, row, exercise: null, injuredSide: 'left' }).lines[0]).toMatch(/^Left \(injured\): /)
+    expect(bestSetsView({ ...full, records, row, exercise: null, injuredSide: 'left' }).lines[0]).toMatch(/^Left \(injured\): /)
   })
 
   it('a two-leg exercise gets one line', () => {
     const records = attachChecks([workout('w1', '2026-12-01')], [set('w1', 'both', 1, 100, 12)], [])
-    const view = bestSetsView({ records, row, exercise: null, injuredSide: 'right' })
+    const view = bestSetsView({ ...full, records, row, exercise: null, injuredSide: 'right' })
     expect(view.lines).toEqual(['Best set: 100 lb × 12 · Tuesday Dec 1 · the only session so far'])
     expect(view.note).toBe('The best finished set at the setup the latest session used. A record, not a target: the program sets the load.')
   })
@@ -77,20 +82,67 @@ describe('best sets under the load chart (PROGRAM-QUESTIONS 243)', () => {
 
   it('on an assisted exercise less help is the best, and the note says so', () => {
     const records = attachChecks([workout('w1', '2026-12-01'), workout('w2', '2026-12-08')], [set('w1', 'both', 1, 60, 8), set('w2', 'both', 1, 40, 6)], [])
-    const view = bestSetsView({ records, row, exercise: { loadDirection: 'down' }, injuredSide: 'right' })
+    const view = bestSetsView({ ...full, records, row, exercise: exerciseById('assisted-pull-up'), injuredSide: 'right' })
     expect(view.lines).toEqual(['Best set: 40 lb × 6 · Tuesday Dec 8 · the latest session'])
     expect(view.note).toMatch(/The load is the assist, so less of it is the better set\.$/)
   })
 
   it('is empty with nothing finished: no line, no note', () => {
     const records = attachChecks([workout('w1', '2026-12-01')], [set('w1', 'both', 1, 100, 3, { stopped: true, stopReason: 'pain' })], [])
-    expect(bestSetsView({ records, row, exercise: null, injuredSide: 'right' })).toEqual({ lines: [], note: null })
-    expect(bestSetsView({ records: [], row, exercise: null, injuredSide: 'right' })).toEqual({ lines: [], note: null })
+    expect(bestSetsView({ ...full, records, row, exercise: null, injuredSide: 'right' })).toEqual({ lines: [], note: null })
+    expect(bestSetsView({ ...full, records: [], row, exercise: null, injuredSide: 'right' })).toEqual({ lines: [], note: null })
+  })
+
+  it('a tester’s note doesn’t say the program sets the load: they type their own, and the lines are the same log', () => {
+    const records = attachChecks([workout('w1', '2026-12-01'), workout('w2', '2026-12-08')], [set('w1', 'right', 1, 20, 8), set('w2', 'right', 1, 25, 8)], [])
+    const asFull = bestSetsView({ ...full, records, row, exercise: null, injuredSide: 'right' })
+    const asTester = bestSetsView({ mode: 'tester', slots: SLOTS, records, row, exercise: null, injuredSide: 'right' })
+    expect(asTester.lines).toEqual(asFull.lines)
+    expect(asFull.note).toBe('The best finished set on each side at the setup the latest session used. A record, not a target: the program sets the load.')
+    expect(asTester.note).toBe('The best finished set on each side at the setup the latest session used. A record, not a target.')
+    const assisted = attachChecks([workout('w1', '2026-12-01')], [set('w1', 'both', 1, 60, 8)], [])
+    expect(bestSetsView({ mode: 'tester', slots: SLOTS, records: assisted, row, exercise: exerciseById('assisted-pull-up'), injuredSide: 'right' }).note).toBe(
+      'The best finished set at the setup the latest session used. A record, not a target. The load is the assist, so less of it is the better set.',
+    )
+  })
+
+  it('says what a set was counted in: yards on the carry, minutes on the elliptical, steps on the band walk’s own slot', () => {
+    const one = (exerciseId: string, slotId: string, load: number, reps: number) =>
+      bestSetsView({ ...full, records: attachChecks([workout('w1', '2026-12-01')], [set('w1', 'both', 1, load, reps, { exerciseId, slotId })], []), row: { id: exerciseId }, exercise: exerciseById(exerciseId), injuredSide: 'right' }).lines
+    expect(one('farmers-carry', 'p1c-7', 50, 40)).toEqual(['Best set: 50 lb × 40 yd · Tuesday Dec 1 · the only session so far'])
+    expect(one('elliptical-easy', 'p1a-9', 0, 10)).toEqual(['Best set: 10 min · Tuesday Dec 1 · the only session so far'])
+    expect(one('lateral-band-walk', 'p2c-8a', 0, 12)).toEqual(['Best set: 12 steps · Tuesday Dec 1 · the only session so far'])
+    expect(bestSetWords(set('w', 'both', 1, 0, 1), null, 'steps')).toBe('1 step')
+    expect(bestSetWords(set('w', 'both', 1, 0, 1), null, 'minutes')).toBe('1 min')
+  })
+
+  it('reps on one slot and steps on another are not one best: the latest session’s kind of count is the one compared', () => {
+    const abductor = program.templates.flatMap((t) => t.slots).find((s) => s.repUnit === 'reps' && s.substitutionIds.includes('lateral-band-walk'))
+    expect(abductor).toBeDefined()
+    const walk = (workoutId: string, slotId: string, reps: number) => set(workoutId, 'both', 1, 0, reps, { exerciseId: 'lateral-band-walk', slotId })
+    const records = attachChecks([workout('w1', '2026-12-01'), workout('w2', '2026-12-08')], [walk('w1', abductor?.id ?? '', 15), walk('w2', 'p2c-8a', 12)], [])
+    expect(bestSetsView({ ...full, records, row: { id: 'lateral-band-walk' }, exercise: exerciseById('lateral-band-walk'), injuredSide: 'right' }).lines).toEqual(['Best set: 12 steps · Tuesday Dec 8 · the latest session'])
+  })
+
+  it('sessions stopped for pain since the best are sessions since: never "the only session" or "the latest"', () => {
+    const stopped = { stopped: true, stopReason: 'pain' } as const
+    const records = attachChecks(
+      [workout('w1', '2026-12-01'), workout('w2', '2026-12-04'), workout('w3', '2026-12-08')],
+      [set('w1', 'both', 1, 90, 12), set('w2', 'both', 1, 140, 6, stopped), set('w3', 'both', 1, 130, 6, stopped)],
+      [],
+    )
+    expect(bestSetsView({ ...full, records, row, exercise: null, injuredSide: 'right' }).lines).toEqual(['Best set: 90 lb × 12 · Tuesday Dec 1 · 2 sessions since'])
+    const finishedThenStopped = attachChecks(
+      [workout('w1', '2026-12-01'), workout('w2', '2026-12-04'), workout('w3', '2026-12-08')],
+      [set('w1', 'both', 1, 90, 12), set('w2', 'both', 1, 140, 10), set('w3', 'both', 1, 130, 6, stopped)],
+      [],
+    )
+    expect(bestSetsView({ ...full, records: finishedThenStopped, row, exercise: null, injuredSide: 'right' }).lines).toEqual(['Best set: 140 lb × 10 · Friday Dec 4 · 1 session since'])
   })
 
   it('never words a record as something to beat', () => {
     const records = attachChecks([workout('w1', '2026-12-01'), workout('w2', '2026-12-08')], [set('w1', 'right', 1, 20, 8), set('w2', 'right', 1, 25, 8)], [])
-    const view = bestSetsView({ records, row, exercise: null, injuredSide: 'right' })
+    const view = bestSetsView({ ...full, records, row, exercise: null, injuredSide: 'right' })
     for (const text of [view.note ?? '', ...view.lines]) expect(text).not.toMatch(/\bPR\b|personal record|beat|new best|congrat|nice|great|streak|goal|max\b/i)
   })
 })

@@ -1,15 +1,19 @@
 import { shortDateWords } from '../../rules/dateWords.ts'
+import type { EngineMode } from '../../rules/engineMode.ts'
 import type { WorkoutRecord } from '../../rules/history.ts'
 import { lastTime, type LastTime } from '../../rules/lastTime.ts'
 import { plateLoaded, plateSplit } from '../../rules/plates.ts'
-import type { Exercise, IsoDate, RepUnit, SetLog, SetSide, Workout } from '../../schema/index.ts'
+import { setUnit } from '../../rules/setUnit.ts'
+import type { Exercise, IsoDate, RepUnit, SetLog, SetSide, Slot, Workout } from '../../schema/index.ts'
 import { loadWords, showsLoad } from '../SessionRunner.helpers.ts'
 
 /*
  * What the Now card says around the set, beside the prescription (Batch G, PROGRAM-QUESTIONS 241,
- * 242): the plates for the load in the field, and what the last session logged. Words only. Both
- * are the same in full and tester mode: one is arithmetic on a typed number, the other is the log
- * read back, and neither carries a reading or a prescription.
+ * 242): the plates for the load in the field, and what the last session logged. Words only. One is
+ * arithmetic on a typed number, the other is the log read back, and neither carries a reading or a
+ * prescription. They are the same in full and tester mode but for one clause: "the rack stopped the
+ * load short" is the engine's mark that it had asked for more than the rack holds, so a tester's
+ * line leaves it out (242(h)).
  */
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
@@ -58,7 +62,21 @@ export function lastTimeFor(input: { workouts: readonly Workout[]; setLogs: read
   return lastTime(records, { exerciseId: input.exerciseId, side: input.side, before: input.before })
 }
 
-const unitWord = (set: SetLog, repUnit: RepUnit) => (set.seconds !== undefined ? ' s' : { reps: '', seconds: '', minutes: ' min', yards: ' yd', steps: ' steps' }[repUnit])
+/** A count's unit after the number; nothing for reps, which are said once after a list or not at all beside a load. */
+const unitWord = (unit: RepUnit, n: number) => ({ reps: '', seconds: ' s', minutes: ' min', yards: ' yd', steps: n === 1 ? ' step' : ' steps' })[unit]
+
+/**
+ * Which side the "Last time" line is for: the side of the set about to be done. With no set open
+ * (a slot finished or stopped, tapped in the list) the card names no side, so a slot logged a side
+ * at a time gets no line rather than one leg's numbers passing for the slot's; a slot logged as one
+ * keeps its only side. None while a set is being corrected: the card shows that set, not the next
+ * (PROGRAM-QUESTIONS 242(g)).
+ */
+export function lastTimeSide(input: { editing: boolean; stepSide: SetSide | undefined; slotSides: readonly SetSide[] }): SetSide | null {
+  if (input.editing) return null
+  if (input.stepSide !== undefined) return input.stepSide
+  return input.slotSides.length === 1 ? (input.slotSides[0] ?? null) : null
+}
 
 /** What a set was done at beyond its load: the step, the range stop, the stage. */
 function setupWords(set: SetLog, exercise: Pick<Exercise, 'stages'>): string {
@@ -73,16 +91,18 @@ function setupWords(set: SetLog, exercise: Pick<Exercise, 'stages'>): string {
 
 /**
  * The card's "Last time" line: the day, then the sets as logged, sets at one load and setup
- * grouped ("100 lb × 12, 12, 10"), a stopped set marked, and the pain that was rated. Null with no
- * earlier session.
+ * grouped ("100 lb × 12, 12, 10"), a stopped set marked, and the pain that was rated. Each set is
+ * counted in the unit of the slot it ran on (`setUnit` over program.md's `slots`), never the card's:
+ * the band walk's 15 reps on one slot are not 15 steps on another (242(i)). In full mode a session
+ * the rack capped says so; a tester's line doesn't (see the header). Null with no earlier session.
  */
-export function lastTimeLine(last: LastTime | null, exercise: Exercise, repUnit: RepUnit): string | null {
+export function lastTimeLine(last: LastTime | null, exercise: Exercise, slots: ReadonlyMap<string, Slot>, mode: EngineMode): string | null {
   if (last === null || last.sets.length === 0) return null
   const loaded = showsLoad(exercise)
-  const groups: { head: string; unit: string; items: { n: number; stopped: boolean }[] }[] = []
+  const groups: { head: string; unit: RepUnit; items: { n: number; stopped: boolean }[] }[] = []
   for (const set of last.sets) {
     const head = [loaded ? loadWords(set.load, exercise) : '', setupWords(set, exercise)].filter(Boolean).join(', ')
-    const unit = unitWord(set, repUnit)
+    const unit = setUnit(set, exercise, slots)
     const item = { n: set.seconds ?? set.reps ?? 0, stopped: set.stopped }
     const group = groups.at(-1)
     if (group && group.head === head && group.unit === unit) group.items.push(item)
@@ -91,9 +111,9 @@ export function lastTimeLine(last: LastTime | null, exercise: Exercise, repUnit:
   const stoppedMark = (stopped: boolean) => (stopped ? ' (stopped)' : '')
   const sets = groups
     .map((g) => {
-      const counts = g.items.map((i) => `${i.n}${g.unit}${stoppedMark(i.stopped)}`).join(', ')
+      const counts = g.items.map((i) => `${i.n}${unitWord(g.unit, i.n)}${stoppedMark(i.stopped)}`).join(', ')
       if (g.head !== '') return `${g.head} × ${counts}`
-      if (g.unit !== '') return counts
+      if (g.unit !== 'reps') return counts
       // Bare reps with nothing to multiply: the unit is said once after the list, or on each count when one was stopped.
       if (g.items.some((i) => i.stopped)) return g.items.map((i) => `${i.n} ${plural(i.n, 'rep', 'reps')}${stoppedMark(i.stopped)}`).join(', ')
       return `${g.items.map((i) => i.n).join(', ')} ${g.items.length === 1 ? plural(g.items[0]?.n ?? 0, 'rep', 'reps') : 'reps'}`
@@ -102,6 +122,6 @@ export function lastTimeLine(last: LastTime | null, exercise: Exercise, repUnit:
   const rated = last.sets.map((s) => s.painDuring).filter((p): p is number => p !== undefined)
   const top = rated.length > 0 ? Math.max(...rated) : null
   const pain = top === null ? '' : ` · pain ${rated.every((p) => p === top) ? top : `up to ${top}`}`
-  const capped = last.sets.some((s) => s.rackCapped === true) ? ' · the rack stopped the load short' : ''
+  const capped = mode === 'full' && last.sets.some((s) => s.rackCapped === true) ? ' · the rack stopped the load short' : ''
   return `Last time, ${shortDateWords(last.date)}: ${sets}${pain}${capped}`
 }

@@ -19,10 +19,11 @@ import { gymLocked, listedLocations, locationIdOf } from '../rules/locations.ts'
 import { loggedPain, painRewriteAllowed, type Draft } from '../rules/prefill.ts'
 import { firstOpenStepOf, nextStep, openStepForSide, restAfter, type Step } from '../rules/runOrder.ts'
 import { asksForRack, notHereSlots, skipTakesBack, swapOffer, type SwapOffer } from '../rules/runnerGym.ts'
+import { slotsById } from '../rules/setUnit.ts'
 import { warmUpParts } from '../rules/warmUp.ts'
 import type { IsoDate, Location, SessionTemplate, SetLog, SetSide, Settings, StopReason, Workout } from '../schema/index.ts'
 import { ActiveCard } from './session/ActiveCard.tsx'
-import { lastTimeFor, lastTimeLine } from './session/CardContext.helpers.ts'
+import { lastTimeFor, lastTimeLine, lastTimeSide } from './session/CardContext.helpers.ts'
 import { DoneBar } from './session/DoneBar.tsx'
 import { EndPanel, FinishPanel } from './session/EndPanels.tsx'
 import { GymLine } from './session/GymLine.tsx'
@@ -82,6 +83,8 @@ import { shortDateWords } from './Today.helpers.ts'
 const COOL_DOWN_MS = 800
 const SHOW_GO_FOR_SECONDS = 300
 const ITEMS = PROGRAM.equipment
+/** program.md's slots by id: what an earlier set was counted in is its own slot's (the "Last time" line, PROGRAM-QUESTIONS 242(i)). */
+const WRITTEN_SLOTS = slotsById(PROGRAM.templates)
 /** The items in the bag (`carried`): Settings' kit at every gym, never a mark at one (PROGRAM-QUESTIONS 75). */
 const CARRIED = ITEMS.filter((item) => item.carried).map((item) => item.id)
 const nameOf = (exerciseId: string) => exerciseById(exerciseId).name
@@ -626,11 +629,11 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
         late,
       })
     : null
-  // What the last session logged for the exercise and side on the card (Batch G, display only): the log read back, in both modes.
-  const lastSide = activeSlot ? (editing?.side ?? activeStep?.side ?? sideSets(activeSlot)[0]?.side) : undefined
+  // What the last session logged for the exercise and the side of the set about to be done (Batch G, display only): the log read back, in both modes.
+  const lastSide = activeSlot ? lastTimeSide({ editing: editing !== null, stepSide: activeStep?.side, slotSides: sideSets(activeSlot).map((p) => p.side) }) : null
   const lastLine =
     activeModel && lastSide
-      ? lastTimeLine(lastTimeFor({ workouts: history.workouts, setLogs: history.setLogs, exerciseId: activeModel.exercise.id, side: lastSide, before: workout.date }), activeModel.exercise, activeModel.repUnit)
+      ? lastTimeLine(lastTimeFor({ workouts: history.workouts, setLogs: history.setLogs, exerciseId: activeModel.exercise.id, side: lastSide, before: workout.date }), activeModel.exercise, WRITTEN_SLOTS, mode)
       : null
 
   return (

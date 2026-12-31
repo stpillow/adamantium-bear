@@ -13,26 +13,31 @@ import type { WorkoutRecord } from './history.ts'
  * fitted on, so a number would look exact and be wrong.
  *
  * Like for like only (as symmetry's `unlike`, PROGRAM-QUESTIONS 112): a step height, a range stop
- * or a stage is part of how hard a set was, and loads don't carry it. So the best is taken among
- * the sets at the side's current setup, the one its latest session ended on, and no order between
- * setups is assumed.
+ * or a stage is part of how hard a set was, and loads don't carry it; nor is a count of steps or
+ * seconds a count of reps. So the best is taken among the sets at the side's current setup, the one
+ * its latest session ended on, counted the way that set was counted, and no order between setups is
+ * assumed.
+ *
+ * How long it has stood is counted in every session that logged the side since, whatever the setup
+ * and whether or not a set was finished: a session stopped for pain is a session that came after,
+ * and leaving it out would let the line call an old best "the latest session" (243(i)).
  */
 
 const happened = (r: WorkoutRecord) => r.workout.status === 'finished' || r.workout.status === 'abandoned'
 
 const count = (s: SetLog) => s.reps ?? s.seconds ?? 0
 
-/** What makes two sets like for like beyond load and count: the step, the range stop and the stage. */
-const setupOf = (s: SetLog) => `${s.heightIn ?? ''}|${s.rangeStopDeg ?? ''}|${s.stage ?? ''}`
+/** What a set's count is in when the caller doesn't say: seconds or reps, as the set stores it. */
+const storedUnit = (s: SetLog) => (s.seconds !== undefined ? 'seconds' : 'reps')
 
 export interface BestSet {
   side: SetSide
   /** The day the best set was done. */
   date: IsoDate
   set: SetLog
-  /** Sessions that finished a set on this side at this setup, the best one's own included. */
+  /** Sessions that logged this side of the exercise at all, the best one's own included: any setup, and a session whose sets were all stopped. */
   sessions: number
-  /** Of those, the ones dated after the best set's. 0: the latest session holds the best. */
+  /** Of those, the ones that came after the best set's own, a later one the same day included. 0: the latest session holds the best. */
   since: number
 }
 
@@ -41,9 +46,12 @@ export interface BestSet {
  * ended-early sessions only; a stopped set is not a finished set and never a best. Heaviest load
  * first (lightest, for an assisted exercise, where less help is harder: `loadDirection` 'down'),
  * then the most reps or seconds; a tie goes to the earlier day, the day it was first done. A side
- * with no finished set at its current setup has no entry.
+ * with no finished set at its current setup has no entry. `unitOf` says what a set's count is in
+ * (src/rules' `setUnit`), so 12 steps are never set against 15 reps; without it, seconds or reps as stored.
  */
-export function bestSets(records: readonly WorkoutRecord[], exerciseId: string, loadDirection: 'up' | 'down' = 'up'): BestSet[] {
+export function bestSets(records: readonly WorkoutRecord[], exerciseId: string, loadDirection: 'up' | 'down' = 'up', unitOf: (set: SetLog) => string = storedUnit): BestSet[] {
+  /** What makes two sets like for like beyond load and count: the step, the range stop, the stage, and what the count is in. */
+  const setupOf = (s: SetLog) => `${s.heightIn ?? ''}|${s.rangeStopDeg ?? ''}|${s.stage ?? ''}|${unitOf(s)}`
   const sessions = records
     .filter(happened)
     .map((r) => ({ date: r.workout.date, startedAt: r.workout.startedAt ?? '', sets: r.sets.filter((s) => s.exerciseId === exerciseId) }))
@@ -60,13 +68,14 @@ export function bestSets(records: readonly WorkoutRecord[], exerciseId: string, 
     const latest = own.at(-1)?.sets.at(-1)
     if (!latest) continue
     const setup = setupOf(latest)
-    const alike = own.map((r) => ({ date: r.date, sets: r.sets.filter((s) => !s.stopped && setupOf(s) === setup) })).filter((r) => r.sets.length > 0)
-    let best: { date: IsoDate; set: SetLog } | null = null
+    let best: { at: number; date: IsoDate; set: SetLog } | null = null
     // Oldest first and only a strictly better set replaces, so a tie keeps the day it was first done.
-    for (const session of alike) for (const s of session.sets) if (best === null || better(s, best.set)) best = { date: session.date, set: s }
+    for (const [at, session] of own.entries()) {
+      for (const s of session.sets) if (!s.stopped && setupOf(s) === setup && (best === null || better(s, best.set))) best = { at, date: session.date, set: s }
+    }
     if (best === null) continue
-    const bestDate = best.date
-    bests.push({ side, date: bestDate, set: best.set, sessions: alike.length, since: alike.filter((r) => r.date > bestDate).length })
+    // `own` is in the order the sessions happened (the day, then when each started), so what follows the best's own session came after it.
+    bests.push({ side, date: best.date, set: best.set, sessions: own.length, since: own.length - 1 - best.at })
   }
   return bests
 }

@@ -76,6 +76,7 @@ import * as progress from './progress.ts'
 import * as reading from './reading.ts'
 import * as redFlags from './redFlags.ts'
 import * as runnerGym from './runnerGym.ts'
+import { slotsById } from './setUnit.ts'
 import * as slotExercise from './slotExercise.ts'
 import * as unilateral from './unilateral.ts'
 import * as warmUpRamp from './warmUpRamp.ts'
@@ -402,6 +403,8 @@ const lateCheckRecord: MorningCheck = { id: 'mc-2026-12-06', date: '2026-12-06',
 const exempt: unknown[] = []
 /** How many lines Batch G's helpers gave the run, so a run that reached none of them can't pass for one that did. */
 const batchG = { lastTime: 0, plates: 0, bests: 0 }
+/** program.md's slots by id, as the runner and Progress hand them to those helpers. */
+const writtenSlots = slotsById(PROGRAM.templates)
 
 function runTesterMode(): unknown[] {
   const out: unknown[] = []
@@ -433,11 +436,11 @@ function runTesterMode(): unknown[] {
     for (const row of progressed.exercises) {
       const picked = exerciseView({ records: progressed.records, setLogs: richHistory.setLogs, row, injuredSide: settings.injuredSide, catalog: PROGRAM.exercises })
       // Batch G: the picked exercise's best finished sets, as Progress asks for them (PROGRAM-QUESTIONS 243).
-      const bests = bestSetsView({ records: progressed.records, row, exercise: picked.exercise, injuredSide: settings.injuredSide })
+      const bests = bestSetsView({ mode: MODE, records: progressed.records, row, exercise: picked.exercise, injuredSide: settings.injuredSide, slots: writtenSlots })
       batchG.bests += bests.lines.length
       push(picked, bests)
     }
-    // Built and tested but on no screen yet (244j); run here so the day it is shown it is already held to the tester's words.
+    // Built and tested but on no screen yet (PROGRAM-QUESTIONS 244(j)); run here so the day it is shown it is already held to the tester's words.
     push(fitnessFormView({ records: progressed.records, runs: richHistory.runs, today: RICH_TODAY }))
 
     // The morning check.
@@ -475,7 +478,7 @@ function runTesterMode(): unknown[] {
             // Batch G, the two lines the Now card adds (PROGRAM-QUESTIONS 241, 242): the log read back, and arithmetic on the typed load.
             if (model) {
               for (const side of ['left', 'right', 'both'] as const) {
-                const line = lastTimeLine(lastTimeFor({ workouts: richHistory.workouts, setLogs: richHistory.setLogs, exerciseId: model.exercise.id, side, before: workout.date }), model.exercise, model.repUnit)
+                const line = lastTimeLine(lastTimeFor({ workouts: richHistory.workouts, setLogs: richHistory.setLogs, exerciseId: model.exercise.id, side, before: workout.date }), model.exercise, writtenSlots, MODE)
                 if (line !== null) batchG.lastTime += 1
                 push(line)
               }
@@ -591,7 +594,8 @@ function strings(value: unknown, seen = new Set<unknown>()): string[] {
 const PROGRAM_WORDS: readonly string[] = [...new Set(strings(PROGRAM))].filter((s) => s.length >= 8).sort((a, b) => b.length - a.length)
 const withoutProgramWords = (text: string) => PROGRAM_WORDS.reduce((t, w) => (t.includes(w) ? t.split(w).join(' ') : t), text)
 
-const READING_WORDS = /\bclean\b|\bhold\b|\bback[ -]off\b|ortho or PT|progression|suspended|Stop\.|prescri|engine|whole knee|budget|warm-up set|suggest|\breads?\b(?!-only)|paus/i
+// "rack stopped", "rack-capped": the engine's mark that it had asked for more than the rack holds, which a tester's log can carry from a phone that once ran in full mode (Batch G's review, PROGRAM-QUESTIONS 242(h)).
+const READING_WORDS = /\bclean\b|\bhold\b|\bback[ -]off\b|ortho or PT|progression|suspended|Stop\.|prescri|engine|whole knee|budget|warm-up set|suggest|\breads?\b(?!-only)|paus|rack stopped|rack-capped/i
 
 describe('(c) tester outputs carry no engine answer, in shape or in words', () => {
   it('self-test: the walk finds a reading, a stop and a capped target, and lets an empty field through', () => {

@@ -465,7 +465,11 @@ export function weeklyTrainingLoads(entries: readonly TrainingLoadEntry[], start
  *
  * - The zero seed is bias-corrected (`smoothedLoad`), as the warning's is. Seeded at zero and left
  *   alone, fitness is still catching up for months, so a steady program reads fatigue above fitness
- *   by construction; corrected, steady training reads level from the first day it shows.
+ *   by construction; corrected, the same load every day reads level from the first day it shows.
+ *   A real week is not the same every day. Three sessions a week with rest days between swing the
+ *   7-day rate against the 42-day one by more than a tenth, so on a program that hasn't changed the
+ *   word reads below on Monday morning and above on Saturday's (the test pins it; found in Batch G's
+ *   review, PROGRAM-QUESTIONS 244(j)). That is one reason this is on no screen yet.
  * - Each is printed as a week at that rate (× 7), not a day's, so the numbers sit on the same scale
  *   as the weekly columns and the warning beside them.
  *

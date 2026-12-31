@@ -10,6 +10,7 @@ import { NumberField } from '../components/NumberField.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useHistory, useHrSettings, useKoosEntries, useSettings, useVo2Readings } from '../db/hooks.ts'
 import { deleteVo2Reading, saveVo2Reading, type History } from '../db/repo.ts'
+import { slotsById } from '../rules/setUnit.ts'
 import type { IsoDate, KoosEntry, Settings, Vo2Reading } from '../schema/index.ts'
 import {
   LIST_LIMIT,
@@ -46,6 +47,8 @@ import { SymmetryChart } from './progress/SymmetryChart.tsx'
 import { TrainingLoadChart } from './progress/TrainingLoadChart.tsx'
 
 const TITLE = 'Progress'
+/** program.md's slots by id: a best set is worded in what its own slot counts (PROGRAM-QUESTIONS 243(j)). */
+const WRITTEN_SLOTS = slotsById(PROGRAM.templates)
 const HEADING = 'font-sans text-h3 font-medium text-on-dark'
 const SECTION = 'flex flex-col gap-3'
 
@@ -103,10 +106,10 @@ function ProgressBody({ today, settings, history, vo2Readings, koosEntries }: { 
   )
 
   // Batch G, display only and the same in either mode: the picked exercise's best finished sets. Its fitness, fatigue and form
-  // (`fitnessFormView`) is built and tested but not shown: a second contested reading of the load waits for its critiques (PROGRAM-QUESTIONS 244j).
+  // (`fitnessFormView`) is built and tested but not shown: a second contested reading of the load waits for its critiques (PROGRAM-QUESTIONS 244(j)).
   const bests = useMemo(
-    () => (row && exercise ? bestSetsView({ records: view.records, row, exercise: exercise.exercise, injuredSide: settings.injuredSide }) : null),
-    [row, exercise, view.records, settings.injuredSide],
+    () => (row && exercise ? bestSetsView({ mode, records: view.records, row, exercise: exercise.exercise, injuredSide: settings.injuredSide, slots: WRITTEN_SLOTS }) : null),
+    [mode, row, exercise, view.records, settings.injuredSide],
   )
 
   const pick = (id: string) => {
