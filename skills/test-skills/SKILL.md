@@ -1,6 +1,6 @@
 ---
 name: test-skills
-description: "Run the TDD regression suite against the presales skills library — each skill's bench scenario runs in an isolated subagent, a blind judge scores the response against the bench checks, and results are reported as a pass/fail matrix with evidence. Use when the user says 'test the skills', 'run the bench', 'run bench [N]', 'regression test', or after tailoring changes to any skill."
+description: "Run the TDD regression suite for this presales skills library. Only for a checkout that contains test-bench/bench-*-tests.md. Each skill's bench scenario runs in an isolated subagent, a blind judge scores the response against the bench checks, and results are reported as a pass/fail matrix with evidence. Use when the user says 'test the skills', 'run the bench', 'run bench [N]', or 'run the skills regression test'. Do NOT use for an app's own unit or end-to-end tests."
 ---
 
 # Skill Test Runner
@@ -12,6 +12,8 @@ You are the test harness for this skills library. The test definitions live in `
 ## Process
 
 ### Step 1: Load the Suite
+If the working directory has no `test-bench/bench-*-tests.md`, stop and say: "The skills bench only runs from a checkout of the skills library." Do not search for it elsewhere.
+
 Read the requested bench file (default: all `test-bench/bench-*-tests.md` files). Confirm which skills are in scope. If a skill named in the bench no longer exists in `skills/`, report it as SKIPPED, not failed.
 
 ### Step 2: Run Each Skill (isolated runner agents)
@@ -44,13 +46,16 @@ Produce a results report:
 **Suggested fix:** [one line — what in SKILL.md would close this gap]
 ```
 
-Save the report to `test-bench/results/bench-<N>-<YYYY-MM-DD>.md`, commit, and push. If a previous result file exists for the same bench, lead the report with the delta (what flipped pass→fail or fail→pass since last run).
+Save the report to `test-bench/results/bench-<N>-<YYYY-MM-DD>.md`. Do not commit yet. Step 5 asks. If a previous result file exists for the same bench, lead the report with the delta (what flipped pass→fail or fail→pass since last run).
 
 ### Step 5: Report to the User
 Summarize: overall pass rate, what failed and why (in plain language), the delta since last run, and which failures look like skill defects vs. judge noise. Recommend the top 1-3 tailoring fixes.
 
+Then name the results file and the branch that is checked out, and ask: "Commit this results file to [branch]?" Commit only after a yes, and only that file. Do not push unless the user asks for a push. In an unattended run, leave the file uncommitted and say so.
+
 ## Guardrails
 
+- **No commit or push without a yes.** The branch may have an open pull request.
 - **Never grade your own run.** Runner and judge are always separate agents. The orchestrating session writes neither responses nor verdicts.
 - **The checklist is frozen during a run.** If a check seems wrong or outdated, finish the run against the checklist as written, then flag the check for revision — never edit tests mid-run to make them pass.
 - **Quote or it didn't happen.** Every PASS needs evidence quoted from the response. A judge that can't quote evidence returns FAIL.
