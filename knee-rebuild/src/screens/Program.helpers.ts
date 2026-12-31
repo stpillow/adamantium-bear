@@ -133,6 +133,22 @@ export function phaseScreen(settings: Settings, today: IsoDate, overrides: reado
   }
 }
 
+export interface SessionJump {
+  targetId: string
+  heading: string
+  count: string
+}
+
+/** The id a session's heading carries, for the jump. */
+export function sessionTargetId(templateId: string): string {
+  return `phase-${templateId}`
+}
+
+/** The jump buttons above the sessions: one a session, with how many slots run this week. */
+export function sessionJumps(sessions: readonly SessionSection[]): SessionJump[] {
+  return sessions.map((s) => ({ targetId: sessionTargetId(s.templateId), heading: s.heading, count: `${s.rows.length} ${s.rows.length === 1 ? 'slot' : 'slots'}` }))
+}
+
 /** "Edited Nov 16: your cues, program.md’s substitutions.": which lists are Shawn's, and since when; null when neither is. */
 export function editedDetail(edited: Edited, editedOn: IsoDate): string | null {
   if (!edited.cues && !edited.substitutions) return null
@@ -204,6 +220,11 @@ export function removedWords(kind: 'cue' | 'substitution', text: string): string
   return kind === 'cue' ? `Removed the cue “${text}”.` : `Removed ${text} from the substitutions.`
 }
 
+/** What Remove on an added exercise says, beside its Put it back (`heading` is "Session A"). */
+export function removedAddedWords(name: string, heading: string): string {
+  return `Removed ${name} from ${heading}.`
+}
+
 /** A pattern's name in words: "Single-leg", "Hip". */
 export function patternWords(pattern: string): string {
   return `${pattern.charAt(0).toUpperCase()}${pattern.slice(1)}`
@@ -231,6 +252,17 @@ export function addSections(slot: Slot, edit: SlotEdit, catalog: readonly Exerci
     others: patterns.map((p) => ({ heading: patternWords(p), exercises: others.filter((e) => e.pattern === p) })),
     otherCount: others.length,
   }
+}
+
+/** Add's offer while the catalog is open: `addSections`, with what was added this visit still in its place, so nothing below a tapped row moves up. */
+export function catalogSections(slot: Slot, edit: SlotEdit, catalog: readonly Exercise[], addedHere: readonly string[]): ReturnType<typeof addSections> {
+  return addSections(slot, { ...edit, substitutionIds: edit.substitutionIds.filter((id) => !addedHere.includes(id)) }, catalog)
+}
+
+/** "Added Wall sit. It is number 4 in the order."; null when it is not on the list. */
+export function addedHereWords(name: string, substitutionIds: readonly string[], id: string): string | null {
+  const at = substitutionIds.indexOf(id)
+  return at < 0 ? null : `Added ${name}. It is number ${at + 1} in the order.`
 }
 
 /**

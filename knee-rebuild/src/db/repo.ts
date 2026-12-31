@@ -19,6 +19,7 @@ import {
 import { addedSlotProblem, carryForward, phaseExerciseIds, type CarryForward } from '../rules/addedSlots.ts'
 import { cleanWindow } from '../rules/fitWindow.ts'
 import { overrideProblems } from '../rules/overrides.ts'
+import { bringBackProblem } from '../rules/whereYouTrain.ts'
 import { declareProblem, endProblem, endedEarly, extendProblem, extended, newDownPeriod, resumeProblem, resumed } from '../rules/downPeriod.ts'
 import { onboardingState, type OnboardingState, type StoredFacts } from '../rules/onboarding.ts'
 import { preAccountsLog } from '../rules/engineMode.ts'
@@ -505,6 +506,31 @@ export async function archiveLocation(id: string): Promise<{ activeMovedHome: bo
     const active = activeAfterArchive(settings.activeLocationId, id)
     if (active !== settings.activeLocationId) await saveSettings({ ...settings, activeLocationId: active })
     return { activeMovedHome: active !== settings.activeLocationId }
+  })
+}
+
+/**
+ * Brings an archived gym back with everything it had, refusing one whose name a listed gym has taken
+ * (`bringBackProblem`). `makeActive` also makes it the active gym, in the same transaction: Undo right
+ * after archiving the active gym. A gym that is not archived is left as it is.
+ */
+export async function unarchiveLocation(id: string, options: { makeActive?: boolean } = {}): Promise<Location> {
+  return db.transaction('rw', db.settings, db.locations, async () => {
+    const locations = await getLocations()
+    const gym = locations.find((l) => l.id === id)
+    if (!gym) throw new Error(`no location ${id}`)
+    let back = gym
+    if (gym.archived) {
+      const problem = bringBackProblem(gym, locations)
+      if (problem) throw new Error(problem)
+      back = await editLocation(id, (l) => ({ ...l, archived: false }))
+    }
+    if (options.makeActive) {
+      const settings = await getSettings()
+      if (!settings) throw new Error('no settings row')
+      await saveSettings({ ...settings, activeLocationId: id })
+    }
+    return back
   })
 }
 

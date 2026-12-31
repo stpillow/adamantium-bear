@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Button } from '../../components/Button.tsx'
 
 /** Short labels in Plex Mono, as the other screens set them. */
 export const LABEL = 'font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted'
@@ -33,6 +34,36 @@ export function RowButton({ children, className = '', ...rest }: ButtonHTMLAttri
       {children}
     </button>
   )
+}
+
+/**
+ * What was just removed and Put it back, standing in the list where the removed row stood, so it is
+ * under the thumb that tapped Remove; brought into view (`bringIntoView` counts removals) should the
+ * list have moved.
+ */
+export function PutBack({ words, bringIntoView, onPutBack, disabled }: { words: string; bringIntoView: number; onPutBack: () => void; disabled?: boolean }) {
+  const ref = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (bringIntoView > 0) ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [bringIntoView])
+  return (
+    <li ref={ref} className="flex flex-col gap-2 border-l border-on-dark-faint pl-3">
+      <p role="status" className="text-body text-on-dark wrap-anywhere">
+        {words}
+      </p>
+      <Button wide disabled={disabled} onClick={onPutBack}>
+        Put it back
+      </Button>
+    </li>
+  )
+}
+
+/** Hash routes own the URL's fragment, so a jump scrolls and moves focus instead of following an #anchor. */
+export function jumpTo(id: string): void {
+  const target = document.getElementById(id)
+  if (!target) return
+  target.scrollIntoView({ block: 'start' })
+  target.focus({ preventScroll: true })
 }
 
 /** One of several choices: the chosen one says so with a mark and a word, never by color alone. */

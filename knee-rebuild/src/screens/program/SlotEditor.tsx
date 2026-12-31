@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { PROGRAM } from '../../app/session.ts'
 import { Button } from '../../components/Button.tsx'
 import { clearProgramOverride, saveProgramOverride } from '../../db/repo.ts'
@@ -9,17 +9,19 @@ import {
   overrideFor,
   removeItem,
   replaceItem,
+  rewordOnLeave,
   sameEdit,
   withCueAdded,
   withPutBack,
   withSubstitutionAdded,
+  type CueTyped,
   type SlotEdit,
 } from '../../rules/overrides.ts'
 import type { IsoDate, ProgramOverride, Slot } from '../../schema/index.ts'
 import { failedWords } from '../Locations.helpers.ts'
-import { RESET_ASK, SUBSTITUTION_ORDER_NOTE, addSections, cueCountWords, editorView, exerciseName, removedWords } from '../Program.helpers.ts'
-import type { Removed } from './drafts.ts'
-import { Group, LABEL, Note, Problem, RowButton, useFlash } from './parts.tsx'
+import { RESET_ASK, SUBSTITUTION_ORDER_NOTE, addedHereWords, catalogSections, cueCountWords, editorView, exerciseName, removedWords } from '../Program.helpers.ts'
+import { keepSlotDraft, type Removed } from './drafts.ts'
+import { Group, LABEL, Note, Problem, PutBack, RowButton, useFlash } from './parts.tsx'
 
 type Part = 'cues' | 'substitutions' | 'reset'
 
@@ -80,8 +82,9 @@ export function SlotEditor({
   const [problem, setProblem] = useState<{ part: Part; text: string } | null>(null)
   // Counts this visit's removals, so the one just made is brought into view, never one the slot kept from before.
   const [removals, setRemovals] = useState(0)
-  const [added, setAdded] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
+  // A reword still in its field: saved if the editor goes before the field is left (the back gesture).
+  const typing = useRef<CueTyped | null>(null)
 
   // The stored lists win once no write is in flight: an edit saved, reset, or made elsewhere.
   useEffect(() => {
@@ -121,7 +124,6 @@ export function SlotEditor({
     const value = list[index]
     if (value === undefined) return
     const next = kind === 'cue' ? { ...latest.current, cues: removeItem(list, index) } : { ...latest.current, substitutionIds: removeItem(list, index) }
-    setAdded(null)
     if (await write(kind === 'cue' ? 'cues' : 'substitutions', next)) {
       onRemoved({ kind, index, value, words: removedWords(kind, kind === 'cue' ? value : exerciseName(value)) })
       setRemovals((n) => n + 1)
@@ -136,9 +138,9 @@ export function SlotEditor({
   }
 
   const reset = async () => {
+    typing.current = null
     setProblem(null)
     onRemoved(null)
-    setAdded(null)
     pending.current += 1
     try {
       await clearProgramOverride(slot.id)
@@ -157,14 +159,30 @@ export function SlotEditor({
     }
   }
 
+  // Flushed once, from here and never from a row: a row unmounts on every save, move, remove and reset.
+  const leave = useRef<() => void>(() => {})
+  leave.current = () => {
+    const typed = typing.current
+    typing.current = null
+    if (!typed) return
+    const say = (text: string) => {
+      onStanding(text)
+      // The card may be gone with the screen: kept here too, so the slot says it when it is next shown.
+      keepSlotDraft(slot.id, 'standing', text)
+    }
+    const left = rewordOnLeave(latest.current, typed)
+    if (left.kind === 'refused') say(`${left.problem} Cue ${typed.index + 1} is kept as it was until it fits.`)
+    else if (left.kind === 'save') void saveSlotEdit(slot, left.edit, today).catch((e: unknown) => say(editFailedWords('That edit', e)))
+  }
+  useEffect(() => () => leave.current(), [])
+
   const problemFor = (part: Part) => (problem?.part === part ? <Problem>{problem.text}</Problem> : null)
   const isEdited = view.edited.cues || view.edited.substitutions
-  const sections = addSections(slot, draft, PROGRAM.exercises)
   /** A list's rows with the removed one's Put it back standing where it stood. */
   const withRemoved = (kind: Removed['kind'], rows: ReactNode[]): ReactNode[] => {
     if (removed?.kind !== kind) return rows
     const at = Math.min(removed.index, rows.length)
-    return [...rows.slice(0, at), <PutBack key="removed" removed={removed} bringIntoView={removals} onPutBack={() => void putBack()} />, ...rows.slice(at)]
+    return [...rows.slice(0, at), <PutBack key="removed" words={removed.words} bringIntoView={removals} onPutBack={() => void putBack()} />, ...rows.slice(at)]
   }
   const cueRows = draft.cues.map((cue, i) => (
     <CueRow
@@ -176,6 +194,9 @@ export function SlotEditor({
       onMove={(by) => void write('cues', { ...latest.current, cues: moveItem(latest.current.cues, i, by) })}
       onRemove={() => void remove('cue', i)}
       onRefusal={onStanding}
+      onTyping={(text) => {
+        typing.current = text === null ? null : { index: i, was: cue, text }
+      }}
     />
   ))
   const substitutionRows = draft.substitutionIds.map((id, i) => {
@@ -224,17 +245,14 @@ export function SlotEditor({
           {withRemoved('substitution', substitutionRows)}
         </ol>
         <Note>{SUBSTITUTION_ORDER_NOTE}</Note>
-        {added ? (
-          <p role="status" className="text-body text-on-dark wrap-anywhere">
-            {added}
-          </p>
-        ) : null}
         <AddSubstitution
-          sections={sections}
-          onAdd={async (id) => {
+          slot={slot}
+          edit={draft}
+          onAdd={(id) => {
             onRemoved(null)
-            if (await write('substitutions', withSubstitutionAdded(slot, latest.current, id))) setAdded(`Added ${exerciseName(id)} at the end of the substitutions.`)
+            return write('substitutions', withSubstitutionAdded(slot, latest.current, id))
           }}
+          onUndo={(id) => write('substitutions', { ...latest.current, substitutionIds: removeItem(latest.current.substitutionIds, latest.current.substitutionIds.indexOf(id)) })}
         />
         {problemFor('substitutions')}
         {view.writtenSubstitutions ? <Written heading="program.md’s order" items={view.writtenSubstitutions} empty="program.md writes no substitutions for this slot." /> : null}
@@ -267,28 +285,6 @@ export function SlotEditor({
   )
 }
 
-/**
- * What was just removed and Put it back, standing in the list where the removed row stood, so it is
- * under the thumb that tapped Remove; brought into view (`bringIntoView` counts removals) should the
- * list have moved.
- */
-function PutBack({ removed, bringIntoView, onPutBack }: { removed: Removed; bringIntoView: number; onPutBack: () => void }) {
-  const ref = useRef<HTMLLIElement>(null)
-  useEffect(() => {
-    if (bringIntoView > 0) ref.current?.scrollIntoView({ block: 'nearest' })
-  }, [bringIntoView])
-  return (
-    <li ref={ref} className="flex flex-col gap-2 border-l border-on-dark-faint pl-3">
-      <p role="status" className="text-body text-on-dark wrap-anywhere">
-        {removed.words}
-      </p>
-      <Button wide onClick={onPutBack}>
-        Put it back
-      </Button>
-    </li>
-  )
-}
-
 /** One cue: reworded in place (saved when the field is left or Return is pressed), moved, or removed. */
 function CueRow({
   index,
@@ -298,6 +294,7 @@ function CueRow({
   onMove,
   onRemove,
   onRefusal,
+  onTyping,
 }: {
   index: number
   count: number
@@ -306,6 +303,7 @@ function CueRow({
   onMove: (by: -1 | 1) => void
   onRemove: () => void
   onRefusal: (sentence: string | null) => void
+  onTyping: (text: string | null) => void
 }) {
   const id = useId()
   const [text, setText] = useState(cue)
@@ -316,6 +314,7 @@ function CueRow({
     onRefusal(sentence)
   }
   const commit = () => {
+    onTyping(null)
     if (cleanCue(text) === cue) {
       setText(cue)
       setRefusal(null)
@@ -342,6 +341,7 @@ function CueRow({
         enterKeyHint="done"
         onChange={(e) => {
           setText(e.target.value)
+          onTyping(e.target.value)
           setRefusal(null)
         }}
         onBlur={commit}
@@ -445,16 +445,51 @@ function AddCue({
   )
 }
 
-/** Add from the catalog: the slot's own pattern open, every other exercise behind one tap. Never a new exercise. */
-function AddSubstitution({ sections, onAdd }: { sections: ReturnType<typeof addSections>; onAdd: (id: string) => Promise<void> }) {
+/**
+ * Add from the catalog: the slot's own pattern open, every other exercise behind one tap. Never a new
+ * exercise. A row just added stays where it was tapped, as words and Undo, until the catalog closes,
+ * and the page is scrolled by what the new row above pushed it, so it doesn't move under the thumb.
+ */
+function AddSubstitution({
+  slot,
+  edit,
+  onAdd,
+  onUndo,
+}: {
+  slot: Slot
+  edit: SlotEdit
+  onAdd: (id: string) => Promise<boolean>
+  onUndo: (id: string) => Promise<boolean>
+}) {
   const [open, setOpen] = useState(false)
   const [all, setAll] = useState(false)
   const [busy, setBusy] = useState(false)
-  const add = async (id: string) => {
+  const [addedHere, setAddedHere] = useState<string[]>([])
+  const [failed, setFailed] = useState<{ id: string; words: string } | null>(null)
+  const anchor = useRef<{ el: Element; top: number } | null>(null)
+
+  // As SlotCard does for its Edit button: what the list above gained or lost is scrolled away.
+  useLayoutEffect(() => {
+    const held = anchor.current
+    if (!held) return
+    anchor.current = null
+    const moved = held.el.getBoundingClientRect().top - held.top
+    if (Math.abs(moved) >= 1) window.scrollBy(0, moved)
+  }, [edit.substitutionIds])
+
+  const change = async (id: string, name: string, el: Element | null, action: 'add' | 'undo') => {
+    anchor.current = el ? { el, top: el.getBoundingClientRect().top } : null
+    setFailed(null)
     setBusy(true)
-    await onAdd(id)
+    // In the same tick as the write, so the row never leaves the list.
+    if (action === 'add') setAddedHere((ids) => (ids.includes(id) ? ids : [...ids, id]))
+    const ok = await (action === 'add' ? onAdd(id) : onUndo(id))
+    if (action === 'undo' ? ok : !ok) setAddedHere((ids) => ids.filter((other) => other !== id))
+    if (!ok) setFailed({ id, words: `${action === 'add' ? `Adding ${name}` : `Taking ${name} off`} did not save. The reason is under the catalog.` })
     setBusy(false)
+    anchor.current = null
   }
+
   if (!open) {
     return (
       <Button wide aria-expanded={false} onClick={() => setOpen(true)}>
@@ -462,20 +497,42 @@ function AddSubstitution({ sections, onAdd }: { sections: ReturnType<typeof addS
       </Button>
     )
   }
+  const sections = catalogSections(slot, edit, PROGRAM.exercises, addedHere)
   const pick = (exercises: { id: string; name: string }[]) => (
     <ul className="flex flex-col gap-2">
-      {exercises.map((e) => (
-        <li key={e.id}>
-          <Button wide className="text-left wrap-anywhere" disabled={busy} aria-label={`Add ${e.name}`} onClick={() => void add(e.id)}>
-            {e.name}
-          </Button>
-        </li>
-      ))}
+      {exercises.map((e) => {
+        const words = addedHere.includes(e.id) ? addedHereWords(e.name, edit.substitutionIds, e.id) : null
+        return (
+          <li key={e.id} className="flex flex-col gap-2">
+            {words ? (
+              <>
+                {/* The words take the tapped button's place, so a double tap lands on them, not on Undo. */}
+                <p role="status" className="tap flex items-center py-3 text-body text-on-dark wrap-anywhere">
+                  {words}
+                </p>
+                <Button wide disabled={busy} aria-label={`Undo adding ${e.name}`} onClick={(event) => void change(e.id, e.name, event.currentTarget.closest('li'), 'undo')}>
+                  Undo
+                </Button>
+              </>
+            ) : (
+              <Button wide className="text-left wrap-anywhere" disabled={busy} aria-label={`Add ${e.name}`} onClick={(event) => void change(e.id, e.name, event.currentTarget.closest('li'), 'add')}>
+                {e.name}
+              </Button>
+            )}
+            {failed?.id === e.id ? <Problem>{failed.words}</Problem> : null}
+          </li>
+        )
+      })}
     </ul>
   )
+  const close = () => {
+    setOpen(false)
+    setAddedHere([])
+    setFailed(null)
+  }
   return (
     <div className="flex flex-col gap-3">
-      <Button variant="quiet" wide aria-expanded onClick={() => setOpen(false)}>
+      <Button variant="quiet" wide aria-expanded onClick={close}>
         Close the catalog
       </Button>
       <h5 className={LABEL}>{sections.same.heading}</h5>

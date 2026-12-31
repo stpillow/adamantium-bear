@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { EMPTY_DRAFT, forgetSlotDrafts, keepSlotDraft, slotDraft } from './drafts.ts'
+import { EMPTY_DRAFT, forgetSlotDrafts, keepRemovedAdded, keepSlotDraft, removedAddedDraft, slotDraft } from './drafts.ts'
 
 describe('slot drafts: what a slot card holds between visits', () => {
   beforeEach(() => forgetSlotDrafts())
@@ -31,5 +31,17 @@ describe('slot drafts: what a slot card holds between visits', () => {
     keepSlotDraft('p1a-2', 'newCue', 'y')
     forgetSlotDrafts()
     expect(slotDraft('p1a-2')).toEqual(EMPTY_DRAFT)
+  })
+
+  it('keeps the last added exercise taken off a session, per session, until it is let go or everything is replaced', () => {
+    const removed = { row: { id: 'added-k1', templateId: 'p1-a', exerciseId: 'db-curl', sets: 4, repsMin: 8, repsMax: 12, addedOn: '2026-11-03' }, index: 0, words: 'Removed Dumbbell curl from Session A.' }
+    keepRemovedAdded('p1-a', removed)
+    expect(removedAddedDraft('p1-a')).toEqual(removed)
+    expect(removedAddedDraft('p1-b')).toBeNull()
+    keepRemovedAdded('p1-a', null)
+    expect(removedAddedDraft('p1-a')).toBeNull()
+    keepRemovedAdded('p1-a', removed)
+    forgetSlotDrafts()
+    expect(removedAddedDraft('p1-a')).toBeNull()
   })
 })
