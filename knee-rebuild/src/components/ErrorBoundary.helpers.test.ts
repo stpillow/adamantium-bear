@@ -101,6 +101,7 @@ describe('the export offered where the app stopped (hardening rob-2)', () => {
     expect(rescueExportWords({ kind: 'closed' })).toBe('Not exported: the share sheet closed before the file went anywhere. Share the file again when ready.')
     expect(rescueExportWords({ kind: 'needs-tap' })).toBe('The phone wants a fresh tap before it shares. Tap Share the file again.')
     expect(rescueExportWords({ kind: 'share-failed', reason: new Error('no targets') })).toBe('The share sheet failed (no targets). Save the file with the link instead.')
+    expect(rescueExportWords({ kind: 'share-retry', reason: new Error('no targets') })).toBe('The share sheet failed (no targets). Tap Share the file again.')
     expect(rescueExportWords({ kind: 'nothing', reason: new Error('the database is closed') })).toBe('Nothing was exported (the database is closed).')
     expect(rescueExportWords({ kind: 'nothing', reason: '' })).toBe('Nothing was exported (no reason was given).')
   })

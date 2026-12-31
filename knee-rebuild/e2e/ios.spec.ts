@@ -257,6 +257,52 @@ test('Export goes through the share sheet, and a closed sheet is not an export',
   await expect(page.getByRole('button', { name: 'Import from Strava' })).toHaveCount(0)
 })
 
+test('with the app stopped on a row it can’t read, Export JSON on that screen goes through the share sheet too', async ({ page }) => {
+  await movedIn(page)
+  // The stored settings row as another build would have left it: every route stops on it, Settings and its Export among them.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('knee-rebuild')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('settings', 'readwrite')
+          const store = tx.objectStore('settings')
+          const get = store.get('settings')
+          get.onsuccess = () => store.put({ ...get.result, restTimerSeconds: 'ninety' })
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+  )
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: /^(The app stopped|Storage could not be opened)$/ })).toBeVisible()
+
+  const section = page.getByRole('region', { name: 'Export' })
+  await section.getByRole('button', { name: 'Export JSON' }).click()
+  // No download link: a web view has nowhere to download to. The share sheet is the one way out.
+  await expect(section.getByRole('button', { name: 'Share the file' })).toBeVisible({ timeout: 10_000 })
+  await expect(section.getByRole('link')).toHaveCount(0)
+  await setPhone(page, { shareFails: 'The sheet could not open' })
+  await section.getByRole('button', { name: 'Share the file' }).click()
+  await expect(section.getByRole('alert').last()).toHaveText('The share sheet failed (The sheet could not open). Tap Share the file again.')
+  await expect(section.getByRole('link')).toHaveCount(0)
+  await setPhone(page, { shareFails: null })
+  await section.getByRole('button', { name: 'Share the file' }).click()
+  await expect(section.getByRole('status')).toContainText('went to the share sheet')
+
+  const { calls } = await phone(page)
+  const written = calls.findLast((c) => c.method === 'writeFile')?.options
+  // The whole log, the unreadable row kept as it is.
+  expect(String(written?.data)).toContain('"restTimerSeconds": "ninety"')
+  expect(String(written?.data)).toContain('"loggedAt"')
+  expect(calls.findLast((c) => c.method === 'share')?.options).toEqual({ files: [`file:///cache/${String(written?.path)}`] })
+})
+
 test('Apple Health: a run opens the logger filled in, saves once he rates it, and then reads as logged', async ({ page }) => {
   const asked = await movedIn(page)
   // 8 pm Monday in New York, already Tuesday in UTC.

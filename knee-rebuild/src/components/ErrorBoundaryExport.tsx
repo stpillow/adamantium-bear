@@ -55,9 +55,9 @@ export function RescueExport({ exporter }: { exporter: RescueExporter }) {
         setReady(null)
         setNotice(rescueExportWords({ kind: 'shared', name: file.name }))
       } else if (outcome.kind === 'failed') {
-        // The sheet itself failed: the same file goes through a download link instead.
-        setReady({ ...file, route: 'download', url: URL.createObjectURL(file.file) })
-        setError(rescueExportWords({ kind: 'share-failed', reason: outcome.reason }))
+        // The sheet itself failed: the same file goes through a download link instead, where there is somewhere to download to.
+        if (exporter.downloads) setReady({ ...file, route: 'download', url: URL.createObjectURL(file.file) })
+        setError(rescueExportWords({ kind: exporter.downloads ? 'share-failed' : 'share-retry', reason: outcome.reason }))
       } else {
         setNotice(rescueExportWords({ kind: outcome.kind }))
       }

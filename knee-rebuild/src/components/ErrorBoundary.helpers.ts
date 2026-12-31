@@ -85,7 +85,7 @@ export const RESCUE_EXPORT_NOTE = 'Export JSON saves everything on this phone to
 export type RescueExportOutcome =
   | { kind: 'shared' | 'saving'; name: string }
   | { kind: 'closed' | 'needs-tap' }
-  | { kind: 'share-failed' | 'nothing'; reason: unknown }
+  | { kind: 'share-failed' | 'share-retry' | 'nothing'; reason: unknown }
 
 /**
  * What became of the file exported from the screen where the app stopped (hardening rob-2), in the
@@ -108,6 +108,9 @@ export function rescueExportWords(outcome: RescueExportOutcome): string {
       return 'The phone wants a fresh tap before it shares. Tap Share the file again.'
     case 'share-failed':
       return `The share sheet failed (${reason(outcome.reason)}). Save the file with the link instead.`
+    case 'share-retry':
+      // The iPhone app: no link to fall back on, so the same button again (Settings' Export says the same).
+      return `The share sheet failed (${reason(outcome.reason)}). Tap Share the file again.`
     case 'nothing':
       return `Nothing was exported (${reason(outcome.reason)}).`
   }

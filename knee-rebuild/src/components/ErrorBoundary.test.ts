@@ -13,7 +13,7 @@ const thrown = new Error('Cannot read properties of undefined (reading "slots")'
 thrown.stack = 'Error: Cannot read properties of undefined\n    at SlotCard (PhaseSessions.tsx:42:17)'
 
 /** The app hands the export in from its own chunk; here it is never run, only offered. */
-const exporter = { prepare: () => Promise.reject(new Error('not run')), share: () => Promise.reject(new Error('not run')) }
+const exporter = { downloads: true, prepare: () => Promise.reject(new Error('not run')), share: () => Promise.reject(new Error('not run')) }
 
 const markup = (screen: Parameters<typeof CrashScreen>[0]['screen']) => {
   // As App.tsx mounts them: the app's own boundary is handed the export, a screen's is not.

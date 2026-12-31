@@ -1,3 +1,5 @@
+import { shareFile } from '../app/shareFile.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { exportBackup } from '../db/backup.ts'
 import { getTimeZoneSetting } from '../db/repo.ts'
 import { backupFileName, backupText, exportDay, summarize } from '../rules/backup.ts'
@@ -31,14 +33,15 @@ export async function prepareRescueFile(now: Date): Promise<RescueFile> {
   const { zone } = await getTimeZoneSetting()
   const name = backupFileName(exportDay(exportedAt, zone))
   const file = new File([backupText(backup)], name, { type: 'application/json' })
-  return { file, name, holds: holdsLine(summarize(backup)), unreadable, route: shareRoute(typeof navigator === 'undefined' ? undefined : navigator, file) }
+  // The iPhone app shares through iOS itself (src/app/shareFile.ts), as Settings' Export does: its web view has nowhere to download to.
+  return { file, name, holds: holdsLine(summarize(backup)), unreadable, route: IS_IOS_APP ? 'share' : shareRoute(typeof navigator === 'undefined' ? undefined : navigator, file) }
 }
 
 /** Hands the file to the share sheet; how it ended, with the error when the sheet itself failed. */
 export async function shareRescueFile(file: File): Promise<{ kind: 'shared' | 'closed' | 'needs-tap' } | { kind: 'failed'; reason: unknown }> {
   try {
     // The file alone: with words beside it, some share targets keep the words and drop the file.
-    await navigator.share({ files: [file] })
+    await shareFile(file)
     return { kind: 'shared' }
   } catch (e) {
     const failure = shareFailure(e)
@@ -48,8 +51,10 @@ export async function shareRescueFile(file: File): Promise<{ kind: 'shared' | 'c
 
 /** What the fallback needs to export: handed to ErrorBoundary and RescueExport by App.tsx. */
 export interface RescueExporter {
+  /** Whether a download link can stand in when the share sheet fails: not in the iPhone app. */
+  downloads: boolean
   prepare: (now: Date) => Promise<RescueFile>
   share: (file: File) => Promise<{ kind: 'shared' | 'closed' | 'needs-tap' } | { kind: 'failed'; reason: unknown }>
 }
 
-export const rescueExporter: RescueExporter = { prepare: prepareRescueFile, share: shareRescueFile }
+export const rescueExporter: RescueExporter = { downloads: !IS_IOS_APP, prepare: prepareRescueFile, share: shareRescueFile }
