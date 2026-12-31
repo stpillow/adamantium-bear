@@ -42,3 +42,16 @@ export function windowWords(fit: Fit, minutes: number | null, total: number, nam
   else if (!fit.fits) lines.push(`The first exercise and what is already logged stay, and run past ${minutes} min.`)
   return lines
 }
+
+/**
+ * The one line the runner keeps in place of the time control once a set is logged: how many of the
+ * session's own exercises run in the minutes, and how many were added for them. `total` counts the
+ * session's own. It says "all" only when all of them run: an extra already logged stays and is
+ * counted before the cut (PROGRAM-QUESTIONS 273), so one of the session's own can be left out
+ * beside it, and the line then gives the count.
+ */
+export function fittedWords(fit: Pick<Fit, 'keep' | 'added'>, minutes: number, total: number): string {
+  const keptOwn = fit.keep.length - fit.added.length
+  if (fit.added.length === 0) return `Fitted to ${minutes} min: ${keptOwn} of ${total} exercises.`
+  return `Fitted to ${minutes} min: ${keptOwn === total ? `all ${total}` : `${keptOwn} of ${total}`} exercises, and ${fit.added.length} added.`
+}

@@ -24,9 +24,12 @@ import { EXTENSION_MAX } from './extensions.ts'
  *
  * Then the put-back (PROGRAM-QUESTIONS 276). The cut takes whole exercises, and a superset as one,
  * so the last one it takes can leave minutes spare. What was cut is offered those minutes in the
- * reverse of the order it went, the last cut first, and goes back in when it fits: knee work is
- * offered them before upper body, and upper body before the optional ones and his own adds. So an
- * upper-body exercise runs only in minutes no knee exercise left out could have used.
+ * reverse of the order it went, the last cut first, and goes back in when it fits: program.md's own
+ * knee work is offered them before its upper body, and its upper body before the optional ones and
+ * his own adds, whatever those train. So inside a tier an upper-body exercise runs only in minutes
+ * no knee exercise left out could have used; across the tiers the tier decides, in the put-back as
+ * in the cut: a press of program.md's own can go back while a knee exercise he added, which would
+ * have fitted in its place, stays out (PROGRAM-QUESTIONS 276d).
  *
  * With more time than the session takes, it goes the other way: exercises from the pool in
  * src/rules/extensions.ts are added, in order, while the next one still fits (never more than
@@ -75,8 +78,10 @@ export interface WindowSlot {
 
 /**
  * Upper-body work, for the cut: a push or a pull. Core, carries and every other pattern count with
- * the knee work (PROGRAM-QUESTIONS 274). Asked of the exercise a slot runs today (after a swap, the
- * gym's substitution or a rack move), never of the template's default.
+ * the knee work (PROGRAM-QUESTIONS 274). Asked of the exercise a slot runs in the plan the fit is
+ * handed (the gym's substitution, a rack move, an edited list), never of the template's default.
+ * The app hands it the plan before this session's swaps, so a swap in the runner never moves the
+ * cut (PROGRAM-QUESTIONS 275).
  */
 export function isUpperBody(exercise: Pick<Exercise, 'pattern'>): boolean {
   return exercise.pattern === 'push' || exercise.pattern === 'pull'

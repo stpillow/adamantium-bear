@@ -28,7 +28,7 @@ import { GymLine } from './session/GymLine.tsx'
 import type { GymAction, RackAsk } from './session/GymNotes.tsx'
 import { SlotList } from './session/SlotList.tsx'
 import { Summary } from './session/Summary.tsx'
-import { windowWords } from './Window.helpers.ts'
+import { fittedWords, windowWords } from './Window.helpers.ts'
 import {
   buildSet,
   cardModel,
@@ -654,7 +654,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
           lines={windowWords(fit, minutes, ownCount, (slotId) => everySlot.find((rs) => rs.plan.slot.id === slotId)?.plan.exercise.name ?? slotId, warmParts)}
         />
       ) : minutes !== null ? (
-        <p className="text-small text-on-dark-dim">{`${fit.added.length > 0 ? `Fitted to ${minutes} min: all ${ownCount} exercises, and ${fit.added.length} added.` : `Fitted to ${minutes} min: ${fit.keep.length} of ${ownCount} exercises.`}`}</p>
+        <p className="text-small text-on-dark-dim">{fittedWords(fit, minutes, ownCount)}</p>
       ) : null}
       {redFlagRunnerLine(mode, settings) ? <p className="text-body text-on-dark">{redFlagRunnerLine(mode, settings)}</p> : null}
       {staleDay ? (
