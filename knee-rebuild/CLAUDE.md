@@ -49,7 +49,7 @@ knee-rebuild/
   PROMPT.md  PLAN.md  PROGRAM-QUESTIONS.md  CLAUDE.md
   docs/program.md          the program (source of truth for training content), images in docs/media/
   data/program.json        seed data transcribed by hand from docs/program.md; validated by src/schema/program.test.ts
-  data/evidence.json       hand-curated citations (Batch F) and the published critiques of the load ratio that Progress always shows (Nov 17), validated by src/schema/evidence.test.ts; evidence.notes.json holds the curator's notes, read by scripts only
+  data/evidence.json       hand-curated citations (Batch F) and the published critiques of the load ratio and of KOOS that Progress always shows (Nov 17), validated by src/schema/evidence.test.ts; evidence.notes.json holds the curator's notes, read by scripts only
   scripts/program.ts       prints a session (npm run program)
   scripts/evidence.ts      the monthly evidence digest, dev-only (npm run evidence, docs/evidence-digest.md)
   scripts/accounts.ts      dev-time account admin (npm run accounts, docs/accounts.md); scripts/bundleCheck.ts (rules in bundleCheck.lib.ts) runs after every build

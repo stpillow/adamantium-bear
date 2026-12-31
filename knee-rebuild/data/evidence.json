@@ -5058,7 +5058,7 @@
       "grade": "very low",
       "gradeBasis": "Cross-sectional analysis of a patient-reported outcome database, so it starts at low. Down one level for indirectness: a mixed population having knee replacement, arthroscopy or no operation (mean age 54), not a non-operative multi-ligament sprain. Result: very low.",
       "population": "4,001 patients aged 12 to 89 seen for knee pain or dysfunction (knee replacement, arthroscopy or no operation)",
-      "takeaway": "In 4,001 knee patients from a multi-site database, the full KOOS’s five-part structure failed confirmatory testing with its pain, symptom and function scores closely correlated, while a 12-item, four-part short form fit.",
+      "takeaway": "In 4,001 knee patients from a multi-site database, the full KOOS’s five-part structure failed confirmatory testing, with high correlations between its subscales, while a 12-item, four-part short form the authors derived fit and held across procedure, sex and age groups.",
       "read": "full-text",
       "openAccess": true,
       "phases": [],
@@ -5087,7 +5087,7 @@
       "grade": "very low",
       "gradeBasis": "Registry cohort, so it starts at low. Down one level for indirectness: a post-surgical ACL population, not a non-operative multi-ligament sprain. Result: very low.",
       "population": "14,660 patients having ACL reconstruction in the UK National Ligament Registry, 2012 to 2024",
-      "takeaway": "In 14,660 registry patients after ACL reconstruction, KOOS scores rose sharply in the first year, but from 12 months a quarter to nearly half scored 90 or above on its combined scores, which limits separating those doing well.",
+      "takeaway": "In 14,660 registry patients after ACL reconstruction, KOOS scores rose sharply in the first year, but from 12 months a quarter to nearly half scored 90 or above on three of four combined scores, which limits separating those doing well.",
       "read": "abstract-only",
       "openAccess": false,
       "phases": [],
@@ -5509,7 +5509,7 @@
     },
     {
       "pmid": "38644950",
-      "why": "Paris 2024, relating KOOS and IKDC scores to return to sport after ACL reconstruction, was read and left out because it does not test the questionnaire."
+      "why": "Paris 2024, relating KOOS and IKDC scores to return to sport after ACL reconstruction, was read and left out as no critique: it uses the score as a predictor."
     },
     {
       "pmid": "41245731",
