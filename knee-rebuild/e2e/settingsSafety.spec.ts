@@ -161,3 +161,16 @@ test('the import confirm names the newest day it would lose', async ({ page }) =
   await page.goto('/#/session/2026-11-02-p1-a')
   await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible()
 })
+
+test('an import closes the reset confirm, so it never states what the phone no longer holds', async ({ page }) => {
+  await openSettings(page)
+  const reset = page.getByRole('region', { name: 'Reset' })
+  await reset.getByRole('button', { name: 'Reset all data' }).click()
+  await expect(reset).toContainText('This phone holds 0 sets')
+
+  await importChanged(page, withOneSession)
+  await expect(reset.getByRole('button', { name: 'Yes, erase everything' })).toHaveCount(0)
+
+  await reset.getByRole('button', { name: 'Reset all data' }).click()
+  await expect(reset).toContainText('This phone holds 1 set')
+})

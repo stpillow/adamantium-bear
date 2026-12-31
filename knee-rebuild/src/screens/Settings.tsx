@@ -332,6 +332,9 @@ function SettingsForm({ stored }: { stored: SettingsRecord }) {
     pending.current += 1
     try {
       await replaceAll(backup, PROGRAM, today)
+      // An open reset confirm counted the rows the file replaced; reopening reads them afresh.
+      setResetStep('idle')
+      setResetResult(null)
       clearRestAlert()
       // The Program screen's unsaved drafts were for the lists the file replaced.
       forgetSlotDrafts()
