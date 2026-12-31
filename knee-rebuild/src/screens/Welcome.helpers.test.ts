@@ -5,6 +5,8 @@ import {
   DEFAULT_GYM_NAME,
   FIRST_RUN_STEPS,
   IMPORT_NOTE,
+  INSTALL_LABEL,
+  INSTALL_LINES,
   comingMondayWords,
   firstIncompleteStep,
   firstRunProblems,
@@ -15,6 +17,7 @@ import {
   readFirstRunDraft,
   readyLines,
   resumeWords,
+  showInstall,
   startFailedWords,
   startLine,
   stepProblem,
@@ -235,5 +238,21 @@ describe('a kept draft read back', () => {
   it('says where to go on from', () => {
     expect(resumeWords('equipment')).toBe('Go on from step 4 of 6: What it has')
     expect(resumeWords('ready')).toBe('Go on from step 6 of 6: Ready')
+  })
+})
+
+describe('home screen first, on an iPhone browser', () => {
+  it('shows only on a fresh phone in a browser: a phone holding part of a log is never told to leave it', () => {
+    expect(showInstall(true, 'fresh')).toBe(true)
+    expect(showInstall(true, 'data-without-settings')).toBe(false)
+    expect(showInstall(false, 'fresh')).toBe(false)
+  })
+  it('says why and how', () => {
+    expect(INSTALL_LABEL).toBe('Home screen first')
+    expect(INSTALL_LINES).toEqual([
+      'This page is open in a browser. Before you set up or import, tap Share, then Add to Home Screen, and open the app from its new icon.',
+      'The icon keeps its own copy of everything: what you set up or log here won’t show there.',
+      'If Share doesn’t list Add to Home Screen, open this page in Safari first. You can still set up here, but iOS may clear what a browser keeps when it goes unused.',
+    ])
   })
 })

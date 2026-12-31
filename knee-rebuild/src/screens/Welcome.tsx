@@ -1,18 +1,21 @@
 import { useEffect, useId, useState } from 'react'
+import { inIosBrowser } from '../app/install.ts'
 import { useEngineMode } from '../app/mode.ts'
 import { backTo, navigate, navigateFrom, replaceRoute } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { canonicalZone, deviceTimeZone, supportedTimeZones } from '../app/timeZone.ts'
 import { useTodayIn } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
 import { Choice, Note, Section } from '../components/FormParts.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { replaceAll } from '../db/backup.ts'
-import { useLocations } from '../db/hooks.ts'
+import { useLocations, useOnboardingState } from '../db/hooks.ts'
 import { onboard, requestPersistentStorage } from '../db/repo.ts'
 import { comingMonday, todayIn } from '../rules/calendar.ts'
 import { withPresent } from '../rules/locations.ts'
 import type { Backup } from '../rules/backup.ts'
+import { MOVE_LIVE, movedTo } from '../rules/host.ts'
 import { PLANET_FITNESS_LOCATION_ID, type Location } from '../schema/index.ts'
 import { forgetFirstRunDraft, firstRunDraft, keepFirstRunDraft, leaveNotice, takeNotice } from './firstRun.ts'
 import { START_CHOICES, kitAfter, nameCheck, nameCountWords, startWords } from './LocationEditor.helpers.ts'
@@ -22,6 +25,8 @@ import { ImportSection, StartDatePicker } from './settings/parts.tsx'
 import {
   FIRST_RUN_STEPS,
   IMPORT_NOTE,
+  INSTALL_LABEL,
+  INSTALL_LINES,
   RESUME_NOTE,
   comingMondayWords,
   firstIncompleteStep,
@@ -30,6 +35,7 @@ import {
   nextStep,
   readyLines,
   resumeWords,
+  showInstall,
   startFailedWords,
   stepProblem,
   stepToShow,
@@ -59,24 +65,28 @@ export function Welcome({ step, storedZone }: { step: FirstRunStep | undefined; 
   })
   const today = useTodayIn(draft.zone)
   const locations = useLocations()
+  const state = useOnboardingState()
+  // Not in the iPhone app, which is already installed, nor on a retired address, where the moved
+  // notice says to set up on the new one instead.
+  const [browser] = useState(() => !IS_IOS_APP && inIosBrowser() && movedTo(window.location.hostname, MOVE_LIVE) === null)
   const setDraft = (next: FirstRunDraft) => {
     keepFirstRunDraft(next)
     setDraftState(next)
   }
 
-  if (locations === undefined) {
+  if (locations === undefined || state === undefined) {
     return (
       <Screen title="Set up Knee Rebuild" lead="Opening storage…">
         <p className="text-body text-on-dark-dim">Reading what is on this phone.</p>
       </Screen>
     )
   }
-  if (step === undefined) return <FirstScreen today={today} draft={draft} locations={locations} />
+  if (step === undefined) return <FirstScreen today={today} draft={draft} locations={locations} install={showInstall(browser, state)} />
   return <Step asked={step} draft={draft} setDraft={setDraft} today={today} device={device} locations={locations} />
 }
 
 /** The first screen: Set up this phone, or a backup from another phone, which brings everything and skips the questions. */
-function FirstScreen({ today, draft, locations }: { today: string; draft: FirstRunDraft; locations: readonly Location[] }) {
+function FirstScreen({ today, draft, locations, install }: { today: string; draft: FirstRunDraft; locations: readonly Location[]; install: boolean }) {
   const [notice, setNotice] = useState<string | null>(null)
   // A step passed with Next: setup was started, so go on where it stopped.
   const resume = draft.seen.length > 0 ? firstIncompleteStep(draft, locations) : null
@@ -105,6 +115,14 @@ function FirstScreen({ today, draft, locations }: { today: string; draft: FirstR
         <p role="status" className="text-body text-on-dark">
           {notice}
         </p>
+      ) : null}
+      {install ? (
+        <Section label={INSTALL_LABEL} saved={false} problem={null}>
+          <p className="text-body text-on-dark">{INSTALL_LINES[0]}</p>
+          {INSTALL_LINES.slice(1).map((line) => (
+            <Note key={line}>{line}</Note>
+          ))}
+        </Section>
       ) : null}
       <Button variant="primary" wide onClick={() => navigateFrom({ name: 'welcome', step: resume ?? 'side' }, { name: 'welcome' })}>
         {resume ? resumeWords(resume) : 'Set up this phone'}

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { FIRST_RUN_STEPS, type FirstRunStep } from '../app/router.ts'
 import { comingMonday, daysBetween, weekOf } from '../rules/calendar.ts'
 import { newLocation } from '../rules/locations.ts'
+import type { OnboardingState } from '../rules/onboarding.ts'
 import { DEFAULT_KIT, EquipmentId, KnownTimeZone, Location, PLANET_FITNESS_LOCATION_ID, Side, type Equipment, type IsoDate, type Program } from '../schema/index.ts'
 import { DEFAULT_START, nameCheck } from './LocationEditor.helpers.ts'
 import { checkStartDate, dateWords, sideWords, zoneWords } from './Settings.helpers.ts'
@@ -247,6 +248,20 @@ export function zoneStepLines(device: string, zone: string, today: IsoDate): str
 /** Why Start the program saved nothing, in words. */
 export function startFailedWords(reason: string): string {
   return `Nothing was saved (${reason}); tap again.`
+}
+
+export const INSTALL_LABEL = 'Home screen first'
+
+/** An iPhone or iPad browser, before setup: the icon first, since it keeps its own copy. */
+export const INSTALL_LINES: readonly string[] = [
+  'This page is open in a browser. Before you set up or import, tap Share, then Add to Home Screen, and open the app from its new icon.',
+  'The icon keeps its own copy of everything: what you set up or log here won’t show there.',
+  'If Share doesn’t list Add to Home Screen, open this page in Safari first. You can still set up here, but iOS may clear what a browser keeps when it goes unused.',
+]
+
+/** Only on a fresh phone: one that already holds part of a log is never told to leave it. */
+export function showInstall(browser: boolean, state: OnboardingState): boolean {
+  return browser && state === 'fresh'
 }
 
 /** First run's first screen: the import's note. */
