@@ -44,6 +44,7 @@ import {
   runWeekWords,
   startWords,
   todayView,
+  yesterdayNote,
   type DownPeriodView,
   type FinishedReadingView,
   type OpenWorkout,
@@ -52,6 +53,7 @@ import {
   type TesterTodayBody,
   type TodayBody,
   type YesterdayLine,
+  type YesterdayNote,
 } from './Today.helpers.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
 
@@ -176,7 +178,7 @@ export function Today() {
       {view.body.kind === 'run' || view.body.kind === 'off' || view.body.kind === 'before-start' ? <NextLiftLink today={today} settings={settings} history={history} /> : null}
       <LateFlagsBlock notes={view.lateFlags} offerCheck={prompt?.kind !== 'due'} />
       <OpenWorkoutsBlock open={view.open} active={activeLocation} locations={locations} />
-      <YesterdayBlock lines={view.yesterday} />
+      <YesterdayBlock lines={view.yesterday} note={yesterdayNote({ today, settings, history, program: PROGRAM })} />
       <KoosLine line={koosLine(koosEntries, today)} />
       <ExportLine line={exportLine(settings.lastExportedAt, today, history, timeZone)} />
     </Screen>
@@ -870,21 +872,24 @@ function OpenWorkoutsBlock({ open, active, locations }: { open: OpenWorkout[]; a
   )
 }
 
-function YesterdayBlock({ lines }: { lines: YesterdayLine[] }) {
+function YesterdayBlock({ lines, note }: { lines: YesterdayLine[]; note: YesterdayNote | null }) {
   const checkPending = lines.some((line) => !line.checkDone)
   return (
     <section aria-label="Yesterday" className="flex flex-col gap-3 border-t border-on-dark-faint pt-4">
       <span className={LABEL}>Yesterday</span>
-      {lines.length === 0 ? (
-        <p className="text-body text-on-dark-dim">No session yesterday.</p>
-      ) : (
-        lines.map((line, i) => (
-          <div key={`${line.label}:${i}`} className="flex items-center justify-between gap-4">
-            <span className="text-body text-on-dark">{line.label}</span>
-            <ReadingWord result={line.result} />
-          </div>
-        ))
-      )}
+      {lines.length === 0 && note === null ? <p className="text-body text-on-dark-dim">No session yesterday.</p> : null}
+      {lines.map((line, i) => (
+        <div key={`${line.label}:${i}`} className="flex items-center justify-between gap-4">
+          <span className="text-body text-on-dark">{line.label}</span>
+          <ReadingWord result={line.result} />
+        </div>
+      ))}
+      {note ? (
+        <>
+          <p className="text-body text-on-dark-dim">{note.line}</p>
+          {note.action ? <YesterdayAction action={note.action} /> : null}
+        </>
+      ) : null}
       {checkPending ? (
         <>
           <p className="text-small text-on-dark-muted">The morning check for it is not done yet.</p>
@@ -894,6 +899,15 @@ function YesterdayBlock({ lines }: { lines: YesterdayLine[] }) {
         </>
       ) : null}
     </section>
+  )
+}
+
+/** The way to yesterday's unlogged session: its preview, which offers the late log, or the run logger. */
+function YesterdayAction({ action }: { action: NonNullable<YesterdayNote['action']> }) {
+  return (
+    <Button variant="quiet" onClick={() => navigate(action.kind === 'preview' ? { name: 'preview', date: action.date } : { name: 'run' })}>
+      {action.label}
+    </Button>
   )
 }
 

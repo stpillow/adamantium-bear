@@ -25,7 +25,7 @@ import {
   plannedDays,
   standingPeriod,
 } from '../rules/downPeriod.ts'
-import { runsInWeek, suggestRun, targetForWeek, type RunSuggestion } from '../rules/weekPlan.ts'
+import { runsInWeek, sessionDone, suggestRun, targetForWeek, type RunSuggestion } from '../rules/weekPlan.ts'
 import { weekMiles } from '../rules/mileage.ts'
 import { lateFlagNotes, stopMessage } from '../rules/redFlags.ts'
 import { exportNudge, loggedRange } from '../rules/backup.ts'
@@ -261,6 +261,35 @@ export function finishedReadingView(mode: EngineMode, input: { workout: Workout;
     }
   }
   return { kind: 'reading', result: reading.result, note: checkDone ? null : 'Tomorrow’s morning check completes this reading.' }
+}
+
+// ---- What Yesterday says when the day has no reading to show ----
+
+export interface YesterdayNote {
+  line: string
+  action: { kind: 'preview'; date: IsoDate; label: string } | { kind: 'run'; label: string } | null
+}
+
+/**
+ * Yesterday's scheduled session, after moves, when what was logged isn't it (`sessionDone`): an off
+ * day, a lift left open (its Open button is in the unfinished list), or a session with nothing
+ * logged and the way to it. Null when it is done. It reads nothing about pain, so it takes no mode.
+ */
+export function yesterdayNote(input: { today: IsoDate; settings: Settings; history: HistoryLike; program: ProgramLike }): YesterdayNote | null {
+  const { today, settings, history, program } = input
+  const date = addDays(today, -1)
+  const { session } = scheduledSession(date, settings.startDate, program.weeklyTemplate, history.sessionMoves)
+  if (session === null) return { line: 'Nothing was scheduled yesterday.', action: null }
+  const workouts = history.workouts.filter((w) => w.date === date)
+  if (sessionDone(session, history.runs.filter((r) => r.date === date), workouts)) return null
+  if (session === 'off') return { line: 'Yesterday was an off day.', action: null }
+  const label = sessionLabel(session, program.weeklyTemplateRows)
+  const nothingLogged = `${label} was scheduled yesterday; nothing is logged for it.`
+  const letter = sessionLetter(session)
+  if (letter === null) return { line: nothingLogged, action: { kind: 'run', label: 'Log a run' } }
+  if (workouts.some((w) => w.status === 'in-progress')) return { line: `${label} was started yesterday and not finished.`, action: null }
+  if (!program.templates.some((t) => t.phase === settings.currentPhase && t.letter === letter)) return { line: 'No session yesterday.', action: null }
+  return { line: nothingLogged, action: { kind: 'preview', date, label: 'See the session' } }
 }
 
 export interface OpenWorkout {

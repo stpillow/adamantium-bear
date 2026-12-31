@@ -189,7 +189,26 @@ describe('weekDays', () => {
       startDate: START, week: 1, today: '2026-11-08', template: TEMPLATE, moves: [],
       runs: [], workouts: [workout('2026-11-03', 'abandoned'), workout('2026-11-05', 'in-progress'), workout('2026-11-07', 'planned')], readings: [],
     })
-    expect([days[1]?.status, days[3]?.status, days[5]?.status]).toEqual(['done', 'missed', 'missed'])
+    expect([days[1]?.status, days[3]?.status, days[5]?.status]).toEqual(['done', 'open', 'missed'])
+    expect(days[3]?.openWorkoutId).toBe(workout('2026-11-05', 'in-progress').id)
+    expect(days.filter((d) => d.day !== 'thu').map((d) => d.openWorkoutId)).toEqual([null, null, null, null, null, null])
+  })
+  it('a session left open reads open only on a past lift day with nothing that counts', () => {
+    const at = (today: string, workouts: Workout[]) => weekDays({ startDate: START, week: 1, today, template: TEMPLATE, moves: [], runs: [], workouts, readings: [] })
+    // Today: still today. A run day or an off day: the date's own status.
+    expect(at('2026-11-05', [workout('2026-11-05', 'in-progress')])[3]).toMatchObject({ status: 'today', openWorkoutId: null })
+    expect(at('2026-11-10', [workout('2026-11-04', 'in-progress')])[2]).toMatchObject({ status: 'missed', openWorkoutId: null })
+    expect(at('2026-11-10', [workout('2026-11-08', 'in-progress')])[6]).toMatchObject({ status: 'off', openWorkoutId: null })
+    // A finished session beside the open one: the day is done.
+    expect(at('2026-11-08', [workout('2026-11-03', 'finished'), { ...workout('2026-11-03', 'in-progress'), id: 'again' }])[1]).toMatchObject({ status: 'done', openWorkoutId: null })
+    // Several open: the latest started.
+    const early = { ...workout('2026-11-03', 'in-progress'), id: 'early', startedAt: '2026-11-03T12:00:00Z' }
+    const late = { ...workout('2026-11-03', 'in-progress'), id: 'late', startedAt: '2026-11-03T18:00:00Z' }
+    expect(at('2026-11-08', [late, early])[1]?.openWorkoutId).toBe('late')
+  })
+  it('an open session changes no adherence count', () => {
+    const counts = (workouts: Workout[]) => weekAdherence({ startDate: START, week: 1, template: TEMPLATE, moves: [], runs: [], workouts })
+    expect(counts([workout('2026-11-05', 'in-progress')])).toEqual(counts([]))
   })
   it('sessionDone: a lift needs a workout that happened, a run day a run or swap, an off day anything', () => {
     const jog = [{ date: '2026-11-03' }]

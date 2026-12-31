@@ -48,6 +48,7 @@ import {
   todayView,
   todaysWorkout,
   workoutLabel,
+  yesterdayNote,
   yesterdayReadings,
   type HistoryLike,
   type ProgramLike,
@@ -904,5 +905,41 @@ describe('finishedReadingView', () => {
     const { reading, view } = card(on('leg-press', 2), [check('2026-11-04')])
     expect(view).toEqual({ kind: 'reading', result: reading?.result, note: null })
     expect(finishedReadingView('full', { workout: done, setLogs: [], injuredSide: 'right', reading: null, checkDone: true })).toBeNull()
+  })
+})
+
+// ---- What Yesterday says when the day's session has no reading to show ----
+
+describe('yesterdayNote', () => {
+  const note = (today: string, h: Partial<HistoryLike> = {}, over: Partial<Settings> = {}) => yesterdayNote({ today, settings: settings(over), history: history(h), program: PROGRAM })
+  // Wednesday Nov 4: yesterday was Session A. Thursday: an easy run. Monday Nov 9: an off day.
+  const WED = '2026-11-04'
+  const missedLift = { line: 'Session A was scheduled yesterday; nothing is logged for it.', action: { kind: 'preview', date: '2026-11-03', label: 'See the session' } }
+
+  it('says nothing once yesterday’s session is logged', () => {
+    expect(note(WED, { workouts: [workout('w', '2026-11-03', 'finished')] })).toBeNull()
+    expect(note(WED, { workouts: [workout('w', '2026-11-03', 'abandoned')] })).toBeNull()
+    expect(note('2026-11-05', { runs: [run('r', WED, 1)] })).toBeNull()
+  })
+  it('says a lift was started and not finished, with no action of its own', () => {
+    expect(note(WED, { workouts: [workout('w', '2026-11-03', 'in-progress')] })).toEqual({ line: 'Session A was started yesterday and not finished.', action: null })
+  })
+  it('names a scheduled session with nothing logged and gives a way to it', () => {
+    expect(note(WED)).toEqual(missedLift)
+    expect(note('2026-11-05')).toEqual({ line: 'Run: easy was scheduled yesterday; nothing is logged for it.', action: { kind: 'run', label: 'Log a run' } })
+    expect(note(WED, { runs: [run('r', '2026-11-03', 1)] })).toEqual(missedLift)
+  })
+  it('says an off day was one, unless something was logged on it', () => {
+    expect(note('2026-11-09')).toEqual({ line: 'Yesterday was an off day.', action: null })
+    expect(note('2026-11-09', { runs: [run('r', '2026-11-08', 1)] })).toBeNull()
+  })
+  it('says nothing was scheduled before the program', () => {
+    expect(note(START)).toEqual({ line: 'Nothing was scheduled yesterday.', action: null })
+  })
+  it('names the session a move put on yesterday', () => {
+    expect(note(WED, { sessionMoves: [{ id: 'm', week: 1, dayA: 'tue', dayB: 'thu' }] })).toMatchObject({ line: 'Session B was scheduled yesterday; nothing is logged for it.' })
+  })
+  it('offers nothing when the phase has no session written', () => {
+    expect(note(WED, {}, { currentPhase: 4 })).toEqual({ line: 'No session yesterday.', action: null })
   })
 })
