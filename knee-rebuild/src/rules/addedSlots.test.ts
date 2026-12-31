@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { program } from '../program/program.ts'
 import { ADDED_SLOTS_MAX, AddedSlot, type Exercise, type SessionTemplate, type Slot } from '../schema/index.ts'
-import { ADDED_SLOT_PREFIX, NOT_YET_WORDS, addableByPattern, addableExercises, addedDefaults, addedFor, addedPrescriptionText, addedRepUnit, addedRule, addedSlotId, addedSlotProblem, heldToPhase, isAddedSlotId, notAddableReason, phaseExerciseIds, slotFromAdded, withAddedSlots } from './addedSlots.ts'
+import { ADDED_SLOT_PREFIX, NOT_YET_WORDS, addableByPattern, addableExercises, addedDefaults, addedFor, addedPrescriptionText, addedRepUnit, addedRule, addedSlotId, addedSlotProblem, carryForward, heldToPhase, isAddedSlotId, notAddableReason, phaseExerciseIds, slotFromAdded, withAddedSlots } from './addedSlots.ts'
 
 const ex = (over: Partial<Exercise> & { id: string }): Exercise => ({
   name: over.id,
@@ -259,5 +260,66 @@ describe('the accessory and core catalog (Batch C, PROGRAM-QUESTIONS 169)', () =
     ])
     // Nothing empty, nothing held back, nothing a session can't take.
     expect(groups.flatMap((g) => g.exercises).map((e) => e.id).sort()).toEqual(addableExercises([...WITH.values()], TEMPLATES, 1).map((e) => e.id).sort())
+  })
+})
+
+describe('carryForward: added upper-body and core exercises come along at a phase change', () => {
+  const catalog = new Map(program.exercises.map((e) => [e.id, e]))
+  const row = (exerciseId: string, templateId: string, over: Partial<AddedSlot> = {}): AddedSlot => ({ id: `added-${templateId}-${exerciseId}`, templateId, exerciseId, sets: 3, repsMin: 10, repsMax: 12, addedOn: '2026-11-04', ...over })
+  const carry = (added: readonly AddedSlot[], fromPhase = 1, toPhase = fromPhase + 1) => carryForward({ added, fromPhase, toPhase, templates: program.templates, catalog })
+  const fillers = (templateId: string, n: number) => ['ab-rollout', 'farmers-hold', 'seated-leg-curl', 'pallof-press', 'dead-bug', 'face-pull'].slice(0, n).map((id, i) => row(id, templateId, { id: `added-filler-${i}` }))
+
+  it('copies push and pull work onto the same session of the new phase, unchanged, and leaves the old rows', () => {
+    const added = [row('db-curl', 'p1-a', { sets: 4 }), row('lateral-raise', 'p1-a', { addedOn: '2026-11-05' })]
+    const before = structuredClone(added)
+    const result = carry(added)
+    expect(result.rows).toEqual([
+      { ...added[0], id: 'added-p1-a-db-curl-p2', templateId: 'p2-a' },
+      { ...added[1], id: 'added-p1-a-lateral-raise-p2', templateId: 'p2-a' },
+    ])
+    expect(result.carried).toEqual([
+      { letter: 'A', exerciseId: 'db-curl' },
+      { letter: 'A', exerciseId: 'lateral-raise' },
+    ])
+    expect(result.stays).toEqual([])
+    expect(added).toEqual(before)
+  })
+
+  it('leaves added leg work behind', () => {
+    expect(carry([row('seated-leg-curl', 'p1-b')])).toEqual({ rows: [], carried: [], stays: [{ letter: 'B', exerciseId: 'seated-leg-curl', why: 'leg-work' }] })
+    expect(catalog.get('copenhagen-plank-short')?.pattern).toBe('hip')
+    expect(carry([row('copenhagen-plank-short', 'p2-b')], 2).stays).toEqual([{ letter: 'B', exerciseId: 'copenhagen-plank-short', why: 'leg-work' }])
+  })
+
+  it('leaves behind what the new session already runs', () => {
+    // p3-a writes the dumbbell bench press itself.
+    expect(carry([row('db-bench-press', 'p2-a')], 2)).toEqual({ rows: [], carried: [], stays: [{ letter: 'A', exerciseId: 'db-bench-press', why: 'in-program' }] })
+  })
+
+  it('stops at six added on the new session', () => {
+    expect(carry([row('db-curl', 'p1-a'), ...fillers('p2-a', 6)]).stays).toEqual([{ letter: 'A', exerciseId: 'db-curl', why: 'full' }])
+    const five = carry([row('db-curl', 'p1-a'), row('lateral-raise', 'p1-a', { addedOn: '2026-11-05' }), ...fillers('p2-a', 5)])
+    expect(five.carried).toEqual([{ letter: 'A', exerciseId: 'db-curl' }])
+    expect(five.stays).toEqual([{ letter: 'A', exerciseId: 'lateral-raise', why: 'full' }])
+  })
+
+  it('never doubles what the new session already has added', () => {
+    const own = row('db-curl', 'p2-a', { id: 'added-own' })
+    expect(carry([row('db-curl', 'p1-a'), own])).toEqual({ rows: [], carried: [], stays: [] })
+    const added = [row('db-curl', 'p1-a')]
+    expect(carry([...added, ...carry(added).rows])).toEqual({ rows: [], carried: [], stays: [] })
+  })
+
+  it('carries nothing into Phase 4, whose sessions aren’t written', () => {
+    const result = carry([row('db-curl', 'p3-a'), row('seated-leg-curl', 'p3-b')], 3)
+    expect(result.rows).toEqual([])
+    expect(result.stays.map((s) => s.why)).toEqual(['not-written', 'not-written'])
+  })
+
+  it('writes only rows the new phase would take', () => {
+    const added = ['db-curl', 'lateral-raise', 'ab-rollout', 'db-bench-press'].map((id) => row(id, 'p1-c'))
+    const { rows } = carry(added)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) expect(addedSlotProblem(r, catalog.get(r.exerciseId), 0, phaseExerciseIds(program.templates, 2)), r.exerciseId).toBeNull()
   })
 })

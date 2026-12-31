@@ -1,4 +1,4 @@
-import type { IsoDate, MileageWeek, MorningCheck, Run, SessionMove, SetLog, Settings, Side, WeeklyTemplate, Workout } from '../schema/index.ts'
+import type { IsoDate, MileageWeek, MorningCheck, PhaseUndo, Run, SessionMove, SetLog, Settings, Side, WeeklyTemplate, Workout } from '../schema/index.ts'
 import { DAYS, addDays, dateOf, daysBetween, weekOf, weekSchedule } from './calendar.ts'
 import { isRackCapped } from './gymLoads.ts'
 import type { SubjectReading, WorkoutRecord } from './history.ts'
@@ -319,4 +319,42 @@ export function advancePhase(settings: Settings, gate: { number: number; toPhase
   if (!passes) throw new Error(`gate ${gate.number} has items that don't pass yet`)
   if (gate.toPhase !== settings.currentPhase + 1) throw new Error(`gate ${gate.number} leads to phase ${gate.toPhase}, not the phase after ${settings.currentPhase}`)
   return { ...settings, currentPhase: gate.toPhase, phaseEnteredWeek: Math.max(1, week) }
+}
+
+/** What an advance from `before` to `after` changed, kept so it can be undone. */
+export function phaseUndoRecord(before: Settings, after: Settings, on: IsoDate, carriedSlotIds: readonly string[] = []): PhaseUndo {
+  return {
+    fromPhase: before.currentPhase,
+    fromEnteredWeek: before.phaseEnteredWeek,
+    toPhase: after.currentPhase,
+    toEnteredWeek: after.phaseEnteredWeek,
+    startDate: after.startDate,
+    advancedOn: on,
+    carriedSlotIds: [...carriedSlotIds],
+  }
+}
+
+/**
+ * Whether the last advance can still be undone: the phase, its entry week and the start date are
+ * as the advance left them, and no session of the new phase has been started (in progress, finished
+ * or abandoned), since a logged session would belong to a phase the app is no longer in
+ * (PROGRAM-QUESTIONS 117).
+ */
+export function phaseUndoOpen(settings: Settings, undo: PhaseUndo | null, workouts: readonly Pick<Workout, 'phase' | 'status'>[]): boolean {
+  return (
+    undo !== null &&
+    undo.toPhase === settings.currentPhase &&
+    undo.toEnteredWeek === settings.phaseEnteredWeek &&
+    undo.startDate === settings.startDate &&
+    !workouts.some((w) => w.phase === undo.toPhase && w.status !== 'planned')
+  )
+}
+
+/**
+ * The settings back in the phase and week the advance left. A red flag, a down period or a deload
+ * week does not block it: going back only returns to easier work.
+ */
+export function steppedBack(settings: Settings, undo: PhaseUndo | null, workouts: readonly Pick<Workout, 'phase' | 'status'>[]): Settings {
+  if (undo === null || !phaseUndoOpen(settings, undo, workouts)) throw new Error('a session of the new phase has started, or the phase or start date has changed since')
+  return { ...settings, currentPhase: undo.fromPhase, phaseEnteredWeek: undo.fromEnteredWeek }
 }

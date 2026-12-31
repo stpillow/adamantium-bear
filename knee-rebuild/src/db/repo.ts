@@ -1,4 +1,5 @@
 import { db, type ExportStampRow, type SettingsRow } from './db.ts'
+import { phaseUndoRecord, steppedBack } from '../rules/progress.ts'
 import { homeLocation } from './migrations.ts'
 import {
   activeAfterArchive,
@@ -15,7 +16,7 @@ import {
   type Extra,
   type NewLocationInput,
 } from '../rules/locations.ts'
-import { addedSlotProblem, phaseExerciseIds } from '../rules/addedSlots.ts'
+import { addedSlotProblem, carryForward, phaseExerciseIds, type CarryForward } from '../rules/addedSlots.ts'
 import { cleanWindow } from '../rules/fitWindow.ts'
 import { overrideProblems } from '../rules/overrides.ts'
 import { declareProblem, endProblem, endedEarly, extendProblem, extended, newDownPeriod, resumeProblem, resumed } from '../rules/downPeriod.ts'
@@ -30,6 +31,7 @@ import {
   KoosEntry,
   Location,
   MorningCheck,
+  PhaseUndo,
   ProgramOverride,
   Run,
   SessionMove,
@@ -59,6 +61,9 @@ import {
 export const SETTINGS_ID = 'settings' as const
 /** The key of the export stamp's row in the settings table (`ExportStampRow`). */
 export const EXPORT_STAMP_ID = 'last-export' as const
+
+/** The settings table's row for undoing the last phase advance (PhaseUndo). */
+export const PHASE_UNDO_ID = 'phase-undo' as const
 
 /**
  * The seed from before M-U1: program.json's injured side and start date, Shawn's rack and his
@@ -122,6 +127,51 @@ function settingsRow(settings: Settings): SettingsRow {
  */
 export async function saveSettings(settings: Settings): Promise<void> {
   await db.settings.put(settingsRow(settings))
+}
+
+/** The record the last phase advance left, or null; a missing or unreadable row is none, never a throw. */
+export async function getPhaseUndo(): Promise<PhaseUndo | null> {
+  const row = await db.settings.get(PHASE_UNDO_ID)
+  if (!row || row.id !== PHASE_UNDO_ID) return null
+  const { id: _id, ...rest } = row
+  void _id
+  const read = PhaseUndo.safeParse(rest)
+  return read.success ? read.data : null
+}
+
+/**
+ * Advances the phase, brings the added upper-body and core exercises along (`carryForward`) and
+ * keeps what it changed, in one transaction. Only the phase and its entry week are taken from
+ * `next`, so a stale screen never overwrites another setting; a phase that has already changed on
+ * this phone is refused.
+ */
+export async function saveAdvance(next: Settings, today: IsoDate, seed: Pick<Program, 'templates' | 'exercises'>): Promise<CarryForward> {
+  return db.transaction('rw', db.settings, db.addedSlots, async () => {
+    const stored = await getSettings()
+    if (!stored || stored.currentPhase !== next.currentPhase - 1) throw new Error('the phase on this phone has already changed')
+    const after: Settings = { ...stored, currentPhase: next.currentPhase, phaseEnteredWeek: next.phaseEnteredWeek }
+    const catalog = new Map(seed.exercises.map((e) => [e.id, e]))
+    const carry = carryForward({ added: await getAddedSlots(), fromPhase: stored.currentPhase, toPhase: after.currentPhase, templates: seed.templates, catalog })
+    const rows = carry.rows.map((row) => AddedSlot.parse(row))
+    await saveSettings(after)
+    await db.addedSlots.bulkPut(rows)
+    await db.settings.put({ ...PhaseUndo.parse(phaseUndoRecord(stored, after, today, rows.map((r) => r.id))), id: PHASE_UNDO_ID })
+    return carry
+  })
+}
+
+/** Undoes the last advance (`steppedBack` refuses once it can't be), taking off what it brought along. Returns the settings written. */
+export async function savePhaseBack(): Promise<Settings> {
+  return db.transaction('rw', db.settings, db.workouts, db.addedSlots, async () => {
+    const settings = await getSettings()
+    if (!settings) throw new Error('no settings are stored')
+    const undo = await getPhaseUndo()
+    const back = steppedBack(settings, undo, await db.workouts.toArray())
+    await saveSettings(back)
+    await db.addedSlots.bulkDelete(undo?.carriedSlotIds ?? [])
+    await db.settings.delete(PHASE_UNDO_ID)
+    return back
+  })
 }
 
 /**

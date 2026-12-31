@@ -1,4 +1,4 @@
-import type { AclRsiEntry, Gate, GateItem, GateTest, IsoDate, MorningCheck, Run, SetLog, Workout } from '../schema/index.ts'
+import type { AclRsiEntry, Gate, GateItem, GateTest, IsoDate, MorningCheck, ReadingResult, Run, SetLog, Workout } from '../schema/index.ts'
 import { aclRsiScore, latestAclRsiEntry } from './aclRsi.ts'
 import { addDays } from './calendar.ts'
 import { checkFor, type SubjectReading } from './history.ts'
@@ -127,14 +127,30 @@ function aclRsi(item: GateItem, ctx: GateContext): GateItemResult {
   return { item, pass: score >= line, detail: `scored ${score} on ${entry.date}; the line is ${line}` }
 }
 
+/** The sets of the counted exercise in the item's window, whatever their reps. */
+function calfSets(item: GateItem, ctx: GateContext): SetLog[] {
+  const window = item.windowDays ?? DEFAULT_WINDOW_DAYS
+  const dates = new Map(ctx.workouts.map((w) => [w.id, w.date]))
+  return ctx.setLogs.filter((s) => {
+    const date = dates.get(s.workoutId)
+    return date !== undefined && inWindow(date, ctx.today, window) && ctx.calfRaiseExerciseIds.includes(s.exerciseId)
+  })
+}
+
+/** The most reps each side did among the sets the calf-raise item counts; null with none logged. */
+export function bestCalfRaises(item: GateItem, ctx: GateContext): { left: number | null; right: number | null } {
+  const sets = calfSets(item, ctx)
+  const best = (side: SetLog['side']) => {
+    const reps = sets.flatMap((s) => (s.side === side && s.reps !== undefined ? [s.reps] : []))
+    return reps.length === 0 ? null : Math.max(...reps)
+  }
+  return { left: best('left'), right: best('right') }
+}
+
 function calfRaises(item: GateItem, ctx: GateContext): GateItemResult {
   const window = item.windowDays ?? DEFAULT_WINDOW_DAYS
   const minReps = item.minReps ?? 20
-  const dates = new Map(ctx.workouts.map((w) => [w.id, w.date]))
-  const sets = ctx.setLogs.filter((s) => {
-    const date = dates.get(s.workoutId)
-    return date !== undefined && inWindow(date, ctx.today, window) && ctx.calfRaiseExerciseIds.includes(s.exerciseId) && (s.reps ?? 0) >= minReps
-  })
+  const sets = calfSets(item, ctx).filter((s) => (s.reps ?? 0) >= minReps)
   const left = sets.some((s) => s.side === 'left')
   const right = sets.some((s) => s.side === 'right')
   if (left && right) return { item, pass: true, detail: `a set of ${minReps} or more on each side in the last ${window} days` }
@@ -176,7 +192,46 @@ function runNoReaction(item: GateItem, ctx: GateContext): GateItemResult {
   })
   if (clean) return { item, pass: true, detail: `${clean.miles} miles on ${clean.date} with a clean morning after` }
   if (qualifying.length === 0) return { item, pass: false, detail: `no run of ${minMiles} miles or more yet` }
-  return { item, pass: false, detail: `${qualifying.length} runs of ${minMiles}+ miles, none with a clean morning check after` }
+  const miss = runMiss(item, ctx)
+  if (!miss) return { item, pass: false, detail: `no run of ${minMiles} miles or more yet` }
+  const { run, count, painOver, check } = miss
+  const reasons = [
+    ...(painOver ? [`pain reached ${run.maxPain}, over the line of 3`] : []),
+    ...(check === 'missing' ? [`no morning check for ${addDays(run.date, 1)} yet`] : check === 'clean' ? [] : [`the morning check after it read ${check}`]),
+  ].join(' and ')
+  const latest = `${run.miles} miles on ${run.date}`
+  return { item, pass: false, detail: count === 1 ? `${latest} doesn’t count: ${reasons}` : `${count} runs of ${minMiles}+ miles, none of which counts. The latest, ${latest}: ${reasons}` }
+}
+
+/** The latest run that reached the miles, and why it doesn't count. */
+export interface RunMiss {
+  run: Run
+  /** How many runs reached the miles; none of them counts. */
+  count: number
+  /** Pain during the run was over 3. */
+  painOver: boolean
+  /** The check the morning after it: none saved, or how it read. */
+  check: 'missing' | ReadingResult
+}
+
+/** Null when no run reaches the miles or when one counts; else the latest qualifying run by date, the last in the log when dates tie. */
+export function runMiss(item: GateItem, ctx: GateContext): RunMiss | null {
+  const minMiles = item.minMiles ?? 4
+  const qualifying = ctx.runs.filter((r) => !isSwap(r) && r.miles >= minMiles)
+  const read = (run: Run): RunMiss['check'] => {
+    const check = checkFor({ kind: 'run', id: run.id, date: run.date }, ctx.morningChecks)
+    return check === undefined ? 'missing' : morningReading(check).result
+  }
+  if (qualifying.some((run) => read(run) === 'clean' && run.maxPain <= 3)) return null
+  const run = [...qualifying].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+  if (!run) return null
+  return { run, count: qualifying.length, painOver: run.maxPain > 3, check: read(run) }
+}
+
+/** The first day every one of these dates is outside a window of this many days (`inWindow`); null for none. */
+export function windowClearsOn(dates: readonly IsoDate[], windowDays: number): IsoDate | null {
+  const latest = [...dates].sort().at(-1)
+  return latest === undefined ? null : addDays(latest, windowDays)
 }
 
 function manual(item: GateItem, gate: Gate, ctx: GateContext): GateItemResult {
