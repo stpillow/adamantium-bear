@@ -27,4 +27,4 @@ Given current state + audience + customer verbatim, this agent:
 - Add your customer interview library (raw transcripts) so the agent lifts verbatim language
 - Add your competitor positioning library so the agent triangulates against them
 - Add your standard proof points so they get reused consistently
-- Pair with `launch`, `microsite`, `campaign`, and `cold-email` skills so all surfaces inherit the hierarchy
+- Pair with `cold-email`, `one-pager` and `battlecard` so all surfaces inherit the hierarchy

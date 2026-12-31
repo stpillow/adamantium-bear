@@ -27,4 +27,4 @@ Given a subject + available inputs, this agent:
 - Add your customer interview transcript library so persona verbatim is automatic
 - Add your standard demo flow so enablement kits inherit it
 - Add a glossary of internal terms vs. customer terms so docs use the right language
-- Pair with `messaging`, `battlecard`, and `competitor-alternatives` skills to extend the suite
+- Pair with `messaging` and `battlecard` skills to extend the suite

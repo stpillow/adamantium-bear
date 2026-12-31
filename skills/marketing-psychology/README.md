@@ -25,4 +25,4 @@ Given a marketing asset + the action you want, this agent:
 
 - Add your brand voice rules so principle application stays on-tone
 - Add your historical A/B test data so the agent doesn't recommend tests you've already run
-- Pair with `messaging`, `cold-email`, `microsite`, and `campaign` skills so every customer-facing surface inherits sound psychology
+- Pair with `messaging` and `cold-email` skills so every customer-facing surface inherits sound psychology

@@ -1,6 +1,6 @@
 # Customizing Your AI GTM Skills
 
-The 16 skills in this repo work out of the box, but they work **dramatically better** when Claude knows who you are, what you sell, and who you sell to. This guide shows you how to go from generic outputs to outputs that sound like they came from someone on your team.
+The skills in this repo work out of the box, but they work **dramatically better** when Claude knows who you are, what you sell, and who you sell to. This guide shows you how to go from generic outputs to outputs that sound like they came from someone on your team.
 
 ---
 
