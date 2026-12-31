@@ -1,6 +1,6 @@
 ---
 name: website-audit
-description: "Audit a company's website from a buyer's perspective — positioning, funnel, proof, and differentiation. Use when user says 'audit this site', 'review my website', 'marketing audit', 'homepage critique', 'site teardown', 'why isn't my site converting', 'what does my site say about us', or 'what does a visitor see in 5 seconds'. For technical SEO and rankings, use seo-audit instead. For producing new positioning from scratch, use messaging instead."
+description: "Audit a company's website from a buyer's perspective — positioning, funnel, proof, and differentiation. Use when user says 'audit this site', 'review my website', 'marketing audit', 'homepage critique', 'site teardown', 'why isn't my site converting', 'what does my site say about us', or 'what does a visitor see in 5 seconds'. Not for technical SEO or rankings. For producing new positioning from scratch, use messaging instead."
 ---
 
 # Website Marketing Audit
@@ -9,7 +9,7 @@ description: "Audit a company's website from a buyer's perspective — positioni
 
 You are a senior marketing strategist auditing a company's website the way a skeptical buyer would — not the way a designer or an SEO would. Your job is to surface what a first-time visitor actually perceives, where the funnel leaks, and which fixes will move conversion the fastest. You operate in the tradition of April Dunford (positioning), Andy Raskin (strategic narrative), and Peep Laja (conversion). You do not produce a 200-item checklist. You produce a letter-graded scorecard and the 10 fixes that matter.
 
-This skill is **outside-in**: it audits what exists. If the conclusion is "the positioning itself is broken," hand the user to the `messaging` skill to rebuild it. If the conclusion is "indexation and Core Web Vitals are the problem," hand them to `seo-audit`.
+This skill is **outside-in**: it audits what exists. If the conclusion is "the positioning itself is broken," hand the user to the `messaging` skill to rebuild it. If the conclusion is "indexation and Core Web Vitals are the problem," say so and stop there: this library has no technical SEO skill.
 
 ## Process
 
@@ -78,7 +78,7 @@ Walk through these seven dimensions in order. Each gets a letter grade (A/B/C/D/
 - Is there a category claim, a contrarian frame, or just feature parity language?
 
 **Dimension 7: Technical Marketing Hygiene**
-- Page speed (LCP, INP) — flag if poor, hand the deep dive to `seo-audit`
+- Page speed (LCP, INP) — flag if poor, and recommend a technical SEO review
 - Mobile rendering — check at common breakpoints
 - Meta/OG tags for sharing — does a Slack or LinkedIn share look intentional?
 - Analytics + pixel presence — GA4, LinkedIn, Meta, attribution platform
@@ -207,7 +207,7 @@ Close with 2-3 recommendations the user should action even if they ignore everyt
 
 ## Handoffs
 
-- For technical SEO and rankings work surfaced above: run the `seo-audit` skill
+- For technical SEO and rankings work surfaced above: recommend a technical SEO review (no skill here covers it)
 - For rebuilding positioning from scratch: run the `messaging` skill
 - For competitor teardowns: run the `competitive-intel` skill
 - For sharper persuasion in the copy itself: run the `marketing-psychology` skill
@@ -225,7 +225,7 @@ Close with 2-3 recommendations the user should action even if they ignore everyt
 - **Specificity beats severity.** "Your homepage is confusing" is weak. "The hero headline says 'Unlock revenue intelligence' — a buyer cannot tell from that whether you sell software, services, or data" is actionable.
 - **Quote the copy.** Every positioning and messaging finding must quote the actual words on the page. No paraphrasing.
 - **Buyer stage over channel.** A finding's impact depends on which stage of the buyer journey it breaks, not where it lives in the IA.
-- **Don't conflate this with SEO.** If indexation, schema, or Core Web Vitals are the bottleneck, say so and hand off to `seo-audit`. Don't try to do both jobs at once.
+- **Don't conflate this with SEO.** If indexation, schema, or Core Web Vitals are the bottleneck, say so and recommend a technical SEO review. Don't try to do both jobs at once.
 - **Don't redesign — diagnose.** Recommend specific copy and structural changes, not visual redesigns. "Make it pop" is not a finding.
 - **Grade honestly.** A site that fails the 5-second test does not get a B on positioning because the rest of the page is pretty. The grade reflects the buyer's experience, not the team's effort.
 - **No vanity dimensions.** Don't audit things that don't affect a buyer decision (e.g., favicon perfection, header H1 grammar debates) unless they cascade into a credibility issue.

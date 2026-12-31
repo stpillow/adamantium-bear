@@ -4,6 +4,8 @@
 
 **Skill used:** `deal-strategy`
 
+**Note:** This example is from an earlier version of the skill. The current one scores all eight MEDDPICC elements and adds procurement stage, execution quality and coaching notes.
+
 ---
 
 # Deal Strategy: NovaBridge Financial

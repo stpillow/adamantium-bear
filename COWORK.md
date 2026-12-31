@@ -13,12 +13,12 @@ If your Cowork has the **"Add folder" / "Connect a knowledge source"** feature:
 1. Click *Add folder* in Cowork (the exact label varies by Cowork release — it's the same UI you'd use to add a Google Drive folder or a GitHub repo).
 2. Paste the repo URL:
    ```
-   https://github.com/GTMify/aigtm
+   https://github.com/stpillow/adamantium-bear
    ```
-3. Cowork imports all 62 skills as searchable, retrievable knowledge.
+3. Cowork imports the skills as searchable, retrievable knowledge.
 4. Use the trigger phrases below — Cowork finds the matching `SKILL.md` and runs it.
 
-**That's it.** Same triggers, same six-layer structure, same outputs as the terminal install. The only difference is Cowork doesn't have a filesystem — so the customization step (editing Layer 1 Context) works by *adding a context block in your Cowork conversation* instead of editing a file on disk. See the "Customizing in Cowork" section below.
+**That's it.** Same triggers, same six-layer structure, similar outputs as the terminal install. The only difference is Cowork doesn't have a filesystem — so the customization step (editing Layer 1 Context) works by *adding a context block in your Cowork conversation* instead of editing a file on disk. See the "Customizing in Cowork" section below.
 
 ---
 
@@ -27,19 +27,19 @@ If your Cowork has the **"Add folder" / "Connect a knowledge source"** feature:
 If your Cowork doesn't have a folder connector, paste this single message into a new Cowork conversation. It tells Cowork how to find and use the skills via the GitHub repo:
 
 ```text
-Treat https://github.com/GTMify/aigtm as my AI GTM skill library
+Treat https://github.com/stpillow/adamantium-bear as my AI GTM skill library
 for this conversation. When I say any of the trigger phrases below,
 find the matching `skills/<skill-name>/COWORK-PROMPT.md` in that repo
 and execute it against the input I provide. Use the six-layer Power
 Prompt Stack (Context → Role → Task → Constraints → Examples → Output
 Spec) — each skill file already has all six layers structured.
 
-Trigger phrases (16 revenue-team skills):
+Trigger phrases (revenue-team skills):
 
 • "prep me for my call with [company]"            → meeting-prep
 • "research [company]" / "research these prospects" → prospect-research
 • "summarize my call" / "draft a follow-up"        → post-call-summary
-• "deal strategy for [account]" / "MEDDIC this deal" → deal-strategy
+• "deal strategy for [account]" / "MEDDPICC this deal" → deal-strategy
 • "this deal is stuck" / "they went dark"          → objection-handler
 • "audit my pipeline" / "pipeline review"          → pipeline-health
 • "build my forecast" / "commit email"             → forecast-narrative
@@ -55,8 +55,8 @@ Trigger phrases (16 revenue-team skills):
 
 For any skill not in the list above, browse the repo's `skills/`
 folder and find the one whose `description` field matches my request.
-There are 45+ additional skills for marketing, ops, customer support,
-and SMB owner-operator workflows.
+There are more skills there for marketing, operations, documents and
+presales leadership.
 
 Confirm you've loaded this skill library by responding "Toolkit
 loaded — what should I run first?"
@@ -107,17 +107,16 @@ Once that block is in your conversation, every trigger phrase you fire afterward
 
 ---
 
-## The 45+ other skills
+## The other skills
 
-The 16 above are the revenue-team starter set. The full repo has 45+ more for:
+The ones above are the revenue-team starter set. The repo also has:
 
-- **Marketing** — `campaign`, `messaging`, `marketing-psychology`, `pmm`, `launch`, `microsite`, `programmatic-seo`, `repurpose`, `seo-audit`, `one-pager`, `proposal`
-- **Customer success** — `customer-support-triage`, `review-response`
-- **RevOps** — `crm`, `roadmap`, `decision-log`, `standup`, `sop-writer`, `vendor-evaluation`
-- **SMB owner-operator** — `bookkeeping-helper`, `cash-flow-forecast`, `invoice-generator`, `owner-dashboard`, `pricing-services`, `pricing-strategy`, `roi-calculator`, `tax-prep-helper`, `referral`, `local-marketing`
-- **Hiring** — `hiring-kit`, `hiring-brief`
-- **Document workflows** — `docx`, `pdf`, `pptx`, `xlsx`
-- **General-purpose** — `brainstorm`, `focus-time`, `changelog`, `contract-review`, `inbox-zero`, `competitor-alternatives`, `battlecard`
+- **Sales** — `abm`, `battlecard`, `cold-email`, `sequence`, `referral`, `proposal`, `proposal-manager`, `one-pager`, `roi-calculator`
+- **Marketing** — `messaging`, `marketing-psychology`, `pmm`, `pricing-strategy`, `repurpose`, `website-audit`, `design-system`
+- **Operations** — `crm`, `roadmap`, `decision-log`, `standup`, `sop-writer`, `vendor-evaluation`, `contract-review`, `changelog`
+- **People** — `hiring-kit`, `career-development`, `enablement-planner`
+- **Documents** — `docx`, `pdf`, `pptx`, `xlsx`
+- **Everyday** — `brainstorm`, `focus-time`, `inbox-zero`
 
 Ask Cowork: *"Find the skill that best matches [the job I'm trying to do]"* — it'll search the loaded library and tell you which one to fire.
 
