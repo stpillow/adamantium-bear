@@ -243,6 +243,43 @@ export function tagIntro(mode: EngineMode): string {
   return mode === 'tester' ? 'Optional. Tap any that fit; none is fine.' : TAG_INTRO
 }
 
+const sameItems = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x))
+
+/** Every field alike; the order flags and tags were ticked in does not matter. */
+export function sameForm(a: CheckForm, b: CheckForm): boolean {
+  return (
+    a.stiffnessUnder30Min === b.stiffnessUnder30Min &&
+    a.worseThanYesterday === b.worseThanYesterday &&
+    a.visibleSwelling === b.visibleSwelling &&
+    a.warmth === b.warmth &&
+    a.painChangePoints === b.painChangePoints &&
+    a.notes === b.notes &&
+    sameItems(a.redFlags, b.redFlags) &&
+    sameItems(a.tags, b.tags)
+  )
+}
+
+const answer = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null)
+const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+/** A stored draft read back as a form: anything a form can't hold is dropped, never guessed. */
+export function cleanCheckDraft(raw: unknown): CheckForm | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const d = raw as Record<string, unknown>
+  const pain = d.painChangePoints
+  return {
+    ...emptyForm(),
+    stiffnessUnder30Min: answer(d.stiffnessUnder30Min),
+    worseThanYesterday: answer(d.worseThanYesterday),
+    visibleSwelling: answer(d.visibleSwelling),
+    warmth: answer(d.warmth),
+    painChangePoints: typeof pain === 'number' && Number.isInteger(pain) && pain >= PAIN_CHANGE_MIN && pain <= PAIN_CHANGE_MAX ? pain : 0,
+    redFlags: texts(d.redFlags),
+    tags: texts(d.tags),
+    notes: typeof d.notes === 'string' ? d.notes : '',
+  }
+}
+
 /** The form prefilled from a check already saved this morning, so a second save amends it. */
 export function formFromCheck(check: MorningCheck): CheckForm {
   return {
@@ -255,6 +292,11 @@ export function formFromCheck(check: MorningCheck): CheckForm {
     tags: [...(check.tags ?? [])],
     notes: check.notes ?? '',
   }
+}
+
+/** The line over a form that opened with unsaved answers back. */
+export function draftWords(alreadySaved: boolean): string {
+  return alreadySaved ? 'Your unsaved changes are back. The saved check stays until you save again.' : 'Your unsaved answers are back. Nothing is saved until you tap Save.'
 }
 
 /** Ticks or unticks one entry of a list (a red flag, a tag), leaving the others. */

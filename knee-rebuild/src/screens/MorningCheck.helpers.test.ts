@@ -36,6 +36,7 @@ import {
   weekLateFlagWords,
   checkId,
   dateWords,
+  draftWords,
   emptyForm,
   errorWords,
   exerciseSentences,
@@ -251,6 +252,13 @@ describe('clearing a wrong tap', () => {
     expect(stopCheckOffer('full', stopped, '2026-11-05')).toBeNull()
     expect(stopCheckOffer('full', settings(), today)).toBeNull()
     expect(stopCheckOffer('tester', stopped, today)).toBeNull()
+  })
+})
+
+describe('the line over restored answers', () => {
+  it('says nothing is saved yet, or that the saved check stays', () => {
+    expect(draftWords(false)).toBe('Your unsaved answers are back. Nothing is saved until you tap Save.')
+    expect(draftWords(true)).toBe('Your unsaved changes are back. The saved check stays until you save again.')
   })
 })
 

@@ -27,6 +27,7 @@ import {
   type CheckForm,
   type CheckSubject,
   dateWords,
+  draftWords,
   emptyForm,
   errorWords,
   checkResultView,
@@ -43,6 +44,7 @@ import {
   nextTimeView,
   PAIN_CHANGE_MAX,
   PAIN_CHANGE_MIN,
+  sameForm,
   saveWords,
   subjectFor,
   tagIntro,
@@ -52,6 +54,7 @@ import {
   withCheck,
   wrongTapView,
 } from './MorningCheck.helpers.ts'
+import { clearCheckDraft, dropOldCheckDrafts, readCheckDraft, writeCheckDraft } from './MorningCheck.drafts.ts'
 
 const TITLE = 'Morning check'
 
@@ -197,7 +200,8 @@ function CheckFormScreen({
   history: History
   onSaved: (saved: Saved) => void
 }) {
-  const [form, setForm] = useState<CheckForm>(() => (initial ? formFromCheck(initial) : emptyForm()))
+  const [opening] = useState<CheckForm>(() => (initial ? formFromCheck(initial) : emptyForm()))
+  const [form, setForm, discard] = useDraftedForm(today, today, opening)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const existing = initial ? existingCheckLine(mode, initial) : null
@@ -229,6 +233,7 @@ function CheckFormScreen({
       }
     }
     setSaving(false)
+    clearCheckDraft(window.localStorage, today)
     onSaved({ check, subject, settings: next, history: withCheck(history, check) })
   }
 
@@ -247,10 +252,47 @@ function CheckFormScreen({
       {/* He may have unticked, saved and left: the offer waits here too, while nothing is ticked. */}
       <WrongTap mode={mode} view={form.redFlags.length > 0 ? null : wrongTapView(mode, { settings, checks: history.morningChecks, today })} today={today} onReleased={() => undefined} />
 
+      <Restored discard={discard} alreadySaved={initial !== null} />
+
       <CheckFields mode={mode} form={form} setForm={setForm} late={false} />
 
       <SaveBar line={words.line} label={saving ? 'Saving…' : words.label} disabled={saving || !words.ready} error={error} onPress={() => void save()} />
     </Screen>
+  )
+}
+
+/**
+ * One morning's form, kept as a draft while unsaved (MorningCheck.drafts.ts). The third value is
+ * null unless the form opened with a draft back; calling it returns to how the form would have opened.
+ */
+function useDraftedForm(morning: IsoDate, today: IsoDate, opening: CheckForm) {
+  const [form, setForm] = useState<CheckForm>(() => {
+    dropOldCheckDrafts(window.localStorage, today)
+    return readCheckDraft(window.localStorage, morning) ?? opening
+  })
+  const [restored, setRestored] = useState(() => !sameForm(form, opening))
+  useEffect(() => {
+    writeCheckDraft(window.localStorage, morning, form, opening)
+  }, [morning, form, opening])
+  const discard = restored
+    ? () => {
+        setForm(opening)
+        setRestored(false)
+      }
+    : null
+  return [form, setForm, discard] as const
+}
+
+/** Says the unsaved answers are back, with the way to drop them. */
+function Restored({ discard, alreadySaved }: { discard: (() => void) | null; alreadySaved: boolean }) {
+  if (discard === null) return null
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p className="text-body text-on-dark">{draftWords(alreadySaved)}</p>
+      <Button variant="quiet" onClick={discard}>
+        Discard them
+      </Button>
+    </div>
   )
 }
 
@@ -399,7 +441,8 @@ function LateCheckScreen({ mode, morning, today, settings, history, onSaved }: {
   const sessionDay = addDays(morning, -1)
   const ask = (on: IsoDate, h: History): LateCheckOffer => lateCheckFor({ sessionDay, today: on, startDate: settings.startDate, workouts: h.workouts, runs: h.runs, checks: h.morningChecks })
   const [offer] = useState<LateCheckOffer>(() => ask(today, history))
-  const [form, setForm] = useState<CheckForm>(emptyForm)
+  const [opening] = useState<CheckForm>(emptyForm)
+  const [form, setForm, discard] = useDraftedForm(morning, today, opening)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -441,12 +484,14 @@ function LateCheckScreen({ mode, morning, today, settings, history, onSaved }: {
       return
     }
     setSaving(false)
+    clearCheckDraft(window.localStorage, morning)
     onSaved({ check, sessionDay, changes: lateChanges(mode, { check, today, settings, history, program: PROGRAM }) })
   }
 
   return (
     <Screen title={TITLE} lead={lateSubjectWords(subject, sessionDay, PROGRAM.templates)}>
       <p className="text-body text-on-dark-dim">{lateFormLine(mode)}</p>
+      <Restored discard={discard} alreadySaved={false} />
       <CheckFields mode={mode} form={form} setForm={setForm} late />
       <SaveBar line={words.line} label={saving ? 'Saving…' : words.label} disabled={saving || !words.ready} error={error} onPress={() => void save()} />
     </Screen>
