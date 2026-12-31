@@ -9,7 +9,7 @@ import { Button } from '../components/Button.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useHistory, useSettings } from '../db/hooks.ts'
 import { scheduledSession } from '../rules/calendar.ts'
-import { healthOffers, healthSpan, withHeartRate, type HealthOffer, type HealthWorkout } from '../rules/healthImport.ts'
+import { healthOffers, healthSpan, liftStanding, withHeartRate, type HealthOffer, type HealthWorkout } from '../rules/healthImport.ts'
 import { runTypeFor } from '../rules/weekPlan.ts'
 import type { IsoDate } from '../schema/index.ts'
 import { listWords, offerWords, PERMISSION_HINT } from './AppleHealth.helpers.ts'
@@ -71,9 +71,17 @@ export function AppleHealth() {
           const session = sessionOn(date)
           return session ? runTypeFor(session) : null
         },
-        scheduledLift: (date) => {
+        liftOn: (date) => {
           const session = sessionOn(date)
-          return session !== null && sessionLetter(session) !== null
+          return liftStanding({
+            date,
+            today,
+            startDate: settings.startDate,
+            currentPhase: settings.currentPhase,
+            phaseEnteredWeek: settings.phaseEnteredWeek,
+            letter: session === null ? null : sessionLetter(session),
+            templates: PROGRAM.templates,
+          })
         },
         runs: history.runs,
         liftDays: new Set(history.workouts.map((w) => w.date)),
@@ -120,7 +128,7 @@ export function AppleHealth() {
                     <Button variant={offer.alreadyLogged ? 'quiet' : 'secondary'} disabled={busy} onClick={() => void open(offer)}>
                       {offer.alreadyLogged ? 'Log it anyway' : 'Log it'}
                     </Button>
-                  ) : offer.planned ? (
+                  ) : offer.standing === 'loggable' ? (
                     <Button onClick={() => navigate({ name: 'preview', date: offer.date })}>Open that day</Button>
                   ) : null}
                 </div>

@@ -27,8 +27,9 @@ describe('offerWords', () => {
   })
   it('a strength workout goes to its day', () => {
     const lift = { kind: 'lift', id: 'B', date: '2026-12-22', source: null } as const
-    expect(offerWords({ ...lift, planned: false }).detail).toBe('Apple Health. No lift was planned that day, so it can’t be logged here.')
-    expect(offerWords({ ...lift, planned: true }).detail).toBe('Apple Health. Log it from that day’s preview, with its sets.')
+    expect(offerWords({ ...lift, standing: 'unplanned' }).detail).toBe('Apple Health. No lift was planned that day, so it can’t be logged here.')
+    expect(offerWords({ ...lift, standing: 'other-phase' }).detail).toMatch(/isn’t part of the current phase/)
+    expect(offerWords({ ...lift, standing: 'loggable' }).detail).toBe('Apple Health. Log it from that day’s preview, with its sets.')
   })
 })
 

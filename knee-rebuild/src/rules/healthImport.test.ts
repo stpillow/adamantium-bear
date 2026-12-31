@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { healthOffers, healthSpan, sameOuting, withHeartRate, type HealthContext, type HealthWorkout } from './healthImport.ts'
+import { healthOffers, healthSpan, liftStanding, sameOuting, withHeartRate, type HealthContext, type HealthWorkout } from './healthImport.ts'
+import { program as PROGRAM } from '../program/program.ts'
+import { lateLift } from './retro.ts'
 
 const ctx = (patch: Partial<HealthContext> = {}): HealthContext => ({
   timeZone: 'America/New_York',
   dates: ['2026-12-21', '2026-12-22', '2026-12-23'],
   scheduledRun: (date) => (date === '2026-12-23' ? 'long' : null),
   runs: [],
-  scheduledLift: () => true,
+  liftOn: () => 'loggable',
   liftDays: new Set(),
   ...patch,
 })
@@ -60,8 +62,8 @@ describe('healthOffers', () => {
 
   it('a strength workout points at its day, unless a lift is already logged there', () => {
     const lift = workout({ workoutType: 'strengthTraining' })
-    expect(only(lift)).toEqual({ kind: 'lift', id: 'A1', date: '2026-12-22', source: 'Shawn’s Apple Watch', planned: true })
-    expect(healthOffers([lift], ctx({ scheduledLift: () => false })).offers[0]).toMatchObject({ kind: 'lift', planned: false })
+    expect(only(lift)).toEqual({ kind: 'lift', id: 'A1', date: '2026-12-22', source: 'Shawn’s Apple Watch', standing: 'loggable' })
+    expect(healthOffers([lift], ctx({ liftOn: () => 'unplanned' })).offers[0]).toMatchObject({ kind: 'lift', standing: 'unplanned' })
     expect(healthOffers([lift], ctx({ liftDays: new Set(['2026-12-22']) }))).toEqual({ offers: [], leftOut: 0 })
   })
 
@@ -112,5 +114,32 @@ describe('healthSpan', () => {
   it('starts a day early, with the milliseconds the plugin’s date parser insists on', () => {
     expect(healthSpan(['2026-12-21', '2026-12-22'], new Date('2026-12-22T15:00:00Z'))).toEqual({ startDate: '2026-12-20T00:00:00.000Z', endDate: '2026-12-22T15:00:00.000Z' })
     expect(healthSpan([], new Date())).toBeNull()
+  })
+})
+
+describe('liftStanding', () => {
+  // Week 5 starts Monday, Nov 30; the phase began with it.
+  const at = (date: string, patch = {}) =>
+    liftStanding({ date, today: '2026-12-01', startDate: '2026-11-02', currentPhase: 2, phaseEnteredWeek: 5, letter: 'A', templates: [{ phase: 2, letter: 'A' }], ...patch })
+  it('a lift day in this phase can be logged, today included', () => {
+    expect(at('2026-11-30')).toBe('loggable')
+    expect(at('2026-12-01')).toBe('loggable')
+  })
+  it('a lift day before the phase began cannot, though it is inside the 14 days', () => {
+    expect(at('2026-11-27')).toBe('other-phase')
+    expect(at('2026-11-27', { phaseEnteredWeek: 1 })).toBe('loggable')
+  })
+  it('nor can one the phase has no session written for, or a day with no lift', () => {
+    expect(at('2026-11-30', { letter: 'C' })).toBe('other-phase')
+    expect(at('2026-11-30', { letter: null })).toBe('unplanned')
+  })
+  it('agrees with lateLift, which has the last word on a past day', () => {
+    for (const date of ['2026-11-20', '2026-11-27', '2026-11-30']) {
+      for (const letter of ['A', 'C', null] as const) {
+        const made = lateLift({ date, today: '2026-12-01', startDate: '2026-11-02', currentPhase: PROGRAM.templates[0]?.phase ?? 1, phaseEnteredWeek: 5, letter, templates: PROGRAM.templates, workouts: [], locationId: 'gym' })
+        const standing = liftStanding({ date, today: '2026-12-01', startDate: '2026-11-02', currentPhase: PROGRAM.templates[0]?.phase ?? 1, phaseEnteredWeek: 5, letter, templates: PROGRAM.templates })
+        expect(standing === 'loggable', `${date} ${letter}`).toBe(made.ok)
+      }
+    }
   })
 })

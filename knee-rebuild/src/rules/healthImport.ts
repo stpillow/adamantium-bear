@@ -1,5 +1,6 @@
-import type { IsoDate, Run, RunType } from '../schema/index.ts'
+import type { IsoDate, Run, RunType, SessionLetter, SessionTemplate } from '../schema/index.ts'
 import { addDays, todayIn } from './calendar.ts'
+import { retroDates } from './retro.ts'
 import { hrFromStrava, type RunDraft } from './stravaImport.ts'
 
 /*
@@ -36,6 +37,26 @@ const RUNS = new Set(['running', 'runningTreadmill'])
 const SWAPS: Readonly<Record<string, RunType>> = { elliptical: 'elliptical-swap', rowing: 'rower-swap', rowingMachine: 'rower-swap' }
 const LIFTS = new Set(['strengthTraining', 'traditionalStrengthTraining', 'functionalStrengthTraining'])
 
+/** Whether a day's preview can log a lift: yes; no lift is scheduled; or the one that is isn't the current phase's. */
+export type LiftStanding = 'loggable' | 'unplanned' | 'other-phase'
+
+/** `lateLift`'s terms (141) for a past day, asked before he is sent there; today's lift needs only its template. */
+export function liftStanding(input: {
+  date: IsoDate
+  today: IsoDate
+  startDate: IsoDate
+  currentPhase: number
+  phaseEnteredWeek: number
+  /** The lift the schedule (with its moves) puts on `date`, or null. */
+  letter: SessionLetter | null
+  templates: readonly Pick<SessionTemplate, 'phase' | 'letter'>[]
+}): LiftStanding {
+  const { date, today, startDate, currentPhase, phaseEnteredWeek, letter, templates } = input
+  if (letter === null) return 'unplanned'
+  if (!templates.some((t) => t.phase === currentPhase && t.letter === letter)) return 'other-phase'
+  return date === today || retroDates(today, startDate, phaseEnteredWeek).includes(date) ? 'loggable' : 'other-phase'
+}
+
 export type HealthOffer =
   | {
       kind: 'run'
@@ -57,8 +78,7 @@ export type HealthOffer =
       id: string
       date: IsoDate
       source: string | null
-      /** The schedule holds a lift that day: only then can its preview log one. */
-      planned: boolean
+      standing: LiftStanding
     }
 
 export interface HealthContext {
@@ -68,8 +88,7 @@ export interface HealthContext {
   dates: readonly IsoDate[]
   /** The run the schedule puts on a day, or null. */
   scheduledRun: (date: IsoDate) => RunType | null
-  /** Whether the schedule puts a lift on a day. */
-  scheduledLift: (date: IsoDate) => boolean
+  liftOn: (date: IsoDate) => LiftStanding
   runs: readonly Pick<Run, 'date' | 'type' | 'miles' | 'minutes'>[]
   /** Days with a lift already logged or started: a strength workout then is that session. */
   liftDays: ReadonlySet<IsoDate>
@@ -97,7 +116,7 @@ export function healthOffers(workouts: readonly HealthWorkout[], ctx: HealthCont
     const id = w.platformId ?? w.startDate
     const source = w.sourceName?.trim() || null
     if (LIFTS.has(w.workoutType)) {
-      if (!ctx.liftDays.has(date)) offers.push({ kind: 'lift', id, date, source, planned: ctx.scheduledLift(date) })
+      if (!ctx.liftDays.has(date)) offers.push({ kind: 'lift', id, date, source, standing: ctx.liftOn(date) })
       continue
     }
     const swap = SWAPS[w.workoutType] ?? null
