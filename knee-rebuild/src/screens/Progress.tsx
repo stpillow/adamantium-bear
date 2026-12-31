@@ -13,6 +13,7 @@ import { deleteVo2Reading, saveVo2Reading, type History } from '../db/repo.ts'
 import type { IsoDate, KoosEntry, Settings, Vo2Reading } from '../schema/index.ts'
 import {
   LIST_LIMIT,
+  bestSetsView,
   exerciseView,
   loadSubtitle,
   pickedRow,
@@ -27,6 +28,7 @@ import {
   vo2NotDeletedWords,
   vo2NotSavedWords,
   type AdherenceView,
+  type BestSetsView,
   type CleanDaysView,
   type ExerciseRow,
   type ExerciseView,
@@ -100,6 +102,13 @@ function ProgressBody({ today, settings, history, vo2Readings, koosEntries }: { 
     [row, view.records, history.setLogs, settings.injuredSide],
   )
 
+  // Batch G, display only and the same in either mode: the picked exercise's best finished sets. Its fitness, fatigue and form
+  // (`fitnessFormView`) is built and tested but not shown: a second contested reading of the load waits for its critiques (PROGRAM-QUESTIONS 244j).
+  const bests = useMemo(
+    () => (row && exercise ? bestSetsView({ records: view.records, row, exercise: exercise.exercise, injuredSide: settings.injuredSide }) : null),
+    [row, exercise, view.records, settings.injuredSide],
+  )
+
   const pick = (id: string) => {
     setPicked(id)
     // The chart sits under the list; bring it into view so the tap shows its answer.
@@ -110,7 +119,7 @@ function ProgressBody({ today, settings, history, vo2Readings, koosEntries }: { 
   return (
     <Screen title={TITLE} lead={progressLead(mode)}>
       <CleanDays clean={view.clean} adherence={view.adherence} downPeriods={view.downPeriods} />
-      <LoadSection rows={view.exercises} row={row} exercise={exercise} showAll={showAll} onShowAll={setShowAll} onPick={pick} chartRef={chartRef} />
+      <LoadSection rows={view.exercises} row={row} exercise={exercise} bests={bests} showAll={showAll} onShowAll={setShowAll} onPick={pick} chartRef={chartRef} />
       <SymmetrySection row={row} exercise={exercise} settings={settings} refs={view.refs} />
       <MilesSection miles={view.miles} />
       <TrainingLoadSection training={view.training} />
@@ -177,6 +186,7 @@ function LoadSection({
   rows,
   row,
   exercise,
+  bests,
   showAll,
   onShowAll,
   onPick,
@@ -185,6 +195,7 @@ function LoadSection({
   rows: ExerciseRow[]
   row: ExerciseRow | null
   exercise: ExerciseView | null
+  bests: BestSetsView | null
   showAll: boolean
   onShowAll: (v: boolean) => void
   onPick: (id: string) => void
@@ -234,6 +245,19 @@ function LoadSection({
         <h3 className="font-sans text-lead font-medium text-on-dark">{row.name}</h3>
         <p className="text-small text-on-dark-muted">{loadSubtitle(exercise.chart, exercise.exercise, row.name)}</p>
         <LoadChart key={row.id} chart={exercise.chart} name={row.name} />
+        {bests && bests.lines.length > 0 ? (
+          <div className="flex flex-col gap-1 pt-2">
+            <h4 className="font-mono text-label uppercase tracking-[0.22em] text-on-dark-muted">Best sets</h4>
+            <ul className="flex flex-col">
+              {bests.lines.map((line) => (
+                <li key={line} className="border-t border-on-dark-faint py-2 text-body text-on-dark wrap-anywhere">
+                  {line}
+                </li>
+              ))}
+            </ul>
+            {bests.note ? <p className="text-small text-on-dark-muted">{bests.note}</p> : null}
+          </div>
+        ) : null}
       </div>
     </section>
   )

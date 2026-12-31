@@ -10,12 +10,18 @@ import {
   CHRONIC_LAMBDA,
   CLOCK_MAX_MINUTES,
   EFFORT_RPE,
+  FATIGUE_LAMBDA,
+  FITNESS_LAMBDA,
+  FORM_LEVEL_SHARE,
   acuteChronic,
   bandFor,
   clockMinutes,
   dailyTrainingLoads,
   effortFromRpe,
   estimateMinutes,
+  fitnessForm,
+  fitnessFormTrend,
+  formWordFor,
   hrLoadOf,
   hrPair,
   hrReserve,
@@ -546,5 +552,85 @@ describe('weekly training load, by program week', () => {
       { week: 3, load: 0, sessions: 0, notCounted: 0, isDeload: false, hrLoad: 0, withHr: 0, hrNotCounted: 0, runs: 0 },
       { week: 4, load: 70, sessions: 1, notCounted: 0, isDeload: true, hrLoad: 0, withHr: 0, hrNotCounted: 0, runs: 1 },
     ])
+  })
+})
+
+describe('fitness, fatigue and form: the long and short smoothed rates and their difference (Batch G, PROGRAM-QUESTIONS 244)', () => {
+  const today = '2026-12-15'
+
+  it('the published time constants, in the published form: 1 − e^(−1/τ) at 42 and 7 days', () => {
+    expect(FITNESS_LAMBDA).toBeCloseTo(1 - Math.exp(-1 / 42), 12)
+    expect(FATIGUE_LAMBDA).toBeCloseTo(1 - Math.exp(-1 / 7), 12)
+    expect(FITNESS_LAMBDA).toBeCloseTo(0.02353, 5)
+    expect(FATIGUE_LAMBDA).toBeCloseTo(0.13312, 5)
+  })
+
+  it('steady training reads level: both rates are a week at the daily load, form 0', () => {
+    const r = fitnessForm(daily('d', '2026-10-01', '2026-12-14', 100), today)
+    expect(r.state).toBe('shown')
+    expect(r.through).toBe('2026-12-14')
+    expect(r.fitness).toBeCloseTo(700, 8)
+    expect(r.fatigue).toBeCloseTo(700, 8)
+    expect(r.form).toBeCloseTo(0, 8)
+    expect(r.word).toBe('level')
+  })
+
+  it('a harder recent stretch reads above: fatigue climbs faster than fitness, form goes negative', () => {
+    const r = fitnessForm([...daily('base', '2026-10-01', '2026-12-07', 100), ...daily('hard', '2026-12-08', '2026-12-14', 200)], today)
+    expect(r.word).toBe('above')
+    expect(r.fatigue ?? 0).toBeGreaterThan(r.fitness ?? 0)
+    expect(r.form ?? 0).toBeLessThan(0)
+    expect(r.form).toBeCloseTo((r.fitness ?? 0) - (r.fatigue ?? 0), 10)
+  })
+
+  it('a quiet recent stretch reads below: fatigue falls away first, form goes positive', () => {
+    const r = fitnessForm(daily('base', '2026-10-01', '2026-12-07', 100), today)
+    expect(r.word).toBe('below')
+    expect(r.fatigue ?? 0).toBeLessThan(r.fitness ?? 0)
+    expect(r.form ?? 0).toBeGreaterThan(0)
+  })
+
+  it('the word is strict on a tenth of fitness either way', () => {
+    expect(FORM_LEVEL_SHARE).toBe(0.1)
+    expect(formWordFor(1000, 1100)).toBe('level')
+    expect(formWordFor(1000, 1100.001)).toBe('above')
+    expect(formWordFor(1000, 900)).toBe('level')
+    expect(formWordFor(1000, 899.999)).toBe('below')
+    expect(formWordFor(1000, 1000)).toBe('level')
+  })
+
+  it('ends yesterday: today’s session changes nothing, and neither does anything logged later', () => {
+    const base = daily('d', '2026-10-01', '2026-12-14', 100)
+    const plain = fitnessForm(base, today)
+    expect(fitnessForm([...base, entry('today', today, 5000), entry('later', '2026-12-20', 5000)], today)).toEqual(plain)
+  })
+
+  it('is too early until the first session or run is 42 days back, and says when it starts', () => {
+    // 42 days before Dec 15 is Nov 3.
+    expect(fitnessForm([entry('first', '2026-11-04', 100)], today)).toMatchObject({ state: 'too-early', startsOn: '2026-12-16', fitness: null, fatigue: null, form: null, word: null })
+    expect(fitnessForm([entry('first', '2026-11-03', 100), entry('a', '2026-12-10', 100)], today).state).toBe('shown')
+    expect(fitnessForm([], today)).toMatchObject({ state: 'too-early', startsOn: null })
+  })
+
+  it('with nothing counted there is nothing to show: unknown is never 0 fitness', () => {
+    expect(fitnessForm([entry('first', '2026-10-01', null), entry('a', '2026-12-10', null)], today)).toMatchObject({ state: 'none', fitness: null, word: null })
+  })
+
+  it('an uncounted session adds nothing: the same numbers as without it', () => {
+    const base = daily('d', '2026-10-01', '2026-12-14', 100)
+    expect(fitnessForm([...base, entry('gap', '2026-12-10', null)], today)).toEqual(fitnessForm(base, today))
+  })
+
+  it('the trend looks back a week at a time, newest first, each as that morning read, and stops where it is too early', () => {
+    const entries = [...daily('base', '2026-10-20', '2026-12-07', 100), ...daily('hard', '2026-12-08', '2026-12-14', 200)]
+    const trend = fitnessFormTrend(entries, today, 6)
+    // Oct 20 is 42 days back on Dec 1, so Dec 15, Dec 8 and Dec 1 show and Nov 24 is too early.
+    expect(trend.map((t) => t.through)).toEqual(['2026-12-14', '2026-12-07', '2026-11-30'])
+    expect(trend[0]).toEqual(fitnessForm(entries, today))
+    expect(trend[1]).toEqual(fitnessForm(entries, addDays(today, -7)))
+    expect(trend[1]?.word).toBe('level')
+    expect(trend[0]?.word).toBe('above')
+    expect(fitnessFormTrend(entries, today, 2)).toHaveLength(2)
+    expect(fitnessFormTrend([], today, 6)).toEqual([])
   })
 })

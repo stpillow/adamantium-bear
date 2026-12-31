@@ -492,9 +492,48 @@ Reading taken: an exact list, not "any `*.vercel.app`", so a preview never tells
 
 Those are docs/domain-and-ios-plan.md section 2 step 3. Before then it would send a phone to a dead address (on Dec 25 the name still reached Squarespace and failed HTTPS). Reading taken (Dec 25, after the review): the hold is in the code, not only in these words. The notice is built in switched off (`MOVE_LIVE = false` in `src/rules/host.ts`, pinned by its test), so `dev` can be released for any other milestone without carrying it. Turning it on is its own small PR, made only after the check passes, with the test changed beside it; the release after that one carries it to phones. `knee-rebuild.vercel.app` keeps serving, with no redirect, until every phone has carried its log across (step 7). **confirm**
 
+## Batch G: plate math, last time, best sets, fitness and form (Dec 21)
+
+Four display-only additions from the feature plan (docs/feature-research-and-evidence-plan.md section 5). None changes a prescription, a reading, a gate or storage. Numbered from 241: 238 to 240 are taken on the M-D1 branch (the custom domain), not yet merged when this was written.
+
+241. **Plate math: which plates, and what a load is** (`src/rules/plates.ts`, `plateLine` in `src/screens/session/CardContext.helpers.ts`). Under the load field of a plate-loaded lift (the four Smith lifts and the 45° leg press) the runner says one side's plates for the number in the field, and follows the stepper: "Each side: 45 + 25 + 10". Readings taken:
+   - (a) The logged load is the total of the plates, both sides together, the Smith bar left out, as program.md's setup note says ("ignore it and track plates"). One side is half of it.
+   - (b) The plates are 45, 25, 10, 5 and 2.5 lb. **No 35s**, on purpose: clubs often don't stock them, and a stack that never asks for one can always be loaded. With 35s, 60 a side would be 35 + 25, one plate fewer than 45 + 10 + 5. **confirm**: does your club's Smith have 35s, and do you want them used?
+   - (c) The fewest plates that make the half; of two equally short stacks, the heavier plates (45 + 5, not 25 + 25).
+   - (d) A typed load the plates can't halve (93 lb) gets the nearest stack under it and says what a side is short. Never a heavier stack than was typed: the conservative side.
+   - (e) Shown in both engine modes: it is arithmetic on the typed number. Not shown while the app is still waiting for a first load.
+   - Not built: the same hint for dumbbells or stacks (nothing to compute), and machine-setting notes per gym, which need a Dexie version (see the plan's section 5).
+
+242. **Last time on the card** (`src/rules/lastTime.ts`, `lastTimeLine`). The Now card says what the most recent earlier session logged for the exercise and side on it: "Last time, Thursday Dec 10: 90 lb × 10; 110 lb × 8, 8 · pain up to 3". Readings taken:
+   - (a) "Earlier" is by the day the session happened, strictly before the day of the session on screen (as `recordsBefore`). A session being corrected after the fact sees only what came before it.
+   - (b) Finished and ended-early sessions count; stopped sets are shown and marked.
+   - (c) The side is matched exactly. On a per-side slot the healthy side shows its own last session, which can be an older day than the injured side's when the injured side stopped the exercise.
+   - (d) The exercise is the one on the card, so after a swap it is the swapped exercise's last time, whichever slot it ran on.
+   - (e) Pain is shown as rated, in both modes. It is the log read back, not a reading: no clean, hold or back off word.
+   - (f) The risk considered: last time's numbers beside a lower prescription (after a back-off) could read as a dare. The line is dimmer than the prescription and carries its pain, and the prefill is still the engine's. **confirm** you want it, or want it hidden when the prescription is below it.
+
+243. **Best sets on Progress** (`src/rules/bests.ts`, `bestSetsView`). Under the picked exercise's load chart: each side's best finished set, its day, and how many sessions have come since. Readings taken:
+   - (a) Progress only, never in the runner, and no celebration: a record shown mid-session is a nudge to push through pain for a number. The words say "a record, not a target".
+   - (b) No estimated one-rep max. The program works at 8 to 15 reps at RPE 6 to 8, outside the range those formulas were fitted on.
+   - (c) Best is the heaviest load, then the most reps or seconds; on an assisted exercise the least assist. A tie keeps the day it was first done.
+   - (d) A stopped set is never a best.
+   - (e) Like for like, as symmetry's rule in 112: only sets at the step height, range stop and stage the side's latest session ended on. No order between setups is assumed, so moving to a higher step starts a new best rather than losing to a heavier set on the lower one.
+   - (f) Pain is not a filter: a finished set at pain 5 can be the best. Filtering on pain would be a pain-derived decision in tester mode (the M-U3 allowlist's test), and the reading already says what that session meant. **confirm**, or say bests should only count sets at pain 3 or under.
+
+244. **Fitness, fatigue and form** (`fitnessForm` in `src/rules/trainingLoad.ts`, `fitnessFormView`). The open half of the feature plan's candidate 4. Under the training-load warning: fitness (the long smoothed rate of the daily training load), fatigue (the short one) and form (fitness minus fatigue), with the weeks before listed under it. Readings taken:
+   - (a) Words and numbers, no chart yet: a two-line chart is a follow-up once the numbers have earned their place.
+   - (b) The published time constants, 42 and 7 days, in the published form (each day the rate moves toward the day's load by 1 − e^(−1/τ)), not the warning's λ = 2/(N + 1). The two are different conventions: a 42-day time constant weighs the past about twice as long as a 42-day span. The warning is unchanged.
+   - (c) Bias-corrected from a zero seed, as the warning is (162b). Other apps seed at zero and let it catch up, which for the first months reads fatigue above fitness by construction.
+   - (d) Printed as a week at that rate (× 7), so the numbers sit on the scale of the weekly columns. Other apps print a day's.
+   - (e) Through yesterday, as the warning.
+   - (f) Quiet until the first session or run is 42 days back.
+   - (g) The word: fatigue more than a tenth of fitness above it reads "Above", more than a tenth below reads "Below", else "Level". No "fresh", "optimal" or "risk": those are targets and verdicts the program never wrote. **confirm** the tenth, or pick another line.
+   - (h) It overlaps the warning: both compare a short rate with a long one. The warning answers "is this week a spike"; this shows the two rates and their gap over the weeks. If one is enough, this is the one to drop.
+   - (i) Sessions with no training load counted are not in it (the list under the chart names them); deload weeks pull fatigue down, as planned. No skew words here, unlike the warning.
+
 ## M-H1: the hardening and interface pass (Dec 21)
 
-Numbers 241 to 244 are skipped: another open pull request held them when this was written. Each entry here is a reading taken without Shawn in the room; the ones marked **confirm** are his to overturn.
+Numbers 241 to 244 are Batch G's, above: its pull request was open and held them when this was written. Each entry here is a reading taken without Shawn in the room; the ones marked **confirm** are his to overturn.
 
 245. **What ends a session** (amends 214, 216; `session_epoch` in `api/_accounts.ts`, `checkSession` in `api/_session.ts`). A recode never ended a session made with the old code, so a leaked code that had already been redeemed stayed signed in for good, and docs/accounts.md named recode as the remedy for exactly that. Reading taken: a per-account epoch, sealed into the cookie. `recode` and the new `npm run accounts -- sign-out <id>` move it and end every session of that account; a cookie from before the migration reads as epoch 0 and keeps working. The app's own Sign out still clears only that context's cookie: ending the account's other context from a tap would be a behaviour change. What that leaves: a cookie copied before an in-app Sign out opens until a recode, a `sign-out`, a revoke or a generation bump. A recode of Shawn's own account now drops both his contexts to the program as written until he types the new code in each. **confirm**
 

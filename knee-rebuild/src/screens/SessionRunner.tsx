@@ -22,6 +22,7 @@ import { asksForRack, notHereSlots, skipTakesBack, swapOffer, type SwapOffer } f
 import { warmUpParts } from '../rules/warmUp.ts'
 import type { IsoDate, Location, SessionTemplate, SetLog, SetSide, Settings, StopReason, Workout } from '../schema/index.ts'
 import { ActiveCard } from './session/ActiveCard.tsx'
+import { lastTimeFor, lastTimeLine } from './session/CardContext.helpers.ts'
 import { DoneBar } from './session/DoneBar.tsx'
 import { EndPanel, FinishPanel } from './session/EndPanels.tsx'
 import { GymLine } from './session/GymLine.tsx'
@@ -625,6 +626,12 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
         late,
       })
     : null
+  // What the last session logged for the exercise and side on the card (Batch G, display only): the log read back, in both modes.
+  const lastSide = activeSlot ? (editing?.side ?? activeStep?.side ?? sideSets(activeSlot)[0]?.side) : undefined
+  const lastLine =
+    activeModel && lastSide
+      ? lastTimeLine(lastTimeFor({ workouts: history.workouts, setLogs: history.setLogs, exerciseId: activeModel.exercise.id, side: lastSide, before: workout.date }), activeModel.exercise, activeModel.repUnit)
+      : null
 
   return (
     <Screen title={`Session ${template.letter}`} lead={lead}>
@@ -717,6 +724,7 @@ function Runner({ mode, workout, template, sets, settings, history, today, lead,
             slot={activePlan.slot}
             route={activePlan.route}
             model={activeModel}
+            lastTime={lastLine}
             step={activeStep}
             editing={editing}
             slotSets={slotSetsOf(activePlan.slot.id)}
