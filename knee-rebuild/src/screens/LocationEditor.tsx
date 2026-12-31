@@ -6,7 +6,7 @@ import { Button } from '../components/Button.tsx'
 import { Choice, Note, Section } from '../components/FormParts.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { useActiveLocation, useLocations, useProgramOverrides, useSettings } from '../db/hooks.ts'
-import { addExtra, addLocation, markOff, removeExtra, renameLocation, setActiveLocation, setDumbbellMax, setKit, setPresent, unarchiveLocation } from '../db/repo.ts'
+import { addExtra, addLocation, getLocations, markOff, removeExtra, renameLocation, setActiveLocation, setDumbbellMax, setKit, setPresent, unarchiveLocation } from '../db/repo.ts'
 import { usedEquipment, type Available } from '../rules/equipment.ts'
 import { extraTooLong } from '../rules/locations.ts'
 import { bringBackProblem, itemOutcome, notHereWrite, typedOutcome, type TypedOutcome } from '../rules/whereYouTrain.ts'
@@ -241,13 +241,19 @@ function EditLocation({
       else await setPresent(location.id, itemId, false)
     })
 
-  const bringBack = () => {
-    const refusal = bringBackProblem(location, locations)
+  // Tapped straight from the name field, the blur's rename is queued but the props still hold the old name: read the stored rows.
+  const bringBack = async () => {
+    let now: Location[]
+    try {
+      now = await getLocations()
+    } catch (e: unknown) {
+      setProblem({ field: 'use', text: failedWords('That', e, STILL) })
+      return
+    }
+    const gym = now.find((l) => l.id === location.id) ?? location
+    const refusal = bringBackProblem(gym, now)
     if (refusal) setProblem({ field: 'use', text: refusal })
-    else
-      void run('use', () => unarchiveLocation(location.id)).then((ok) => {
-        if (ok) setNotice(broughtBackWords(location.name, false))
-      })
+    else if (await run('use', () => unarchiveLocation(gym.id))) setNotice(broughtBackWords(gym.name, false))
   }
 
   const lead = [startedFromWords(location.startedFrom), isActive ? 'Active: Today plans here.' : null, 'Each change saves on its own.'].filter(Boolean).join(' ')
@@ -262,7 +268,7 @@ function EditLocation({
       {location.archived ? (
         <div className="flex flex-col gap-2">
           <p className="text-body text-on-dark">Archived: it has left the lists, and its sessions still point at it.</p>
-          <Button wide className="wrap-anywhere" onClick={bringBack}>
+          <Button wide className="wrap-anywhere" onClick={() => void bringBack()}>
             Bring back {location.name}
           </Button>
           {problemFor('use') ? (
