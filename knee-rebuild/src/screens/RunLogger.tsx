@@ -77,7 +77,7 @@ import {
   type RunEntry,
   type RunForm,
 } from './RunLogger.helpers.ts'
-import { clearRunDraft, openingEntry, readRunDraft, restoredWords, writeRunDraft } from './RunDraft.helpers.ts'
+import { clearRunDraft, openingEntry, readRunDraft, restoredWords, takeRunAsk, writeRunDraft } from './RunDraft.helpers.ts'
 
 const TITLE = 'Log a run'
 const LABEL = 'font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted'
@@ -123,10 +123,12 @@ export function RunLogger() {
 function Logger({ today, settings, history, active, locations }: { today: IsoDate; settings: Settings; history: History; active: Location; locations: Location[] }) {
   // The date is pinned when the logger opens: useToday() moves at midnight, and the form must not move with it.
   // Opened from the Strava screen, the form starts from that activity (max pain still to rate); else from
-  // the draft kept when the screen was last left, else empty for today.
-  const [opened] = useState(() =>
-    openingEntry({ handed: takeDraft(), kept: readRunDraft(window.localStorage, { today, dates: dateChoices(today, settings.startDate), runs: history.runs }), today }),
-  )
+  // what Week asked for, else the draft kept when the screen was last left, else empty for today.
+  const [opened] = useState(() => {
+    const dates = dateChoices(today, settings.startDate)
+    const kept = readRunDraft(window.localStorage, { today, dates, runs: history.runs })
+    return openingEntry({ handed: takeDraft(), ask: takeRunAsk(), kept, today, dates, runs: history.runs })
+  })
   const [entry, setEntry] = useState<RunEntry>({ form: opened.form, editing: opened.editing, touched: opened.touched })
   const [restored, setRestored] = useState(opened.restored)
   const { form } = entry

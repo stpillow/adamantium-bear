@@ -3,7 +3,7 @@ import { addDays } from '../rules/calendar.ts'
 import type { RunDraft } from '../rules/stravaImport.ts'
 import { IsoDate, RunType, type Run } from '../schema/index.ts'
 import type { DraftStore } from './Koos.helpers.ts'
-import { formFromDraft, openForm, type RunEntry } from './RunLogger.helpers.ts'
+import { formFromDraft, formFromRun, openForm, type RunEntry } from './RunLogger.helpers.ts'
 import { shortDateWords } from './Today.helpers.ts'
 
 /*
@@ -87,11 +87,45 @@ export function clearRunDraft(store: DraftStore): void {
   }
 }
 
-/** What the logger opens on: an activity handed over by the Strava screen, else the kept draft, else an empty form for today. */
-export function openingEntry(input: { handed: RunDraft | null; kept: KeptDraft | null; today: IsoDate }): RunEntry & { restored: boolean } {
-  const { handed, kept, today } = input
+/** What another screen asked the logger for: a day to log, or a stored run to correct. */
+export type RunAsk = { kind: 'log'; date: IsoDate } | { kind: 'edit'; runId: string }
+
+/* Module memory, not a route: one tap's hand-off, taken once. A reload loses it and opens the logger as usual. */
+let asked: RunAsk | null = null
+
+export function askForRun(ask: RunAsk): void {
+  asked = ask
+}
+
+export function takeRunAsk(): RunAsk | null {
+  const ask = asked
+  asked = null
+  return ask
+}
+
+/**
+ * What the logger opens on: an activity handed over by the Strava screen, else what Week asked for
+ * (the kept draft when it is of that same run or day), else the kept draft, else an empty form for today.
+ */
+export function openingEntry(input: {
+  handed: RunDraft | null
+  ask: RunAsk | null
+  kept: KeptDraft | null
+  today: IsoDate
+  dates: readonly IsoDate[]
+  runs: readonly Run[]
+}): RunEntry & { restored: boolean } {
+  const { handed, ask, kept, today, dates, runs } = input
   if (handed) return { form: formFromDraft(handed), editing: null, touched: true, restored: false }
-  if (kept) return { ...kept, touched: true, restored: true }
+  const restoredDraft = (draft: KeptDraft) => ({ ...draft, touched: true, restored: true })
+  if (ask?.kind === 'edit') {
+    const run = runs.find((r) => r.id === ask.runId)
+    if (run) return kept?.editing === run.id ? restoredDraft(kept) : { form: formFromRun(run), editing: run.id, touched: false, restored: false }
+  }
+  if (ask?.kind === 'log' && dates.includes(ask.date)) {
+    return kept && kept.editing === null && kept.form.date === ask.date ? restoredDraft(kept) : { form: openForm(ask.date), editing: null, touched: false, restored: false }
+  }
+  if (kept) return restoredDraft(kept)
   return { form: openForm(today), editing: null, touched: false, restored: false }
 }
 

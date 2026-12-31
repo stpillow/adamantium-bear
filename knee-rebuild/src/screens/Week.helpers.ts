@@ -9,9 +9,9 @@ import { morningCheckApplies, worst } from '../rules/reading.ts'
 import { lateFlagNote, stopMessage } from '../rules/redFlags.ts'
 import { downPeriodWords, isPaused, lastPausedDay } from '../rules/downPeriod.ts'
 import { readingsInWeek, runTypeFor, weekDays, weekMilesSummary, type DayStatus, type WeekDay, type WeekMiles } from '../rules/weekPlan.ts'
-import type { Day, DaySession, DownPeriod, IsoDate, MorningCheck, Program, ReadingResult, SessionMove, SessionTemplate, Settings, WeeklyTemplate, Workout } from '../schema/index.ts'
+import type { Day, DaySession, DownPeriod, IsoDate, MorningCheck, Program, ReadingResult, Run, SessionMove, SessionTemplate, Settings, WeeklyTemplate, Workout } from '../schema/index.ts'
 import { lateCheckOffer, weekLateFlagWords, weekOwnFlagWords } from './MorningCheck.helpers.ts'
-import { timeWords } from './RunLogger.helpers.ts'
+import { dateChoices, timeWords } from './RunLogger.helpers.ts'
 import { runLabel, sessionLabel, shortDateWords, workoutLabel } from './Today.helpers.ts'
 
 /**
@@ -170,8 +170,26 @@ export function dayAction(day: Pick<WeekDay, 'date' | 'session' | 'status' | 'wo
 /** What was logged on a day, in words: "Session A finished", "Run: easy, 3 miles", "Rower swap, 35 minutes". */
 export function loggedWords(day: Pick<WeekDay, 'runs' | 'workouts'>, templates: readonly SessionTemplate[]): string[] {
   const workouts = day.workouts.map((w) => `${workoutLabel(w, templates)} ${w.status === 'finished' ? 'finished' : 'left early'}`)
-  const runs = day.runs.map((r) => (isSwap(r) ? `${runLabel(r.type)}, ${timeWords(r.minutes)}` : `${runLabel(r.type)}, ${plural(r.miles, 'mile')}`))
-  return [...workouts, ...runs]
+  return [...workouts, ...day.runs.map(runWords)]
+}
+
+/** A run in miles, a swap in minutes. */
+function runWords(r: Run): string {
+  return isSwap(r) ? `${runLabel(r.type)}, ${timeWords(r.minutes)}` : `${runLabel(r.type)}, ${plural(r.miles, 'mile')}`
+}
+
+export type RunOffer = { kind: 'log'; date: IsoDate; label: string } | { kind: 'edit'; runId: string; label: string }
+
+/**
+ * What a day's row offers about runs, inside the days the logger takes: correct each run logged that
+ * day, or log a missed run day. Today's unlogged run is the row's own tap (`dayAction`).
+ */
+export function runOffers(input: { row: Pick<DayRow, 'date' | 'session' | 'status'>; today: IsoDate; startDate: IsoDate; runs: readonly Run[] }): RunOffer[] {
+  const { row, today, startDate } = input
+  if (!dateChoices(today, startDate).includes(row.date)) return []
+  const runs = input.runs.filter((r) => r.date === row.date)
+  if (runs.length > 0) return runs.map((r) => ({ kind: 'edit', runId: r.id, label: runs.length === 1 ? 'Correct the run' : `Correct ${runWords(r)}` }))
+  return row.status === 'missed' && runTypeFor(row.session) !== null ? [{ kind: 'log', date: row.date, label: 'Log this run' }] : []
 }
 
 /** The template day a session was moved from, or null when the day holds its own session. */

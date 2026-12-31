@@ -32,6 +32,7 @@ import {
   type HistoryLike,
   type ProgramLike,
   dayLateFlagNote,
+  runOffers,
 } from './Week.helpers.ts'
 
 const START = '2026-11-02'
@@ -452,5 +453,33 @@ describe('a down period on the Week screen (Batch E, PROGRAM-QUESTIONS 183, 185)
     expect(view('2026-11-18', 2).downPeriods).toEqual(['Down period: Saturday Nov 14 to Friday Nov 20 (7 days)'])
     expect(view('2026-11-18', 4).downPeriods).toEqual([])
     expect(weekDownPeriodLines(START, 1, [P1])).toEqual([])
+  })
+})
+
+describe('runOffers', () => {
+  const today = '2026-11-20'
+  const offers = (date: string, session: 'run:easy' | 'lift:A', status: 'done' | 'missed' | 'today' | 'upcoming', runs: Run[] = [], at = today) =>
+    runOffers({ row: { date, session, status }, today: at, startDate: START, runs })
+  it('offers to log a missed run', () => {
+    expect(offers('2026-11-18', 'run:easy', 'missed')).toEqual([{ kind: 'log', date: '2026-11-18', label: 'Log this run' }])
+  })
+  it('offers to correct a logged one', () => {
+    expect(offers('2026-11-18', 'run:easy', 'done', [run('r1', '2026-11-18', 3)])).toEqual([{ kind: 'edit', runId: 'r1', label: 'Correct the run' }])
+  })
+  it('names each of two runs on a day', () => {
+    const runs = [run('r1', '2026-11-18', 3), run('r2', '2026-11-18', 0, 1, 'rower-swap', 35)]
+    expect(offers('2026-11-18', 'run:easy', 'done', runs).map((o) => o.label)).toEqual(['Correct Run: easy, 3 miles', 'Correct Rower swap, 35 minutes'])
+  })
+  it('corrects a run logged on a lift day, and offers no log there', () => {
+    expect(offers('2026-11-17', 'lift:A', 'done', [run('r1', '2026-11-17', 3)])).toEqual([{ kind: 'edit', runId: 'r1', label: 'Correct the run' }])
+    expect(offers('2026-11-17', 'lift:A', 'missed')).toEqual([])
+  })
+  it('offers nothing past the 14 days', () => {
+    expect(offers('2026-11-04', 'run:easy', 'missed')).toEqual([])
+    expect(offers('2026-11-04', 'run:easy', 'done', [run('r1', '2026-11-04', 3)])).toEqual([])
+  })
+  it('offers nothing for today’s run day, whose row already opens the logger, or an upcoming one', () => {
+    expect(offers(today, 'run:easy', 'today')).toEqual([])
+    expect(offers('2026-11-25', 'run:easy', 'upcoming')).toEqual([])
   })
 })

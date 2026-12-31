@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { SWAP_KEY_PREFIX } from '../db/repo.ts'
 import type { Run } from '../schema/index.ts'
 import type { DraftStore } from './Koos.helpers.ts'
-import { RUN_DRAFT_KEY, clearRunDraft, openingEntry, readRunDraft, restoredWords, writeRunDraft } from './RunDraft.helpers.ts'
-import { dateChoices, openForm, type RunEntry, type RunForm } from './RunLogger.helpers.ts'
+import { RUN_DRAFT_KEY, askForRun, clearRunDraft, openingEntry, readRunDraft, restoredWords, takeRunAsk, writeRunDraft } from './RunDraft.helpers.ts'
+import { dateChoices, formFromRun, openForm, type RunEntry, type RunForm } from './RunLogger.helpers.ts'
 
 /** A plain in-memory Storage slice. */
 function fakeStore(seed: Record<string, string> = {}): DraftStore & { map: Map<string, string> } {
@@ -103,16 +103,17 @@ describe('the run draft', () => {
 describe('openingEntry', () => {
   const handed = { date: TODAY, type: 'easy' as const, miles: 3, minutes: 30, rpe: 5, avgHr: null, maxHr: null, stravaUrl: 'https://www.strava.com/activities/9', notes: '' }
   const kept = { form: form(), editing: null }
+  const none = { ask: null, today: TODAY, dates, runs: [] as Run[] }
   it('a Strava activity wins over a kept draft', () => {
-    const opened = openingEntry({ handed, kept, today: TODAY })
+    const opened = openingEntry({ handed, kept, ...none })
     expect(opened).toMatchObject({ editing: null, touched: true, restored: false })
     expect(opened.form.stravaUrl).toBe(handed.stravaUrl)
   })
   it('else the kept draft, said to be restored', () => {
-    expect(openingEntry({ handed: null, kept, today: TODAY })).toEqual({ ...kept, touched: true, restored: true })
+    expect(openingEntry({ handed: null, kept, ...none })).toEqual({ ...kept, touched: true, restored: true })
   })
   it('else today’s empty form', () => {
-    expect(openingEntry({ handed: null, kept: null, today: TODAY })).toEqual({ form: openForm(TODAY), editing: null, touched: false, restored: false })
+    expect(openingEntry({ handed: null, kept: null, ...none })).toEqual({ form: openForm(TODAY), editing: null, touched: false, restored: false })
   })
 })
 
@@ -120,5 +121,37 @@ describe('restoredWords', () => {
   it('says which day the kept run is for', () => {
     expect(restoredWords('2026-11-18', '2026-11-18')).toBe('This is the run you were filling in, for today. It isn’t saved yet.')
     expect(restoredWords('2026-11-17', '2026-11-18')).toBe('This is the run you were filling in, for Tuesday Nov 17. It isn’t saved yet.')
+  })
+})
+
+describe('an ask from Week', () => {
+  const kept = { form: form(), editing: null }
+  const handed = { date: TODAY, type: 'easy' as const, miles: 3, minutes: 30, rpe: 5, avgHr: null, maxHr: null, stravaUrl: 'https://www.strava.com/activities/9', notes: '' }
+  const at = { handed: null, kept, today: TODAY, dates, runs: [stored] }
+  const edit = { kind: 'edit' as const, runId: stored.id }
+  it('is taken once', () => {
+    askForRun({ kind: 'edit', runId: 'r1' })
+    expect(takeRunAsk()).toEqual({ kind: 'edit', runId: 'r1' })
+    expect(takeRunAsk()).toBeNull()
+  })
+  it('loses to a Strava activity', () => {
+    expect(openingEntry({ ...at, handed, ask: edit }).form.stravaUrl).toBe(handed.stravaUrl)
+  })
+  it('opens the run to edit, over a kept draft of something else', () => {
+    expect(openingEntry({ ...at, ask: edit })).toEqual({ form: formFromRun(stored), editing: stored.id, touched: false, restored: false })
+  })
+  it('falls through when the run is gone', () => {
+    const ask = { kind: 'edit' as const, runId: 'gone' }
+    expect(openingEntry({ ...at, ask })).toMatchObject({ editing: null, restored: true })
+    expect(openingEntry({ ...at, kept: null, ask })).toEqual({ form: openForm(TODAY), editing: null, touched: false, restored: false })
+  })
+  it('opens the day to log, and falls through for a day that can’t be', () => {
+    expect(openingEntry({ ...at, ask: { kind: 'log', date: '2026-11-11' } })).toEqual({ form: openForm('2026-11-11'), editing: null, touched: false, restored: false })
+    expect(openingEntry({ ...at, ask: { kind: 'log', date: '2026-11-03' } })).toMatchObject({ restored: true })
+  })
+  it('opens the kept draft when it is of the same thing', () => {
+    const keptEdit = { form: form({ date: stored.date, maxPain: 5 }), editing: stored.id }
+    expect(openingEntry({ ...at, kept: keptEdit, ask: edit })).toEqual({ ...keptEdit, touched: true, restored: true })
+    expect(openingEntry({ ...at, ask: { kind: 'log', date: TODAY } })).toEqual({ ...kept, touched: true, restored: true })
   })
 })
