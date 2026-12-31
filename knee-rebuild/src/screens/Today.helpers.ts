@@ -11,7 +11,7 @@ import { gymChanges, type GymChange, type PlannedSlot } from '../rules/gymChange
 import { liftGym, swapCallAt } from '../rules/gymDay.ts'
 import { attachChecks, subjectReadings, workoutReading } from '../rules/history.ts'
 import { listedLocations } from '../rules/locations.ts'
-import { morningCheckApplies, morningReading, type Reading } from '../rules/reading.ts'
+import { morningCheckApplies, morningReading, sessionReading, type Reading } from '../rules/reading.ts'
 import { phaseWeekOf } from '../rules/session.ts'
 import {
   DOWN_PERIOD_DEFAULT_DAYS,
@@ -52,6 +52,7 @@ import type {
   RunType,
   SessionLetter,
   SessionTemplate,
+  SetLog,
   Settings,
   Side,
   Slot,
@@ -238,6 +239,28 @@ export function morningPrompt(input: { mode: EngineMode; today: IsoDate; setting
     line: happened ? 'Not done yet. Answer for how the knee was this morning, before today’s session.' : 'Not done yet. It decides today’s loads and run, and a red flag on it stops the day.',
     button: 'Do this morning’s check',
   }
+}
+
+// ---- The finished-session card: what it can say before tomorrow's check ----
+
+export type FinishedReadingView = { kind: 'waiting'; mark: string; word: string; note: string } | { kind: 'reading'; result: ReadingResult; note: string | null }
+
+/**
+ * Presentation only: the engine's reading stays hold until the next-morning check exists. When that
+ * hold is only the missing check (every exercise's own sets read clean), the card says it is waiting
+ * instead of giving Hold as a verdict. Null for a tester, and with no reading.
+ */
+export function finishedReadingView(mode: EngineMode, input: { workout: Workout; setLogs: readonly SetLog[]; injuredSide: Side; reading: Reading | null; checkDone: boolean }): FinishedReadingView | null {
+  if (mode === 'tester' || !input.reading) return null
+  const { workout, setLogs, injuredSide, reading, checkDone } = input
+  if (!checkDone && reading.result === 'hold') {
+    const sets = setLogs.filter((s) => s.workoutId === workout.id)
+    const exerciseIds = [...new Set(sets.map((s) => s.exerciseId))]
+    if (exerciseIds.length > 0 && exerciseIds.every((id) => sessionReading(sets.filter((s) => s.exerciseId === id), injuredSide).result === 'clean')) {
+      return { kind: 'waiting', mark: '…', word: 'Waiting on tomorrow’s morning check', note: 'The sets read clean. Until that check is done this counts as hold.' }
+    }
+  }
+  return { kind: 'reading', result: reading.result, note: checkDone ? null : 'Tomorrow’s morning check completes this reading.' }
 }
 
 export interface OpenWorkout {

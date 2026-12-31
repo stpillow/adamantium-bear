@@ -15,6 +15,7 @@ import {
   downPeriodView,
   earlierPhaseWords,
   extendWords,
+  finishedReadingView,
   pastMidnightWords,
   pauseReplanWords,
   exportLine,
@@ -860,5 +861,44 @@ describe('morningPrompt', () => {
     expect(prompt('2026-11-24')).toMatchObject({ kind: 'due', line: FIRST })
     expect(prompt('2026-11-10', { downPeriods: [{ id: 'dp', start: '2026-11-09', plannedEnd: '2026-11-15', declaredAt: '2026-11-09T12:00:00Z' }] })).toMatchObject({ kind: 'due', line: FIRST })
     expect(prompt('2026-11-01')).toBeNull()
+  })
+})
+
+// ---- The finished-session card: waiting on tomorrow's check, not Hold ----
+
+describe('finishedReadingView', () => {
+  const DAY = '2026-11-03'
+  const done = workout('w', DAY, 'finished')
+  const on = (exerciseId: string, pain: number, over: Partial<SetLog> = {}): SetLog[] => [1, 2].map((n) => ({ ...set('w', n, pain), id: `w:${exerciseId}:${n}`, exerciseId, ...over }))
+  /** The reading and checkDone as todayView hands them to the screen. */
+  const card = (setLogs: SetLog[], morningChecks: MorningCheck[] = []) => {
+    const v = todayView({ mode: 'full', today: DAY, settings: settings(), history: history({ workouts: [done], setLogs, morningChecks }), program: PROGRAM })
+    if (v.written || v.body.kind !== 'lift') throw new Error('a full lift day')
+    const { reading, checkDone } = v.body
+    return { reading, view: finishedReadingView('full', { workout: done, setLogs, injuredSide: 'right', reading, checkDone }) }
+  }
+  const NOTE = 'Tomorrow’s morning check completes this reading.'
+
+  it('waits on tomorrow’s check when every set read clean, while the engine still reads hold', () => {
+    const { reading, view } = card(on('leg-press', 2))
+    expect(view).toEqual({ kind: 'waiting', mark: '…', word: 'Waiting on tomorrow’s morning check', note: 'The sets read clean. Until that check is done this counts as hold.' })
+    expect(reading?.result).toBe('hold')
+  })
+  it('keeps Hold when a set held, on one exercise or among clean ones', () => {
+    expect(card(on('leg-press', 4)).view).toEqual({ kind: 'reading', result: 'hold', note: NOTE })
+    expect(card([...on('leg-press', 2), ...on('leg-curl', 4)]).view).toEqual({ kind: 'reading', result: 'hold', note: NOTE })
+  })
+  it('keeps Back off on the day', () => {
+    expect(card(on('leg-press', 6)).view).toEqual({ kind: 'reading', result: 'back-off', note: NOTE })
+    expect(card(on('leg-press', 2, { stopped: true, stopReason: 'sharp-joint-line-pain' })).view).toEqual({ kind: 'reading', result: 'back-off', note: NOTE })
+  })
+  it('never waits with nothing logged or nothing rated', () => {
+    expect(card([]).view).toMatchObject({ kind: 'reading', result: 'hold' })
+    expect(card(on('leg-press', 2, { painDuring: undefined })).view).toMatchObject({ kind: 'reading', result: 'hold' })
+  })
+  it('gives the engine’s word alone once the check is in, and nothing with no reading', () => {
+    const { reading, view } = card(on('leg-press', 2), [check('2026-11-04')])
+    expect(view).toEqual({ kind: 'reading', result: reading?.result, note: null })
+    expect(finishedReadingView('full', { workout: done, setLogs: [], injuredSide: 'right', reading: null, checkDone: true })).toBeNull()
   })
 })

@@ -29,6 +29,7 @@ import {
   pastMidnightWords,
   pauseReplanWords,
   exportLine,
+  finishedReadingView,
   koosLine,
   gymRows,
   liftPlanView,
@@ -44,6 +45,7 @@ import {
   startWords,
   todayView,
   type DownPeriodView,
+  type FinishedReadingView,
   type OpenWorkout,
   type LoggedLine,
   type MorningPrompt,
@@ -672,7 +674,16 @@ function LiftBlock({
           </Button>
         </>
       ) : workout?.status === 'finished' ? (
-        <FinishedBlock label={body.label} reading={'reading' in body ? body.reading : null} checkDone={'checkDone' in body ? body.checkDone : true} />
+        <FinishedBlock
+          label={body.label}
+          view={finishedReadingView(mode, {
+            workout,
+            setLogs: history.setLogs,
+            injuredSide: settings.injuredSide,
+            reading: 'reading' in body ? body.reading : null,
+            checkDone: 'checkDone' in body ? body.checkDone : true,
+          })}
+        />
       ) : workout?.status === 'abandoned' && body.earlierPhase !== null ? (
         // Ended early before the phase advanced: the day's lift is this one, so there is no second lift to start (PROGRAM-QUESTIONS 117).
         <p className="text-body text-on-dark-dim">{earlierPhaseWords(label, body.earlierPhase, PROGRAM.phases, settings.currentPhase)}</p>
@@ -755,20 +766,27 @@ function WhereBlock({ gyms, chosen, onPick }: { gyms: readonly Location[]; chose
   )
 }
 
-function FinishedBlock({ label, reading, checkDone }: { label: string; reading: { result: Parameters<typeof readingSentence>[0] } | null; checkDone: boolean }) {
+function FinishedBlock({ label, view }: { label: string; view: FinishedReadingView | null }) {
   return (
     <>
       <p className="text-body text-on-dark">{label} is done for today.</p>
-      {reading ? (
+      {view === null ? null : view.kind === 'waiting' ? (
         <div className="flex flex-col gap-1">
-          <ReadingWord result={reading.result} />
-          <p className="text-small text-on-dark-dim">{readingSentence(reading.result)}</p>
+          <span className="inline-flex items-center gap-2 font-mono text-small uppercase tracking-[0.22em] text-on-dark">
+            <span aria-hidden="true">{view.mark}</span>
+            {view.word}
+          </span>
+          <p className="text-small text-on-dark-dim">{view.note}</p>
         </div>
-      ) : null}
-      {!checkDone ? <p className="text-small text-on-dark-muted">Tomorrow’s morning check completes this reading.</p> : null}
-      <Button wide onClick={() => navigate({ name: 'morning' })}>
-        Morning check
-      </Button>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1">
+            <ReadingWord result={view.result} />
+            <p className="text-small text-on-dark-dim">{readingSentence(view.result)}</p>
+          </div>
+          {view.note ? <p className="text-small text-on-dark-muted">{view.note}</p> : null}
+        </>
+      )}
     </>
   )
 }

@@ -13,7 +13,7 @@ import { loggedWords, loggerView } from './RunLogger.helpers.ts'
 import { cardModel, loadBlocked, notLoggedWords, redFlagRunnerLine, runnerPlan, setTarget, summaryCheckLine, type RunnerSlot } from './SessionRunner.helpers.ts'
 import { complianceLine, summaryBlocks } from './session/Summary.helpers.ts'
 import { keptDownPeriodWords, redFlagView, settingsOnImportWords } from './Settings.helpers.ts'
-import { liftPlanView, modeLine, morningPrompt, todayView, yesterdayLogged } from './Today.helpers.ts'
+import { finishedReadingView, liftPlanView, modeLine, morningPrompt, todayView, yesterdayLogged } from './Today.helpers.ts'
 import { weekView, writtenTargetWords } from './Week.helpers.ts'
 import { writtenWeekMiles } from '../rules/written.ts'
 
@@ -77,6 +77,15 @@ describe('this morning’s check on Today in tester mode', () => {
     expect(done).toEqual({ kind: 'done', line: '✓ Logged.' })
     expect(done && 'result' in done).toBe(false)
     expect(prompt('2026-11-01', [])).toBeNull()
+  })
+})
+
+describe('the finished-session card in tester mode', () => {
+  it('carries no reading and no waiting words, whatever the sets say', () => {
+    const workout = history.workouts.find((w) => w.id === '2026-12-08-p1-a')
+    if (!workout) throw new Error('fixture')
+    const clean = history.setLogs.filter((s) => s.workoutId === workout.id).map((s) => ({ ...s, painDuring: 1, stopped: false }))
+    expect(finishedReadingView('tester', { workout, setLogs: clean, injuredSide: 'right', reading: { result: 'hold', reasons: [] }, checkDone: false })).toBeNull()
   })
 })
 

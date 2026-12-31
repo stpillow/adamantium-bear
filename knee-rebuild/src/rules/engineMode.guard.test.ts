@@ -107,7 +107,7 @@ import {
 import { discardWords, endWords } from '../screens/session/EndPanels.helpers.ts'
 import { complianceLine, summaryBlocks } from '../screens/session/Summary.helpers.ts'
 import { keptDownPeriodWords, phaseNote, redFlagView, settingsOnImportWords, sideNote } from '../screens/Settings.helpers.ts'
-import { liftPlanView, modeLine, ownFlagLines, morningPrompt, todayView, yesterdayLogged } from '../screens/Today.helpers.ts'
+import { liftPlanView, modeLine, ownFlagLines, morningPrompt, finishedReadingView, todayView, yesterdayLogged } from '../screens/Today.helpers.ts'
 import { weekView } from '../screens/Week.helpers.ts'
 
 const MODE: EngineMode = 'tester'
@@ -423,6 +423,8 @@ function runTesterMode(): unknown[] {
         push(loggerView({ mode: MODE, today: RICH_TODAY, picked: { date: today, type: null }, settings, history: richHistory, program: PROGRAM, gym: { name: location.name, available: sessionModule.availableAt({ location, kit: settings.kit }) } }))
       }
     }
+    const done = richHistory.workouts.find((w) => w.status === 'finished')
+    if (done) push(finishedReadingView(MODE, { workout: done, setLogs: richHistory.setLogs, injuredSide: settings.injuredSide, reading: null, checkDone: true }))
     for (const week of [1, 2, 3, 4, 5, 6, 14]) push(weekView({ mode: MODE, today: RICH_TODAY, selected: week, settings, history: richHistory, program: PROGRAM }))
     const progressed = progressView({ mode: MODE, today: RICH_TODAY, settings, history: richHistory, program: PROGRAM, hrSettings: { id: 'heart-rate', maxHr: 185, restingHr: 52 }, vo2Readings: [{ date: '2026-12-01', vo2: 44 }], koosEntries: richKoos })
     // Training load and its warning are kept for testers in words, unchanged (the decision): shape-checked, but their words are their own.
