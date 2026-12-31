@@ -18,6 +18,7 @@ import {
   importStamp,
   loggedRange,
   downPeriodsOnImport,
+  lastLostOnImport,
   loggedAfterExport,
   lostOnImport,
   migrateForward,
@@ -790,5 +791,30 @@ describe('whether the last export covers the log', () => {
   it('a questionnaire entry dated after the export', () => {
     const phone = { ...empty, koosEntries: [{ ...tables().koosEntries[0]!, date: '2026-11-12' }] }
     expect(exportCover(phone, '2026-11-10T23:00:00.000Z', NY)).toBe('behind')
+  })
+})
+
+describe('the newest day an import would lose', () => {
+  const extraWorkout = () => ({ ...tables().workouts[0]!, id: '2026-11-12-p1-a', date: '2026-11-12' })
+  const extraRun = () => ({ ...tables().runs[0]!, id: 'run-extra', date: '2026-11-18' })
+
+  it('is null when the file has everything', () => {
+    expect(lastLostOnImport(tables(), tables())).toBeNull()
+  })
+  it('is the latest date among the rows the file lacks', () => {
+    const t = tables()
+    expect(lastLostOnImport({ ...t, workouts: [...t.workouts, extraWorkout()], runs: [...t.runs, extraRun()] }, tables())).toBe('2026-11-18')
+  })
+  it('a lost set has no date of its own', () => {
+    const t = tables()
+    expect(lastLostOnImport({ ...t, setLogs: [...t.setLogs, { ...t.setLogs[0]!, id: 'extra-set' }] }, tables())).toBeNull()
+  })
+  it('a row replaced on the same id is not lost', () => {
+    const t = tables()
+    expect(lastLostOnImport({ ...t, runs: t.runs.map((r) => ({ ...r, notes: 'changed' })) }, tables())).toBeNull()
+  })
+  it('a newer file loses nothing', () => {
+    const t = tables()
+    expect(lastLostOnImport(tables(), { ...t, runs: [...t.runs, extraRun()] })).toBeNull()
   })
 })

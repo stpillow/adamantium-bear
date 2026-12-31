@@ -146,3 +146,18 @@ test('the reset confirm says what is at stake', async ({ page }) => {
   await reset.getByRole('button', { name: 'Yes, erase everything' }).click()
   await expect(page.getByText('Everything on this phone was erased. The setup questions come next.')).toBeVisible()
 })
+
+test('the import confirm names the newest day it would lose', async ({ page }) => {
+  await openSettings(page)
+  const fresh = await exported(page)
+  await importChanged(page, withOneSession)
+
+  await choose(page, fresh)
+  const region = page.getByRole('region', { name: 'Import' })
+  await expect(region).toContainText('It would erase 1 session and 1 set on this phone that the file doesn’t have. The newest is from Monday Nov 2.')
+  await expect(region).toContainText('There is no undo. To keep a copy of these, tap Export JSON in the section above first.')
+  await region.getByRole('button', { name: 'Keep what’s here' }).click()
+
+  await page.goto('/#/session/2026-11-02-p1-a')
+  await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible()
+})

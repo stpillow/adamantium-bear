@@ -1,9 +1,9 @@
-import { TABLE_WORDS, loggedAfterExport, type BackupSummary, type ExportCover } from '../../rules/backup.ts'
+import { TABLE_WORDS, loggedAfterExport, type BackupSummary, type BackupTable, type ExportCover } from '../../rules/backup.ts'
 import { daysBetween } from '../../rules/calendar.ts'
 import type { EngineMode } from '../../rules/engineMode.ts'
 import type { StartDateEffect } from '../../rules/moves.ts'
 import type { IsoDate, IsoDateTime, SetLog, Side } from '../../schema/index.ts'
-import { dateWords, lastExportWords, sideWords } from '../Settings.helpers.ts'
+import { dateWords, lastExportWords, lostWords, sideWords } from '../Settings.helpers.ts'
 
 /*
  * The words for Settings' confirms (the injured side, the start date, reset, import) and for the
@@ -101,3 +101,12 @@ export function alsoErasedWords(counts: BackupSummary['counts']): string | null 
     .map((table) => `${counts[table]} ${counts[table] === 1 ? TABLE_WORDS[table].one : TABLE_WORDS[table].many}`)
   return words.length === 0 ? null : `Plus ${listWords(words)}.`
 }
+
+/** What an import would erase, with the newest day lost when there is one; null when it loses nothing. */
+export function importLossWords(lost: readonly { table: BackupTable; count: number }[], newest: IsoDate | null, today: IsoDate): string | null {
+  const words = lostWords(lost)
+  if (words === null || newest === null) return words
+  return `${words} The newest is from ${dayWords(newest, today)}.`
+}
+
+export const IMPORT_KEEP_FIRST = 'There is no undo. To keep a copy of these, tap Export JSON in the section above first.'

@@ -465,6 +465,18 @@ export function lostOnImport(phone: BackupTables, file: BackupTables): { table: 
   return lost
 }
 
+/**
+ * The newest day among the sessions, runs, morning checks and gate tests an import would erase
+ * (`lostOnImport`'s reading: a key the file doesn't have); null when none of those is lost.
+ */
+export function lastLostOnImport(phone: BackupTables, file: BackupTables): IsoDate | null {
+  function lost<K extends keyof Dated>(name: K): BackupTables[K] {
+    const kept = new Set(keysOf(name, file))
+    return (phone[name] as BackupTables[K][number][]).filter((row) => !kept.has(rowKey(name, row))) as BackupTables[K]
+  }
+  return loggedRange({ workouts: lost('workouts'), runs: lost('runs'), morningChecks: lost('morningChecks'), gateTests: lost('gateTests') }).last
+}
+
 function keysOf<K extends BackupTable>(name: K, tables: BackupTables): string[] {
   return (tables[name] as BackupTables[K][number][]).map((row) => rowKey(name, row))
 }

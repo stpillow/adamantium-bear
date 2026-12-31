@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BACKUP_TABLES, type BackupTable } from '../../rules/backup.ts'
-import { alsoErasedWords, resetStakes, sessionBackupLine, sideChangeAsks, sideChangeWords, startDatePreviewLines } from './safety.helpers.ts'
+import { alsoErasedWords, importLossWords, resetStakes, sessionBackupLine, sideChangeAsks, sideChangeWords, startDatePreviewLines } from './safety.helpers.ts'
 
 const NY = 'America/New_York'
 const TODAY = '2026-11-20'
@@ -151,5 +151,26 @@ describe('alsoErasedWords', () => {
   it('names the three the counts line leaves out', () => {
     expect(alsoErasedWords(counts({ koosEntries: 2, aclRsiEntries: 1, vo2Readings: 3 }))).toBe('Plus 3 VO2 max readings, 2 KOOS entries and 1 ACL-RSI entry.')
     expect(alsoErasedWords(counts({ koosEntries: 1 }))).toBe('Plus 1 KOOS entry.')
+  })
+})
+
+describe('importLossWords', () => {
+  const lost = [
+    { table: 'workouts' as const, count: 1 },
+    { table: 'setLogs' as const, count: 8 },
+  ]
+  const first = 'It would erase 1 session and 8 sets on this phone that the file doesn’t have.'
+
+  it('is nothing when nothing would be lost', () => {
+    expect(importLossWords([], null, '2026-12-22')).toBeNull()
+  })
+  it('names the newest day lost', () => {
+    expect(importLossWords(lost, '2026-12-21', '2026-12-22')).toBe(`${first} The newest is from Monday Dec 21.`)
+  })
+  it('says the counts alone with no date', () => {
+    expect(importLossWords(lost, null, '2026-12-22')).toBe(first)
+  })
+  it('says the year when it is not this one', () => {
+    expect(importLossWords(lost, '2026-12-28', '2027-01-04')).toBe(`${first} The newest is from Monday Dec 28, 2026.`)
   })
 })
