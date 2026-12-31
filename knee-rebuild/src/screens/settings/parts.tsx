@@ -4,7 +4,7 @@ import { PROGRAM } from '../../app/session.ts'
 import { Button } from '../../components/Button.tsx'
 import { Note, Section } from '../../components/FormParts.tsx'
 import { phoneTimeZoneRows, readStored } from '../../db/backup.ts'
-import { downPeriodsOnImport, lostOnImport, parseBackup, settingsOnImport, sizeProblem, summarize, timeZoneImportChange, timeZoneOnImport, type Backup, type BackupSummary, type BackupTable } from '../../rules/backup.ts'
+import { downPeriodsOnImport, lastLostOnImport, lostOnImport, parseBackup, settingsOnImport, sizeProblem, summarize, timeZoneImportChange, timeZoneOnImport, type Backup, type BackupSummary, type BackupTable } from '../../rules/backup.ts'
 import type { IsoDate } from '../../schema/index.ts'
 import {
   IMPORT_CONFIRM,
@@ -15,11 +15,11 @@ import {
   holdsLine,
   importedWords,
   keptDownPeriodWords,
-  lostWords,
   migratedWords,
   settingsOnImportWords,
   timeZoneImportWords,
 } from '../Settings.helpers.ts'
+import { IMPORT_KEEP_FIRST, importLossWords } from './safety.helpers.ts'
 
 /*
  * The Settings pieces first run shares (M-U1): the start-date picker and the import. Neither reads
@@ -67,6 +67,8 @@ interface PendingImport {
   file: BackupSummary
   phone: BackupSummary
   lost: { table: BackupTable; count: number }[]
+  /** The newest day among the lost sessions, runs, morning checks and gate tests; null when none. */
+  newestLost: IsoDate | null
   /** What the import does to the settings, in words: the red flag it keeps on, and the settings the file changes. */
   settings: ReturnType<typeof settingsOnImportWords>
   /** The down period standing on this phone that the import keeps (PROGRAM-QUESTIONS 189), in words; null when none. */
@@ -127,18 +129,20 @@ export function ImportSection({
       }
       const phone = await readStored()
       const phoneZone = await phoneTimeZoneRows()
+      // A standing down period stays (downPeriodsOnImport), and so does the phone's zone when the file has none it can use: neither is named among what the import erases.
+      const after = {
+        ...read.backup,
+        downPeriods: downPeriodsOnImport(phone.downPeriods, read.backup.downPeriods, today),
+        timeZoneSettings: timeZoneOnImport(phoneZone, read.backup.timeZoneSettings),
+      }
       setPending({
         name: picked.name,
         backup: read.backup,
         migratedFrom: read.migratedFrom,
         file: summarize(read.backup),
         phone: summarize(phone),
-        // A standing down period stays (downPeriodsOnImport), and so does the phone's zone when the file has none it can use: neither is named among what the import erases.
-        lost: lostOnImport(phone, {
-          ...read.backup,
-          downPeriods: downPeriodsOnImport(phone.downPeriods, read.backup.downPeriods, today),
-          timeZoneSettings: timeZoneOnImport(phoneZone, read.backup.timeZoneSettings),
-        }),
+        lost: lostOnImport(phone, after),
+        newestLost: lastLostOnImport(phone, after),
         settings: settingsOnImportWords(mode, settingsOnImport(phone.settings, read.backup.settings), PROGRAM.redFlags, PROGRAM.phases),
         keptDownPeriod: keptDownPeriodWords(phone.downPeriods, read.backup.downPeriods, today, mode),
         timeZone: timeZoneImportWords(timeZoneImportChange(phoneZone, read.backup.timeZoneSettings), firstRun),
@@ -165,6 +169,9 @@ export function ImportSection({
     }
   }
 
+  // Said right above the question, not among the file's details.
+  const loss = pending ? importLossWords(pending.lost, pending.newestLost, today) : null
+
   return (
     <Section label="Import" saved={false} problem={null} held={held}>
       <Note>A file from Export JSON. Importing replaces everything on this phone with what the file holds; nothing is merged.</Note>
@@ -190,7 +197,6 @@ export function ImportSection({
           </p>
           {migratedWords(pending.migratedFrom) ? <Note>{migratedWords(pending.migratedFrom)}</Note> : null}
           {firstRun ? null : <p className="text-body text-on-dark-dim">This phone now: {holdsLine(pending.phone)}</p>}
-          {lostWords(pending.lost) ? <p className="text-body text-on-dark">{lostWords(pending.lost)}</p> : null}
           {pending.settings.changes.map((line) => (
             <p key={line} className="text-body text-on-dark wrap-anywhere">
               {line}
@@ -199,6 +205,12 @@ export function ImportSection({
           {pending.settings.redFlag ? <p className="text-body text-on-dark wrap-anywhere">{pending.settings.redFlag}</p> : null}
           {pending.keptDownPeriod ? <p className="text-body text-on-dark wrap-anywhere">{pending.keptDownPeriod}</p> : null}
           {pending.timeZone ? <p className="text-body text-on-dark wrap-anywhere">{pending.timeZone}</p> : null}
+          {loss ? (
+            <>
+              <p className="text-lead font-medium text-on-dark wrap-anywhere">{loss}</p>
+              {firstRun ? null : <p className="text-body text-on-dark">{IMPORT_KEEP_FIRST}</p>}
+            </>
+          ) : null}
           <p className="text-lead font-medium text-on-dark">{IMPORT_CONFIRM}</p>
           <Button wide disabled={step === 'writing' || held !== null} onClick={() => void replace(pending)}>
             {step === 'writing' ? 'Replacing…' : 'Yes, replace everything'}

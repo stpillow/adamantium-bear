@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import { navigate } from '../../app/router.ts'
+import { useTimeZone } from '../../app/timeZone.ts'
+import { useToday } from '../../app/today.ts'
 import { Button } from '../../components/Button.tsx'
 import { ReadingWord, readingSentence } from '../../components/ReadingWord.tsx'
+import { useSettings } from '../../db/hooks.ts'
 import { updateWorkout } from '../../db/repo.ts'
 import { sessionCompliance } from '../../rules/compliance.ts'
 import type { EngineMode } from '../../rules/engineMode.ts'
 import { isLateEntry } from '../../rules/retro.ts'
 import type { SessionTemplate, SetLog, Side, Workout } from '../../schema/index.ts'
-import type { SummaryCheckAction } from '../SessionRunner.helpers.ts'
+import { durationWords, type SummaryCheckAction } from '../SessionRunner.helpers.ts'
+import { openSettingsAtExport } from '../Settings.tsx'
+import { sessionBackupLine } from '../settings/safety.helpers.ts'
 import { CarryOn } from './CarryOn.tsx'
 import { CorrectSets } from './CorrectSets.tsx'
 import { MinutesField, SessionRpeField } from './EndPanels.tsx'
@@ -91,6 +96,11 @@ export function Summary({
   checkLine: { text: string; action: SummaryCheckAction }
 }) {
   const [adding, setAdding] = useState(false)
+  // The log lives on this phone alone: said here, at the end of a session, until an export is newer than it.
+  const settings = useSettings()
+  const today = useToday()
+  const timeZone = useTimeZone()
+  const backupLine = settings ? sessionBackupLine({ lastExportedAt: settings.lastExportedAt, sets, finishedAt: workout.finishedAt, today, timeZone }) : null
   // Each exercise's logged sets, and in full mode its session reading (`summaryBlocks`); tester mode reads nothing (M-U3).
   const blocks = summaryBlocks(mode, template, sets, injuredSide)
   const compliance = sessionCompliance({ slots: template.slots, workout, sets, phaseWeek })
@@ -142,6 +152,14 @@ export function Summary({
         <Button wide onClick={() => navigate(checkLine.action?.kind === 'late' ? { name: 'morning', date: checkLine.action.morning } : { name: 'morning' })}>
           {checkLine.action.label}
         </Button>
+      ) : null}
+      {backupLine ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-body text-on-dark-dim">{backupLine}</p>
+          <Button className="self-start" onClick={openSettingsAtExport}>
+            Export a backup
+          </Button>
+        </div>
       ) : null}
       <Button variant="primary" wide onClick={() => navigate({ name: 'today' })}>
         Back to Today

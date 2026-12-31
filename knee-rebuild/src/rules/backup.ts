@@ -465,6 +465,18 @@ export function lostOnImport(phone: BackupTables, file: BackupTables): { table: 
   return lost
 }
 
+/**
+ * The newest day among the sessions, runs, morning checks and gate tests an import would erase
+ * (`lostOnImport`'s reading: a key the file doesn't have); null when none of those is lost.
+ */
+export function lastLostOnImport(phone: BackupTables, file: BackupTables): IsoDate | null {
+  function lost<K extends keyof Dated>(name: K): BackupTables[K] {
+    const kept = new Set(keysOf(name, file))
+    return (phone[name] as BackupTables[K][number][]).filter((row) => !kept.has(rowKey(name, row))) as BackupTables[K]
+  }
+  return loggedRange({ workouts: lost('workouts'), runs: lost('runs'), morningChecks: lost('morningChecks'), gateTests: lost('gateTests') }).last
+}
+
 function keysOf<K extends BackupTable>(name: K, tables: BackupTables): string[] {
   return (tables[name] as BackupTables[K][number][]).map((row) => rowKey(name, row))
 }
@@ -606,4 +618,36 @@ export function exportNudge(lastExportedAt: IsoDateTime | undefined, today: IsoD
   if (firstLogged === null) return null
   const days = daysBetween(firstLogged, today)
   return days > EXPORT_NUDGE_DAYS ? { kind: 'never-exported', days } : null
+}
+
+/**
+ * Whether anything carrying a time stamp was logged after the last export was written, compared as
+ * instants. Never exported: all of it was. A stamp that is missing says nothing either way.
+ */
+export function loggedAfterExport(lastExportedAt: IsoDateTime | undefined, stamps: readonly (string | undefined)[]): boolean {
+  if (lastExportedAt === undefined) return true
+  const exported = Date.parse(lastExportedAt)
+  return stamps.some((stamp) => stamp !== undefined && Date.parse(stamp) > exported)
+}
+
+/** How the last export stands against what the phone holds. */
+export type ExportCover = 'nothing-logged' | 'never-exported' | 'behind' | 'covered'
+
+/**
+ * Whether the last export has what was logged: behind once anything is dated after the export's day
+ * (in the user's zone), or a set or a finished session carries a later time. An edit keeps its
+ * original time, so `covered` is never a promise that the file has every change.
+ */
+export function exportCover(
+  phone: Dated & Pick<BackupTables, 'setLogs' | 'vo2Readings' | 'koosEntries' | 'aclRsiEntries'>,
+  lastExportedAt: IsoDateTime | undefined,
+  timeZone: string,
+): ExportCover {
+  const rows = [...phone.workouts, ...phone.runs, ...phone.morningChecks, ...phone.gateTests, ...phone.vo2Readings, ...phone.koosEntries, ...phone.aclRsiEntries]
+  const newest = rows.map((row) => row.date).sort().at(-1)
+  if (newest === undefined && phone.setLogs.length === 0) return 'nothing-logged'
+  if (lastExportedAt === undefined) return 'never-exported'
+  const stamps = [...phone.setLogs.map((s) => s.loggedAt), ...phone.workouts.map((w) => w.finishedAt)]
+  const behind = (newest !== undefined && newest > exportDay(lastExportedAt, timeZone)) || loggedAfterExport(lastExportedAt, stamps)
+  return behind ? 'behind' : 'covered'
 }

@@ -1,5 +1,5 @@
 import type { Day, IsoDate, Run, SessionMove, Workout } from '../schema/index.ts'
-import { dateOf, daysBetween } from './calendar.ts'
+import { dateOf, daysBetween, isDeloadWeek, weekOf } from './calendar.ts'
 
 /** Whole program weeks a stored week number moves by when the start date changes; throws unless whole weeks apart. */
 export function weekShift(oldStart: IsoDate, newStart: IsoDate): number {
@@ -96,4 +96,46 @@ export function rebaseMoves(moves: readonly SessionMove[], oldStart: IsoDate, ne
   const shift = weekShift(oldStart, newStart)
   const kept = moves.map((m) => ({ ...m, week: m.week + shift })).filter((m) => m.week >= 1)
   return { moves: kept, dropped: moves.length - kept.length }
+}
+
+export interface StartDateEffect {
+  /** weekOf(today) under the stored start date and under the new one; 0 or less before the program starts. */
+  weekNow: number
+  weekThen: number
+  deloadNow: boolean
+  deloadThen: boolean
+  /** Stored session moves that would land before the new week 1. */
+  movesDropped: number
+  /** The week this phase was entered would land before the new week 1, so it would count from week 1. */
+  phaseWeekLost: boolean
+  /** Something is logged and today would fall before week 1. */
+  stopsToday: boolean
+}
+
+/**
+ * What a new start date would change, said before it is saved. Null when the two dates aren't whole
+ * weeks apart (an odd stored date): this runs while the screen draws, so it never throws. Stored
+ * sessions keep their own week numbers, so nothing here speaks of them.
+ */
+export function startDateEffect(input: {
+  today: IsoDate
+  from: IsoDate
+  to: IsoDate
+  moves: readonly SessionMove[]
+  phaseEnteredWeek: number
+  logged: boolean
+}): StartDateEffect | null {
+  const { today, from, to, moves, phaseEnteredWeek, logged } = input
+  if (daysBetween(from, to) % 7 !== 0) return null
+  const weekNow = weekOf(today, from)
+  const weekThen = weekOf(today, to)
+  return {
+    weekNow,
+    weekThen,
+    deloadNow: isDeloadWeek(weekNow),
+    deloadThen: isDeloadWeek(weekThen),
+    movesDropped: rebaseMoves(moves, from, to).dropped,
+    phaseWeekLost: phaseEnteredWeek > 1 && phaseEnteredWeek + weekShift(from, to) < 1,
+    stopsToday: logged && weekThen < 1,
+  }
 }

@@ -12,11 +12,14 @@ import {
   backupText,
   buildBackup,
   daysSinceExport,
+  exportCover,
   exportDay,
   exportNudge,
   importStamp,
   loggedRange,
   downPeriodsOnImport,
+  lastLostOnImport,
+  loggedAfterExport,
   lostOnImport,
   migrateForward,
   parseBackup,
@@ -738,5 +741,80 @@ describe('the time zone through an import (M-U1, PROGRAM-QUESTIONS 206)', () => 
     const phone = { ...tables(), timeZoneSettings: [LA] }
     const file = { ...tables(), timeZoneSettings: [] }
     expect(lostOnImport(phone, { ...file, timeZoneSettings: timeZoneOnImport(phone.timeZoneSettings, file.timeZoneSettings) })).toEqual([])
+  })
+})
+
+describe('what was logged after the last export', () => {
+  const EXPORTED = '2026-11-20T12:00:00.000Z'
+  it('never exported: all of it', () => {
+    expect(loggedAfterExport(undefined, [])).toBe(true)
+  })
+  it('a stamp after the export', () => {
+    expect(loggedAfterExport(EXPORTED, ['2026-11-20T12:00:01.000Z'])).toBe(true)
+    expect(loggedAfterExport(EXPORTED, [undefined, '2026-11-21T01:00:00.000Z'])).toBe(true)
+  })
+  it('a stamp before or at the export, or none', () => {
+    expect(loggedAfterExport(EXPORTED, ['2026-11-20T11:59:59.000Z'])).toBe(false)
+    expect(loggedAfterExport(EXPORTED, [EXPORTED])).toBe(false)
+    expect(loggedAfterExport(EXPORTED, [undefined, undefined])).toBe(false)
+  })
+  it('compares instants, not text', () => {
+    expect(loggedAfterExport(EXPORTED, ['2026-11-20T07:30:00-05:00'])).toBe(true)
+  })
+})
+
+describe('whether the last export covers the log', () => {
+  const NY = 'America/New_York'
+  const empty = { workouts: [], runs: [], morningChecks: [], gateTests: [], setLogs: [], vo2Readings: [], koosEntries: [], aclRsiEntries: [] }
+  const oneRun = { ...empty, runs: [{ ...tables().runs[0]!, date: '2026-11-10' }] }
+
+  it('nothing logged', () => {
+    expect(exportCover(empty, undefined, NY)).toBe('nothing-logged')
+    expect(exportCover(empty, '2026-11-09T15:00:00.000Z', NY)).toBe('nothing-logged')
+  })
+  it('never exported', () => {
+    expect(exportCover(oneRun, undefined, NY)).toBe('never-exported')
+  })
+  it('compares the newest day with the export’s day, in the user’s zone', () => {
+    expect(exportCover(oneRun, '2026-11-09T15:00:00.000Z', NY)).toBe('behind')
+    expect(exportCover(oneRun, '2026-11-10T23:00:00.000Z', NY)).toBe('covered')
+    expect(exportCover(oneRun, '2026-11-10T03:00:00.000Z', NY)).toBe('behind')
+  })
+  it('a set logged after the export, the same day', () => {
+    const phone = {
+      ...empty,
+      workouts: [{ ...tables().workouts[1]!, date: '2026-11-10' }],
+      setLogs: [{ ...tables().setLogs[0]!, loggedAt: '2026-11-10T20:00:00.000Z' }],
+    }
+    expect(exportCover(phone, '2026-11-10T18:00:00.000Z', NY)).toBe('behind')
+  })
+  it('a questionnaire entry dated after the export', () => {
+    const phone = { ...empty, koosEntries: [{ ...tables().koosEntries[0]!, date: '2026-11-12' }] }
+    expect(exportCover(phone, '2026-11-10T23:00:00.000Z', NY)).toBe('behind')
+  })
+})
+
+describe('the newest day an import would lose', () => {
+  const extraWorkout = () => ({ ...tables().workouts[0]!, id: '2026-11-12-p1-a', date: '2026-11-12' })
+  const extraRun = () => ({ ...tables().runs[0]!, id: 'run-extra', date: '2026-11-18' })
+
+  it('is null when the file has everything', () => {
+    expect(lastLostOnImport(tables(), tables())).toBeNull()
+  })
+  it('is the latest date among the rows the file lacks', () => {
+    const t = tables()
+    expect(lastLostOnImport({ ...t, workouts: [...t.workouts, extraWorkout()], runs: [...t.runs, extraRun()] }, tables())).toBe('2026-11-18')
+  })
+  it('a lost set has no date of its own', () => {
+    const t = tables()
+    expect(lastLostOnImport({ ...t, setLogs: [...t.setLogs, { ...t.setLogs[0]!, id: 'extra-set' }] }, tables())).toBeNull()
+  })
+  it('a row replaced on the same id is not lost', () => {
+    const t = tables()
+    expect(lastLostOnImport({ ...t, runs: t.runs.map((r) => ({ ...r, notes: 'changed' })) }, tables())).toBeNull()
+  })
+  it('a newer file loses nothing', () => {
+    const t = tables()
+    expect(lastLostOnImport(tables(), { ...t, runs: [...t.runs, extraRun()] })).toBeNull()
   })
 })
