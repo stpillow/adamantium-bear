@@ -152,4 +152,12 @@ expect "help: exits 0" '[ "$CODE" -eq 0 ]'
 expect "help: lists --no-launch" 'grep -qF -- "--no-launch" "$CASE/out"'
 expect "help: no comment marks" '! grep -q "^#" "$CASE/out"'
 
+# ── Windows script: read, not run (no PowerShell here) ──
+PS1="$SRC/setup/bootstrap.ps1"
+installs() { grep -E '^[[:space:]]*([^#"]*= *)?(winget install|npm install|fnm (install|default)) ' "$PS1"; }
+expect "ps1: the install lines are found" '[ "$(installs | wc -l)" -ge 5 ]'
+expect "ps1: every install keeps its error output" '! installs | grep -qvE "^[[:space:]]*\\\$out \+?= .*2>&1"'
+expect "ps1: every captured install can show why it failed" '[ "$(grep -c "Write-Why \$out" "$PS1")" -ge 6 ]'
+expect "ps1: Write-Why is defined before the first phase that installs" '[ "$(grep -n "^function Write-Why" "$PS1" | cut -d: -f1)" -lt "$(grep -n "^Write-Phase 2 " "$PS1" | cut -d: -f1)" ]'
+
 echo "$PASS ok, $BAD failed"; [ "$BAD" -eq 0 ]

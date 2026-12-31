@@ -46,6 +46,12 @@ function Write-Fail   { param($msg) Write-Host "  " -NoNewline; Write-Host "x" -
 function Write-Info   { param($msg) Write-Host "  " -NoNewline; Write-Host ">" -ForegroundColor Blue -NoNewline; Write-Host " $msg" }
 function Write-Phase  { param($num, $msg) Write-Host "`n[$num/$TOTAL_PHASES] $msg" -ForegroundColor White }
 
+function Write-Why {
+    param($out)
+    Write-Host "    Last lines from the installer:"
+    $out | ForEach-Object { "$_" } | Where-Object { $_.Trim() } | Select-Object -Last 3 | ForEach-Object { Write-Host "      $_" }
+}
+
 function Test-Command { param($cmd) return [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
 
 function Add-ToPath {
@@ -187,20 +193,14 @@ if (Test-Command git) {
     Write-Ok "Git already installed"
 } else {
     Write-Info "Installing Git..."
-    winget install Git.Git --accept-package-agreements --accept-source-agreements 2>$null
+    $out = winget install Git.Git --accept-package-agreements --accept-source-agreements 2>&1
     # Refresh PATH
     $env:PATH = [Environment]::GetEnvironmentVariable("PATH", "Machine") + ";" + [Environment]::GetEnvironmentVariable("PATH", "User")
-    if (Test-Command git) { Write-Ok "Git installed" } else { Write-Fail "Git installation failed - install manually from git-scm.com" }
+    if (Test-Command git) { Write-Ok "Git installed" } else { Write-Fail "Git installation failed - install manually from git-scm.com"; Write-Why $out }
 }
 
 # ── Phase 3: Developer tools ──────────────────────────────────
 Write-Phase 3 "Developer tools"
-
-function Write-Why {
-    param($out)
-    Write-Host "    Last lines from the installer:"
-    $out | ForEach-Object { "$_" } | Where-Object { $_.Trim() } | Select-Object -Last 3 | ForEach-Object { Write-Host "      $_" }
-}
 
 function Install-Winget {
     param($name, $id, $cmd)
@@ -244,10 +244,11 @@ if (Test-Command node) {
 } else {
     if (Test-Command fnm) {
         Write-Info "Installing Node.js $FNM_NODE_VERSION via fnm..."
-        fnm install $FNM_NODE_VERSION 2>$null
-        fnm default $FNM_NODE_VERSION 2>$null
+        $out = @()
+        $out += fnm install $FNM_NODE_VERSION 2>&1
+        $out += fnm default $FNM_NODE_VERSION 2>&1
         fnm env --use-on-cd | Out-String | Invoke-Expression
-        if (Test-Command node) { Write-Ok "Node.js installed" } else { Write-Fail "Node.js installation failed" }
+        if (Test-Command node) { Write-Ok "Node.js installed" } else { Write-Fail "Node.js installation failed"; Write-Why $out }
     } else {
         Write-Fail "fnm not available - cannot install Node.js"
     }
@@ -258,9 +259,9 @@ if (Test-Command python) {
     Write-Ok "Python already installed"
 } else {
     Write-Info "Installing Python $PYTHON_VERSION..."
-    winget install Python.Python.$PYTHON_VERSION --accept-package-agreements --accept-source-agreements 2>$null | Out-Null
+    $out = winget install Python.Python.$PYTHON_VERSION --accept-package-agreements --accept-source-agreements 2>&1
     $env:PATH = [Environment]::GetEnvironmentVariable("PATH", "Machine") + ";" + [Environment]::GetEnvironmentVariable("PATH", "User")
-    if (Test-Command python) { Write-Ok "Python installed" } else { Write-Fail "Python installation failed" }
+    if (Test-Command python) { Write-Ok "Python installed" } else { Write-Fail "Python installation failed"; Write-Why $out }
 }
 
 # ── Phase 5: Claude Code ──────────────────────────────────────
@@ -271,11 +272,11 @@ if (Test-Command claude) {
 } else {
     if (Test-Command npm) {
         Write-Info "Installing Claude Code..."
-        npm install -g @anthropic-ai/claude-code 2>$null
+        $out = npm install -g @anthropic-ai/claude-code 2>&1
         # Add npm global bin to PATH
         $npmPrefix = npm config get prefix 2>$null
         if ($npmPrefix -and (Test-Path "$npmPrefix")) { Add-ToPath "$npmPrefix" }
-        if (Test-Command claude) { Write-Ok "Claude Code installed" } else { Write-Fail "Claude Code installation failed - try: npm install -g @anthropic-ai/claude-code" }
+        if (Test-Command claude) { Write-Ok "Claude Code installed" } else { Write-Fail "Claude Code installation failed - try: npm install -g @anthropic-ai/claude-code"; Write-Why $out }
     } else {
         Write-Fail "npm not found - cannot install Claude Code"
     }
