@@ -16,7 +16,7 @@ Every time Claude Code starts a session, it reads `~/.claude/CLAUDE.md`. This fi
 | Generic conversation starters | Questions that reference your specific product's strengths against their likely pain points |
 | No competitive awareness | Flags when a prospect is using a competitor's product and suggests differentiation angles |
 
-The onboarding flow created a starter CLAUDE.md when you first launched Claude Code. Now it's time to make it great.
+If you ran the profile setup, you already have a starter CLAUDE.md. If not, open Claude Code in this repo and say "Set up my GTM profile." Now it's time to make it great.
 
 ---
 

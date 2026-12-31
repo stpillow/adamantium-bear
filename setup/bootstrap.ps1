@@ -22,8 +22,8 @@
 #   Phase 9: GitHub authentication
 #   Phase 10: PowerShell profile configuration
 #
-# After setup, run 'claude' to start. On first launch, Claude walks you
-# through a 2-minute profile setup — your role, company, ICP, and competitors.
+# After setup, run 'claude' to start. If you have no GTM profile yet, the script
+# offers to set one up at the end (2 minutes, and optional).
 
 param(
     [switch]$Check,
@@ -125,7 +125,7 @@ if ($Check) {
     if ((Test-Path $PROFILE) -and (Select-String -Path $PROFILE -Pattern "AIGTM_BOOTSTRAP_START" -Quiet)) {
         Write-Ok "PowerShell profile configured"
     } else { Write-Warn "Profile not configured"; $issues++ }
-    if (Test-Path "$CLAUDE_DIR\CLAUDE.md") { Write-Ok "Personal profile" } else { Write-Warn "Profile not created - launch claude to set up" }
+    if (Test-Path "$CLAUDE_DIR\CLAUDE.md") { Write-Ok "Personal profile" } else { Write-Warn "Profile not created yet. In this repo, run: claude `"Set up my GTM profile`"" }
 
     Write-Host ""
     if ($issues -gt 0) {
@@ -496,9 +496,14 @@ Write-Host ""
 Write-Host "  Next steps:"
 Write-Host "    1. Close and reopen this terminal"
 Write-Host "    2. Run: cd $RepoDir"
-Write-Host "    3. Run: claude"
-Write-Host ""
-Write-Host "  Claude will walk you through a quick profile setup."
+if (-not (Test-Path "$CLAUDE_DIR\CLAUDE.md")) {
+    Write-Host "    3. Run: claude `"Set up my GTM profile`""
+    Write-Host ""
+    Write-Host "  That asks a few questions (2 minutes, and you can skip it)."
+} else {
+    Write-Host "    3. Run: claude"
+    Write-Host ""
+}
 Write-Host "  Your AI GTM skills are ready to use - just ask:"
 Write-Host "    'Prep me for my call with Acme Corp'" -ForegroundColor DarkGray
 Write-Host "    'Audit my pipeline'" -ForegroundColor DarkGray

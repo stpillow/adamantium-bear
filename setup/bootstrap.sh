@@ -27,8 +27,8 @@
 #   Phase 9: GitHub authentication
 #   Phase 10: Shell configuration
 #
-# After setup, run 'claude' to start. On first launch, Claude walks you
-# through a 2-minute profile setup — your role, company, ICP, and competitors.
+# After setup, run 'claude' to start. If you have no GTM profile yet, the script
+# offers to set one up at the end (2 minutes, and optional).
 
 # ── No set -e — we handle errors explicitly ───────────────────
 
@@ -212,7 +212,7 @@ run_check() {
   if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
     ok "Personal profile (~/.claude/CLAUDE.md)"
   else
-    warn "Profile not created yet — launch claude to set up"
+    warn "Profile not created yet. In this repo, run: claude \"Set up my GTM profile\""
   fi
 
   echo
@@ -728,9 +728,11 @@ else
 fi
 echo "═══════════════════════════════════════════════════"
 echo
-echo -e "  ${BOLD}Next:${NC} Claude Code will launch and walk you"
-echo "  through a quick profile setup (2 minutes)."
-echo
+if [ ! -f "$CLAUDE_DIR/CLAUDE.md" ]; then
+  echo -e "  ${BOLD}Next:${NC} Claude Code opens and asks a few questions"
+  echo "  to set up your profile (2 minutes, and you can skip it)."
+  echo
+fi
 echo "  Your AI GTM skills are ready to use — just ask:"
 echo -e "    ${DIM}\"Prep me for my call with Acme Corp\"${NC}"
 echo -e "    ${DIM}\"Audit my pipeline\"${NC}"
@@ -743,12 +745,15 @@ if $NO_LAUNCH; then
   exit 0
 fi
 
-# If repo exists, launch claude from it so CLAUDE.md onboarding triggers
+# If repo exists, launch claude from it. With no profile yet, ask to set one up.
 if [ -n "$REPO_DIR" ] && [ -d "$REPO_DIR" ]; then
   echo -e "  Launching Claude Code..."
   echo
-  cd "$REPO_DIR"
-  exec zsh -l -c "cd '$REPO_DIR' && claude"
+  if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
+    exec zsh -l -c 'cd "$1" && exec claude' zsh "$REPO_DIR"
+  else
+    exec zsh -l -c 'cd "$1" && exec claude "$2"' zsh "$REPO_DIR" "Set up my GTM profile"
+  fi
 else
   echo -e "  Reloading your shell..."
   exec zsh -l

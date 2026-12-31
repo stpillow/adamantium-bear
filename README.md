@@ -77,7 +77,7 @@ git clone https://github.com/GTMify/aigtm.git $env:USERPROFILE\claude\aigtm
 ~\claude\aigtm\setup\bootstrap.ps1
 ```
 
-Requires winget (built into Windows 11, available via App Installer on Windows 10). After setup, close and reopen your terminal, then run `claude`.
+Requires winget (built into Windows 11, available via App Installer on Windows 10). After setup, close and reopen your terminal, then run `claude "Set up my GTM profile"` from the repo folder.
 
 ### Claude Desktop / Cowork (no install required)
 
