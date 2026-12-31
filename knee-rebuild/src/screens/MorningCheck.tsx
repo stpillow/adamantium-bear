@@ -7,6 +7,7 @@ import { useToday } from '../app/today.ts'
 import { Answer } from '../components/Answer.tsx'
 import { Button } from '../components/Button.tsx'
 import { ReadingWord, readingSentence } from '../components/ReadingWord.tsx'
+import { SaveBar } from '../components/SaveBar.tsx'
 import { Screen } from '../components/Screen.tsx'
 import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
@@ -248,15 +249,7 @@ function CheckFormScreen({
 
       <CheckFields mode={mode} form={form} setForm={setForm} late={false} />
 
-      {error ? (
-        <p role="alert" className="text-body text-on-dark">
-          {error}
-        </p>
-      ) : null}
-      {words.line !== null ? <p className="text-small text-on-dark-dim">{words.line}</p> : null}
-      <Button variant="primary" wide disabled={saving || !words.ready} onClick={() => void save()}>
-        {saving ? 'Saving…' : words.label}
-      </Button>
+      <SaveBar line={words.line} label={saving ? 'Saving…' : words.label} disabled={saving || !words.ready} error={error} onPress={() => void save()} />
     </Screen>
   )
 }
@@ -455,15 +448,7 @@ function LateCheckScreen({ mode, morning, today, settings, history, onSaved }: {
     <Screen title={TITLE} lead={lateSubjectWords(subject, sessionDay, PROGRAM.templates)}>
       <p className="text-body text-on-dark-dim">{lateFormLine(mode)}</p>
       <CheckFields mode={mode} form={form} setForm={setForm} late />
-      {error ? (
-        <p role="alert" className="text-body text-on-dark">
-          {error}
-        </p>
-      ) : null}
-      {words.line !== null ? <p className="text-small text-on-dark-dim">{words.line}</p> : null}
-      <Button variant="primary" wide disabled={saving || !words.ready} onClick={() => void save()}>
-        {saving ? 'Saving…' : words.label}
-      </Button>
+      <SaveBar line={words.line} label={saving ? 'Saving…' : words.label} disabled={saving || !words.ready} error={error} onPress={() => void save()} />
     </Screen>
   )
 }

@@ -167,23 +167,27 @@ export function kneeQuestions(late: boolean, mode: EngineMode): KneeQuestion[] {
   ]
 }
 
-/** What the Save button says, whether it can be pressed, and the line over it. */
-export function saveWords(input: { mode: EngineMode; late: boolean; form: CheckForm; catalog: readonly RedFlag[] }): { ready: boolean; label: string; line: string | null } {
+/** What the Save button says, whether it can be pressed, and the line over it, which always says where the red flags stand or what is missing. */
+export function saveWords(input: { mode: EngineMode; late: boolean; form: CheckForm; catalog: readonly RedFlag[] }): { ready: boolean; label: string; line: string } {
   const { mode, late, form, catalog } = input
   const missing = kneeQuestions(late, mode)
     .filter((q) => form[q.key] === null)
     .map((q) => q.short)
     .join(', ')
-  // Tester mode reads nothing, so a ticked flag changes no word on the button.
-  const flags = mode === 'tester' ? [] : catalog.filter((f) => form.redFlags.includes(f.id))
-  const stops = !late && flags.length > 0
+  const flags = catalog.filter((f) => form.redFlags.includes(f.id))
+  // Tester mode reads nothing, so a ticked flag stops nothing and changes no word on the button.
+  const stops = mode !== 'tester' && !late && flags.length > 0
   if (missing !== '') {
     // The call to the ortho or PT does not wait for the knee questions.
     const line = stops ? `Red flag ticked: call the ortho or PT now. To save it, answer: ${missing}.` : `Not answered yet: ${missing}.`
     return { ready: false, label: 'Answer the knee questions first', line }
   }
+  if (mode === 'tester') {
+    const line = flags.length === 0 ? 'Nothing ticked on the red-flag list.' : `Ticked on the red-flag list: ${flags.length}. Kept as your own note.`
+    return { ready: true, label: 'Save check', line }
+  }
   const [first] = flags
-  if (first === undefined) return { ready: true, label: 'Save check', line: null }
+  if (first === undefined) return { ready: true, label: 'Save check', line: 'No red flag ticked.' }
   if (late) return { ready: true, label: 'Save check', line: 'A red flag on a past morning is saved as a note, not a stop.' }
   if (flags.length === 1) return { ready: true, label: 'Save and stop: 1 red flag', line: `Ticked: ${first.text}. Saving stops the program: call the ortho or PT. If it was a wrong tap, untick it.` }
   return { ready: true, label: `Save and stop: ${flags.length} red flags`, line: `${flags.length} red flags ticked. Saving stops the program: call the ortho or PT. If one was a wrong tap, untick it.` }

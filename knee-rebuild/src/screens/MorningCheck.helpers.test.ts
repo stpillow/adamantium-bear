@@ -189,7 +189,8 @@ describe('the four knee questions', () => {
       expect(words(emptyForm())).toEqual({ ready: false, label: 'Answer the knee questions first', line: 'Not answered yet: stiffness, worse than yesterday, visible swelling, warmth.' })
       expect(words({ ...fine(), warmth: null }).line).toBe('Not answered yet: warmth.')
       expect(words({ ...fine(), worseThanYesterday: null }, true).line).toBe('Not answered yet: worse than the day before.')
-      expect(words(fine())).toEqual({ ready: true, label: 'Save check', line: null })
+      expect(words(fine()).ready).toBe(true)
+      expect(words(fine()).label).toBe('Save check')
     }
   })
 })
@@ -209,8 +210,22 @@ describe('a ticked red flag, before Save', () => {
     expect(saveWords({ mode: 'full', late: true, form: { ...flagged, warmth: null }, catalog }).line).toBe('Not answered yet: warmth.')
   })
   it('adds nothing in tester mode', () => {
-    expect(saveWords({ mode: 'tester', late: false, form: flagged, catalog })).toEqual({ ready: true, label: 'Save check', line: null })
+    expect(saveWords({ mode: 'tester', late: false, form: flagged, catalog }).label).toBe('Save check')
     expect(saveWords({ mode: 'tester', late: false, form: { ...flagged, warmth: null }, catalog }).line).toBe('Not answered yet: warmth.')
+  })
+})
+
+describe('the line over Save is always there', () => {
+  const line = (mode: 'full' | 'tester', late: boolean, redFlags: string[] = []) => saveWords({ mode, late, form: { ...fine(), redFlags }, catalog }).line
+  it('says no red flag is ticked, on this morning’s check or a past one', () => {
+    expect(line('full', false)).toBe('No red flag ticked.')
+    expect(line('full', true)).toBe('No red flag ticked.')
+    expect(line('full', false, ['made-up'])).toBe('No red flag ticked.')
+  })
+  it('counts a tester’s ticks as their own note', () => {
+    expect(line('tester', false)).toBe('Nothing ticked on the red-flag list.')
+    expect(line('tester', false, ['locking'])).toBe('Ticked on the red-flag list: 1. Kept as your own note.')
+    expect(line('tester', true, ['locking', 'giving-way'])).toBe('Ticked on the red-flag list: 2. Kept as your own note.')
   })
 })
 

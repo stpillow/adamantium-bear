@@ -103,3 +103,32 @@ test('a real flag holds: the next day offers no way back but Settings', async ({
   await expect(stopHeading(page)).toBeVisible()
   await expect(page.getByRole('button', { name: 'This morning’s check' })).toHaveCount(0)
 })
+
+test('Save is in reach from the top, above the tab bar, and covers no field at the bottom', async ({ page }) => {
+  await openCheck(page)
+  const save = page.getByRole('group', { name: 'Save' })
+  const tabs = page.getByRole('navigation', { name: 'Sections' })
+  const box = async (l: ReturnType<Page['getByRole']>) => {
+    const b = await l.boundingBox()
+    if (!b) throw new Error('not on screen')
+    return b
+  }
+  const inReach = async () => {
+    const button = save.getByRole('button')
+    await expect(button).toBeInViewport()
+    const b = await box(button)
+    expect(b.y + b.height).toBeLessThanOrEqual((await box(tabs)).y)
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await inReach()
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await inReach()
+  const note = await box(page.getByRole('textbox', { name: /^Optional/ }))
+  expect(note.y + note.height).toBeLessThanOrEqual((await box(save)).y)
+
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await answerFine(page)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await save.getByRole('button', { name: 'Save check' }).click()
+  await expect(page.getByRole('region', { name: 'Reading' })).toContainText('Clean')
+})
