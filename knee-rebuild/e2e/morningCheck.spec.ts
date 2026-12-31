@@ -39,3 +39,19 @@ test('nothing saves until the four knee questions are answered', async ({ page }
   await page.getByRole('button', { name: 'Save check' }).click()
   await expect(page.getByRole('region', { name: 'Reading' })).toContainText('Clean')
 })
+
+test('the result opens at its top', async ({ page }) => {
+  await openCheck(page)
+  // A short screen, so the result is taller than it.
+  await page.setViewportSize({ width: 390, height: 500 })
+  await answerFine(page)
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await page.getByRole('button', { name: 'Save check' }).click()
+  await expect(page.getByRole('region', { name: 'Reading' })).toBeInViewport()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await page.getByRole('button', { name: 'Change this check' }).click()
+  await expect(page.getByRole('radio', { name: /Yes, or none$/ })).toBeChecked()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})

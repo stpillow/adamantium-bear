@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { checkLink } from '../rules/morningLink.ts'
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
@@ -106,7 +106,7 @@ export function MorningCheck({ date }: { date?: string } = {}) {
   // then reads "already saved"; the screen must not remount to that refusal.
   if (view === 'result' && lateSaved) return <LateResult mode={mode} saved={lateSaved} />
   if (view === 'result' && saved) {
-    return <Result mode={mode} saved={saved} location={activeLocation} onChange={() => setView('form')} />
+    return <Result mode={mode} saved={saved} location={activeLocation} onChange={() => { setView('form'); window.scrollTo(0, 0) }} />
   }
 
   if (date !== undefined && date !== today) {
@@ -295,6 +295,24 @@ function CheckFields({ mode, form, setForm, late }: { mode: EngineMode; form: Ch
 }
 
 /**
+ * The result's opening words. The result takes the form's place on a page scrolled down to Save, so
+ * it goes to the top and takes focus there, and a screen reader hears "Saved." and the session named.
+ * Focus, not role=status: a status that arrives together with its text is not reliably announced.
+ */
+function ResultLead({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    ref.current?.focus({ preventScroll: true })
+  }, [])
+  return (
+    <span ref={ref} tabIndex={-1}>
+      {children}
+    </span>
+  )
+}
+
+/**
  * A past morning's check (Batch D, PROGRAM-QUESTIONS 174): the offer is fixed when the screen opens,
  * so midnight passing under an open form doesn't wipe the answers; Save asks again with the live
  * date and history, and refuses in words, keeping the form, when the morning has left the window or
@@ -378,9 +396,9 @@ function LateResult({ mode, saved }: { mode: EngineMode; saved: LateSaved }) {
     <Screen
       title={TITLE}
       lead={
-        <>
+        <ResultLead>
           <span className="text-green-bright">Saved.</span> The check for {dateWords(check.date)}’s morning, after {dateWords(sessionDay)}, logged late.
-        </>
+        </ResultLead>
       }
     >
       {view.kind === 'full' ? (
@@ -458,9 +476,9 @@ function Result({ mode, saved, location, onChange }: { mode: EngineMode; saved: 
     <Screen
       title={TITLE}
       lead={
-        <>
+        <ResultLead>
           <span className="text-green-bright">Saved.</span> {subjectWords(subject, addDays(check.date, -1), PROGRAM.templates)}
-        </>
+        </ResultLead>
       }
     >
       {view.kind === 'full' ? (
