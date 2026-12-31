@@ -269,6 +269,26 @@ Done when Shawn's phone runs the app from his Mac with his imported log, and the
 - [ ] Shawn: build it in Xcode 27 and walk the checklist in docs/ios-app.md
 - [ ] Apple Health reads (next, its own PR)
 
+### M-X1 · Experience review (PROGRAM-QUESTIONS 320 to 328)
+Done when a wrong entry can be corrected, typed work survives leaving the screen, no default stands in for an answer, and Shawn has walked it on his phone.
+
+- [x] Morning check: four questions with no default, Save in reach, answers kept, a wrong red-flag tap cleared the same day (320)
+- [x] Today and Week: the check asked for first, one gym answer, "Not finished" and "Waiting on tomorrow's morning check", the session above Pause progression (321)
+- [x] Run logger: a logged run edited in place, the form kept, Save in reach, a second run that day and a missing time said in words (322)
+- [x] Session runner: a finished session corrected or carried on, a stop from 0 that can be lifted, an empty bar at 0 lb, pain asked again on the last set, the screen asked to stay on during rest (323)
+- [x] Gates: typed tests kept for the day, what would make an item pass, an advance undone, added upper-body and core work brought along (324)
+- [x] First run: answers survive a reload, the rack asked, the home screen first in an iPhone browser, Change goes back to the check (325)
+- [x] Program and gyms: archived gyms and removed added exercises come back, substitutions answer in place, rewords saved on leaving, Session A, B and C buttons (326)
+- [x] Settings: the injured side, start date, reset and import say what they cost first; a finished session offers an export (327)
+- [x] Repo setup, outside the app: the bootstrap keeps changed skill folders and says why a step failed, the docs list the skills that exist, one env template. The Windows script has not been run
+- [x] Typecheck, lint and unit tests pass on the merged branch
+- [ ] The browser suite green on the merged branch: 95 pass, and one test in `e2e/ios.spec.ts` (the rest alert follows the rest) fails because it reads the alert before it is set. It fails some of the time on the commit this work started from too, and passes here once it waits
+- [ ] Shawn: the phone check, and the **confirm** questions in 320 to 327
+- [ ] The screen staying on during rest, checked on a real iPhone (323)
+- [ ] The root CLAUDE.md onboarding rewrite, which waits for Shawn's yes; until then `setup/test-docs.sh` fails on that file's skill count
+- [ ] The deferred items, after PR 20 merges (328)
+- [ ] The pull request into `dev`, after the Nov 17 batch lands there
+
 **Definition of done for v1:** Shawn runs week 1 of the program entirely from the app, on his phone, with morning check-ins deciding the loads for week 2.
 
 ## Decisions log
