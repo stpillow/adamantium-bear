@@ -13,7 +13,7 @@ import { loggedWords, loggerView } from './RunLogger.helpers.ts'
 import { cardModel, loadBlocked, notLoggedWords, redFlagRunnerLine, runnerPlan, setTarget, summaryCheckLine, type RunnerSlot } from './SessionRunner.helpers.ts'
 import { complianceLine, summaryBlocks } from './session/Summary.helpers.ts'
 import { keptDownPeriodWords, redFlagView, settingsOnImportWords } from './Settings.helpers.ts'
-import { liftPlanView, modeLine, todayView, yesterdayLogged } from './Today.helpers.ts'
+import { liftPlanView, modeLine, morningPrompt, todayView, yesterdayLogged } from './Today.helpers.ts'
 import { weekView, writtenTargetWords } from './Week.helpers.ts'
 import { writtenWeekMiles } from '../rules/written.ts'
 
@@ -65,6 +65,18 @@ describe('Today in tester mode', () => {
     expect(plan.movesHeading).toMatch(/^\d+ slots? of Session A changes? at Marriott Downtown:$/)
     expect(plan.moves.join(' ')).not.toMatch(/clean|rack-capped/)
     expect(plan.window[0]).toMatch(/^The full session is about \d+ min, warm-up included\.$/)
+  })
+})
+
+describe('this morning’s check on Today in tester mode', () => {
+  const prompt = (today: string, checks: readonly MorningCheck[]) => morningPrompt({ mode: 'tester', today, settings: richSettings, history: { ...history, morningChecks: [...checks] }, program: PROGRAM })
+
+  it('asks in neutral words, and says logged with no reading', () => {
+    expect(prompt(RICH_TODAY, [])).toEqual({ kind: 'due', line: 'Not logged yet.', button: 'Log this morning’s check' })
+    const done = prompt(RICH_TODAY, history.morningChecks)
+    expect(done).toEqual({ kind: 'done', line: '✓ Logged.' })
+    expect(done && 'result' in done).toBe(false)
+    expect(prompt('2026-11-01', [])).toBeNull()
   })
 })
 

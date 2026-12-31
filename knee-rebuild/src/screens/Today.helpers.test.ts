@@ -4,6 +4,7 @@ import { program } from '../program/program.ts'
 import { planSession } from '../app/session.ts'
 import type { History } from '../db/repo.ts'
 import { suggestRun, type RunSuggestion } from '../rules/weekPlan.ts'
+import { morningReading } from '../rules/reading.ts'
 import type { Location, MorningCheck, Run, SessionTemplate, SetLog, Settings, Workout } from '../schema/index.ts'
 import {
   NEW_LOCATION_HASH,
@@ -24,6 +25,7 @@ import {
   liftChanges,
   markOffLines,
   monthDayWords,
+  morningPrompt,
   movesHeading,
   noSwapMachineWords,
   noSwapSuggestedWords,
@@ -830,5 +832,33 @@ describe('the down period on Today (Batch E, PROGRAM-QUESTIONS 185)', () => {
     expect(view('2027-01-05', {}, phaseThree).body).toMatchObject({ kind: 'lift', week: 10, phaseWeek: 3 })
     // After it, the same: nothing runs behind the calendar.
     expect(view('2027-01-12', { downPeriods: [P5] }, phaseThree).body).toMatchObject({ kind: 'lift', week: 11, phaseWeek: 4 })
+  })
+})
+
+// ---- This morning's check, asked for before the session ----
+
+describe('morningPrompt', () => {
+  const prompt = (today: string, h: Partial<HistoryLike> = {}, mode: 'full' | 'tester' = 'full') => morningPrompt({ mode, today, settings: settings(), history: history(h), program: PROGRAM })
+  const FIRST = 'Not done yet. It decides today’s loads and run, and a red flag on it stops the day.'
+  const AFTER = 'Not done yet. Answer for how the knee was this morning, before today’s session.'
+
+  it('asks for today’s check, only today’s counting', () => {
+    expect(prompt('2026-11-03')).toEqual({ kind: 'due', line: FIRST, button: 'Do this morning’s check' })
+    expect(prompt('2026-11-03', { morningChecks: [check('2026-11-02')] })?.kind).toBe('due')
+  })
+  it('says done, with the reading, once it is saved', () => {
+    expect(prompt('2026-11-03', { morningChecks: [check('2026-11-03')] })).toEqual({ kind: 'done', line: '✓ Done for today.', result: 'clean' })
+    const worse = check('2026-11-03', { worseThanYesterday: true })
+    expect(prompt('2026-11-03', { morningChecks: [worse] })).toMatchObject({ kind: 'done', result: morningReading(worse).result })
+  })
+  it('asks how the knee was before the session once the session has happened', () => {
+    expect(prompt('2026-11-03', { workouts: [workout('w', '2026-11-03', 'finished')] })).toMatchObject({ kind: 'due', line: AFTER })
+    expect(prompt('2026-11-04', { runs: [run('r', '2026-11-04', 1)] })).toMatchObject({ kind: 'due', line: AFTER })
+  })
+  it('asks on an off day, a deload week and inside a down period too; not before the start', () => {
+    expect(prompt('2026-11-08')).toMatchObject({ kind: 'due', line: FIRST })
+    expect(prompt('2026-11-24')).toMatchObject({ kind: 'due', line: FIRST })
+    expect(prompt('2026-11-10', { downPeriods: [{ id: 'dp', start: '2026-11-09', plannedEnd: '2026-11-15', declaredAt: '2026-11-09T12:00:00Z' }] })).toMatchObject({ kind: 'due', line: FIRST })
+    expect(prompt('2026-11-01')).toBeNull()
   })
 })

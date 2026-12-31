@@ -34,6 +34,7 @@ import {
   liftPlanView,
   markOffLines,
   modeLine,
+  morningPrompt,
   newWorkout,
   newWorkoutId,
   openWorkoutWords,
@@ -45,6 +46,7 @@ import {
   type DownPeriodView,
   type OpenWorkout,
   type LoggedLine,
+  type MorningPrompt,
   type TesterTodayBody,
   type TodayBody,
   type YesterdayLine,
@@ -98,6 +100,7 @@ export function Today() {
   }
 
   const view = todayView({ mode: engine.mode, today, settings, history, program: PROGRAM })
+  const prompt = morningPrompt({ mode: engine.mode, today, settings, history, program: PROGRAM })
   if (view.written) {
     // Tester mode (M-U3): the program as written and what was logged; no stop, no down period, no reading, no suggestion.
     const body = view.body
@@ -107,6 +110,7 @@ export function Today() {
         <ArrivedNotice />
         <GymBlock active={activeLocation} locations={locations} />
         <PhaseLine phaseNumber={view.phaseNumber} week={view.week} deload={view.deload} downPeriod={false} phaseName={view.phaseName} phaseHasSessions={view.phaseHasSessions} />
+        <MorningBlock prompt={prompt} />
         {body.kind === 'before-start' ? (
           <BeforeStartBlock line={body.line} />
         ) : body.kind === 'lift' ? (
@@ -147,6 +151,7 @@ export function Today() {
         phaseHasSessions={view.phaseHasSessions}
       />
       {view.downPeriod ? <DownPeriodBlock view={view.downPeriod} today={today} openToday={view.body.kind === 'lift' && view.body.workout?.status === 'in-progress' ? view.body.label : null} /> : null}
+      <MorningBlock prompt={prompt} />
       {view.body.kind === 'before-start' ? (
         <BeforeStartBlock line={view.body.line} />
       ) : view.body.kind === 'lift' ? (
@@ -157,7 +162,7 @@ export function Today() {
         <OffBlock label={view.body.label} />
       )}
       {view.body.kind === 'run' || view.body.kind === 'off' || view.body.kind === 'before-start' ? <NextLiftLink today={today} settings={settings} history={history} /> : null}
-      <LateFlagsBlock notes={view.lateFlags} offerCheck />
+      <LateFlagsBlock notes={view.lateFlags} offerCheck={prompt?.kind !== 'due'} />
       <OpenWorkoutsBlock open={view.open} active={activeLocation} locations={locations} />
       <YesterdayBlock lines={view.yesterday} />
       <KoosLine line={koosLine(koosEntries, today)} />
@@ -199,6 +204,24 @@ function LateFlagsBlock({ notes, offerCheck }: { notes: string[]; offerCheck: bo
         <Button wide onClick={() => navigate({ name: 'morning' })}>
           This morning’s check
         </Button>
+      ) : null}
+    </section>
+  )
+}
+
+/** This morning's check, above the session: asked for in words, never a condition on Start. */
+function MorningBlock({ prompt }: { prompt: MorningPrompt | null }) {
+  if (prompt === null) return null
+  return (
+    <section aria-label="This morning’s check" className={SECTION}>
+      <h2 className={LABEL}>This morning’s check</h2>
+      <p className="text-body text-on-dark">{prompt.line}</p>
+      {prompt.kind === 'due' ? (
+        <Button wide onClick={() => navigate({ name: 'morning' })}>
+          {prompt.button}
+        </Button>
+      ) : prompt.result ? (
+        <ReadingWord result={prompt.result} />
       ) : null}
     </section>
   )
@@ -783,7 +806,7 @@ function OffBlock({ label }: { label: string }) {
   return (
     <section aria-label="Scheduled session" className={SECTION}>
       <h2 className={HEADING}>{label}</h2>
-      <p className="text-body text-on-dark-dim">Nothing to log today.</p>
+      <p className="text-body text-on-dark-dim">No session today.</p>
     </section>
   )
 }

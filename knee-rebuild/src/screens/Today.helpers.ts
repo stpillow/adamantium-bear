@@ -215,6 +215,31 @@ export function yesterdayReadings(today: IsoDate, history: HistoryLike, template
     })
 }
 
+// ---- This morning's check, asked for before the session ----
+
+export type MorningPrompt = { kind: 'due'; line: string; button: string } | { kind: 'done'; line: string; result?: ReadingResult }
+
+/**
+ * Today's block for this morning's check: asked for, never enforced, so Start stays tappable and the
+ * engine's unknown-is-hold stands. Null before the program starts. Only a check dated today counts.
+ * A tester gets neutral words and no reading: that branch returns before any engine function.
+ */
+export function morningPrompt(input: { mode: EngineMode; today: IsoDate; settings: Settings; history: HistoryLike; program: ProgramLike }): MorningPrompt | null {
+  const { today, settings, history, program } = input
+  if (scheduledSession(today, settings.startDate, program.weeklyTemplate, history.sessionMoves).session === null) return null
+  const check = history.morningChecks.find((c) => c.date === today)
+  if (input.mode === 'tester') {
+    return check ? { kind: 'done', line: '✓ Logged.' } : { kind: 'due', line: 'Not logged yet.', button: 'Log this morning’s check' }
+  }
+  if (check) return { kind: 'done', line: '✓ Done for today.', result: morningReading(check).result }
+  const happened = history.workouts.some((w) => w.date === today && w.status === 'finished') || history.runs.some((r) => r.date === today)
+  return {
+    kind: 'due',
+    line: happened ? 'Not done yet. Answer for how the knee was this morning, before today’s session.' : 'Not done yet. It decides today’s loads and run, and a red flag on it stops the day.',
+    button: 'Do this morning’s check',
+  }
+}
+
 export interface OpenWorkout {
   workoutId: string
   label: string

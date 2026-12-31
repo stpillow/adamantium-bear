@@ -107,7 +107,7 @@ import {
 import { discardWords, endWords } from '../screens/session/EndPanels.helpers.ts'
 import { complianceLine, summaryBlocks } from '../screens/session/Summary.helpers.ts'
 import { keptDownPeriodWords, phaseNote, redFlagView, settingsOnImportWords, sideNote } from '../screens/Settings.helpers.ts'
-import { liftPlanView, modeLine, ownFlagLines, todayView, yesterdayLogged } from '../screens/Today.helpers.ts'
+import { liftPlanView, modeLine, ownFlagLines, morningPrompt, todayView, yesterdayLogged } from '../screens/Today.helpers.ts'
 import { weekView } from '../screens/Week.helpers.ts'
 
 const MODE: EngineMode = 'tester'
@@ -409,6 +409,7 @@ function runTesterMode(): unknown[] {
     for (const today of RICH_TODAYS) {
       const view = todayView({ mode: MODE, today, settings, history: richHistory, program: PROGRAM })
       push(view, yesterdayLogged(today, richHistory, PROGRAM.templates), ownFlagLines(today, richHistory.morningChecks, PROGRAM.redFlags))
+      push(morningPrompt({ mode: MODE, today, settings, history: richHistory, program: PROGRAM }))
       if (view.body.kind === 'lift' && view.body.template) {
         for (const gym of richLocations) {
           for (const minutes of [null, 30, 75]) {
