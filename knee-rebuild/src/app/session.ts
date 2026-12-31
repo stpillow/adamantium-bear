@@ -186,9 +186,11 @@ export function rampsInOrder(plans: readonly SlotPlan[], late: boolean): Ramp[] 
 /**
  * The time window's slots for a plan (`fitToWindow`'s input): the plan's sets, reps and warm-up sets
  * in session order, and whether each slot is upper-body work (`isUpperBody`), asked of the exercise
- * the slot runs today: a swap chosen for the session, the gym's substitution, the easier version its
- * history put it on, or what a rack move landed on, never the template's default (Shawn's Nov 17
- * decision, PROGRAM-QUESTIONS 274).
+ * the slot runs in the plan handed in: the gym's substitution, the easier version its history put it
+ * on, or what a rack move landed on, never the template's default (Shawn's Nov 17 decision,
+ * PROGRAM-QUESTIONS 274). A plan made with `chosenExercise` would be read with its swaps; the
+ * screens never hand one in: Today has no swaps, and the runner fits the plan before this session's
+ * (`runnerPlan`, PROGRAM-QUESTIONS 275).
  */
 export function windowSlots(plans: readonly SlotPlan[], opts: { ramps: boolean; logged?: ReadonlySet<string> }): WindowSlot[] {
   const logged = opts.logged ?? new Set<string>()

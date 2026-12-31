@@ -15,6 +15,12 @@ import { Program } from '../schema/program.ts'
  * PubMed and Europe PMC article pages (navigations Shawn taps), there is no api/evidence function,
  * and the dev-only digest (scripts/evidence*.ts) is never imported by the app, writes no file and
  * reads no environment.
+ *
+ * Since Nov 17 (PROGRAM-QUESTIONS 277) Progress shows the published critiques of the load warning's
+ * method beside the warning, in every state. That makes Progress.tsx a third screen that draws the
+ * layer, and the direction still runs one way: the helpers that build the warning
+ * (Progress.helpers.ts) neither import nor mention it, and the screen hands the evidence components
+ * a topic and nothing else, so no load, warning, week or mode can decide what they show.
  */
 
 const sources = import.meta.glob<string>('/src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })
@@ -51,8 +57,16 @@ const CORE_IMPORTERS: readonly string[] = [
   '/src/evidence/evidence.test.ts',
   '/src/screens/Evidence.helpers.ts',
   '/src/screens/Evidence.helpers.test.ts',
+  '/src/screens/Evidence.fallback.test.ts',
 ]
-const UI_IMPORTERS: readonly string[] = ['/src/screens/Program.tsx', '/src/screens/Gates.tsx', '/src/screens/program/Evidence.tsx', '/src/screens/Evidence.helpers.test.ts']
+const UI_IMPORTERS: readonly string[] = [
+  '/src/screens/Program.tsx',
+  '/src/screens/Gates.tsx',
+  '/src/screens/Progress.tsx',
+  '/src/screens/program/Evidence.tsx',
+  '/src/screens/Evidence.helpers.test.ts',
+  '/src/screens/Evidence.fallback.test.ts',
+]
 const EVIDENCE_MODULES: readonly string[] = ['/src/schema/evidence.ts', '/src/evidence/evidence.ts', '/src/screens/Evidence.helpers.ts', '/src/screens/program/Evidence.tsx']
 
 /** The engine's inputs: none may import or mention the layer. */
@@ -96,7 +110,7 @@ describe('the evidence layer changes nothing', () => {
     }
   })
 
-  it('only the Program and Gates screens (and the helpers’ test) import the evidence screen code', () => {
+  it('only the Program, Gates and Progress screens (and the helpers’ two tests) import the evidence screen code', () => {
     for (const [path, source] of Object.entries(sources)) {
       if (path === SELF || UI_IMPORTERS.includes(path) || path === '/src/screens/Evidence.helpers.ts') continue
       expect(importsEvidenceUi(source), `${path} imports the evidence screens`).toBe(false)
@@ -121,6 +135,42 @@ describe('the evidence layer changes nothing', () => {
     }
     expect(importsEvidenceCore(sources['/src/screens/Program.helpers.ts'] ?? '')).toBe(false)
     expect(importsEvidenceUi(sources['/src/screens/Program.helpers.ts'] ?? '')).toBe(false)
+  })
+
+  it('Progress’s helpers, which build the load warning and every number on the screen, neither import nor mention it', () => {
+    for (const path of ['/src/screens/Progress.helpers.ts', '/src/screens/progress/TrainingLoadChart.tsx']) {
+      const source = sources[path]
+      expect(source, path).toBeDefined()
+      expect(importsEvidenceCore(source ?? '') || importsEvidenceUi(source ?? ''), `${path} imports it`).toBe(false)
+      expect(mentionsEvidence(source ?? ''), `${path} mentions it`).toBe(false)
+    }
+  })
+
+  it('Progress hands the evidence components a topic and nothing else, and never behind a condition', () => {
+    const source = sources['/src/screens/Progress.tsx'] ?? ''
+    const lines = source.split('\n')
+    const at = lines.map((line, i) => (/<Rule(?:Caveat|Evidence)\b/.test(line) ? i : -1)).filter((i) => i >= 0)
+    // Each use is a whole line of its own, six spaces in: a direct child of its <section>, where
+    // no `cond ? (` or `cond && (` on the line above can stand between it and the page.
+    expect(at.map((i) => lines[i])).toEqual([
+      '      <RuleCaveat topic="training-load" />',
+      '      <RuleEvidence topic="training-load" />',
+      '      <RuleCaveat topic="koos" />',
+      '      <RuleEvidence topic="koos" />',
+    ])
+    for (const i of at) {
+      const above = lines.slice(0, i).reverse().find((line) => line.trim() !== '') ?? ''
+      expect(/[(?:&|]$/.test(above.trim()), `line ${i + 1} sits under "${above.trim()}"`).toBe(false)
+    }
+    // The papers close each section: the line under them is the section's end.
+    for (const i of at.filter((k) => (lines[k] ?? '').includes('<RuleEvidence'))) expect(lines[i + 1], `line ${i + 2}`).toBe('    </section>')
+    // The only names Progress takes from the layer are those two components.
+    const imports = [...source.matchAll(/^import .*$/gm)].map((m) => m[0]).filter((line) => importsEvidenceUi(line))
+    expect(imports).toEqual(["import { RuleCaveat, RuleEvidence } from './program/Evidence.tsx'"])
+    // And the components themselves take the topic alone.
+    const ui = sources['/src/screens/program/Evidence.tsx'] ?? ''
+    expect(ui).toContain('export function RuleCaveat({ topic }: { topic: ProgressTopic }) {')
+    expect(ui).toContain('export function RuleEvidence({ topic }: { topic: ProgressTopic }) {')
   })
 
   it('the seed and its schema carry no evidence key', () => {

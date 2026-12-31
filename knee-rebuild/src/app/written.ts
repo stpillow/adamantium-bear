@@ -87,8 +87,9 @@ export function planFor(mode: EngineMode, input: PlanInput): SessionPlan {
 
 /**
  * The time window's slots for a written session (`writtenFitSlots`), each flagged upper body or not
- * from the exercise it runs today: a swap chosen for the session, else the gym's route
- * (PROGRAM-QUESTIONS 274).
+ * from the exercise it runs in the plan handed in: the gym's route (PROGRAM-QUESTIONS 274). A plan
+ * made with `chosenExercise` would be read with its swaps; the runner fits the plan before this
+ * session's (`runnerPlan`, PROGRAM-QUESTIONS 275).
  */
 export function writtenWindowSlots(plans: readonly WrittenSlotPlan[], logged?: ReadonlySet<string>): WindowSlot[] {
   return writtenFitSlots(

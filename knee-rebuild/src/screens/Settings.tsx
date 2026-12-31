@@ -14,7 +14,7 @@ import { Stepper } from '../components/Stepper.tsx'
 import { Tap } from '../components/Tap.tsx'
 import { exportBackup, markExported, readStored, replaceAll } from '../db/backup.ts'
 import { useHistory, useHrSettings, useSettings, useTimeZoneSetting } from '../db/hooks.ts'
-import { getSettings, resetAll, saveHrSettings, saveSettings, saveSettingsAndMoves, saveTimeZone, type History } from '../db/repo.ts'
+import { getSettings, resetAll, saveHrSettings, saveSettings, saveSettingsAndMoves, saveTimeZone, storageIsPersistent, type History } from '../db/repo.ts'
 import { backupFileName, backupText, exportCover, loggedRange, summarize, type Backup, type BackupSummary, type StoredContents } from '../rules/backup.ts'
 import { timeZoneChange } from '../rules/calendar.ts'
 import { startDateEffect } from '../rules/moves.ts'
@@ -49,6 +49,7 @@ import {
   heldWords,
   holdsLine,
   lastExportWords,
+  storageKeptWords,
   painWords,
   phaseWords,
   redFlagView,
@@ -940,6 +941,18 @@ function ExportSection({
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const firstLine = useRef<HTMLParagraphElement>(null)
+  // Whether the browser keeps this storage out of eviction, asked once the launch's own request has had its answer.
+  const [persistent, setPersistent] = useState<boolean | null>(null)
+  useEffect(() => {
+    let gone = false
+    void storageIsPersistent().then((answer) => {
+      if (!gone) setPersistent(answer)
+    })
+    return () => {
+      gone = true
+    }
+  }, [])
+  const keptWords = storageKeptWords(persistent, IS_IOS_APP)
 
   // Opened from Today's export line: start at this section, once. While mounted, a second ask
   // (the moved notice's Export JSON on this screen, M-D1) scrolls here directly: the route can't change.
@@ -1017,6 +1030,7 @@ function ExportSection({
       <p ref={firstLine} className="text-body text-on-dark">
         {lastExportWords(lastExportedAt, today, timeZone)}
       </p>
+      {keptWords ? <Note>{keptWords}</Note> : null}
       <Note>
         {IS_IOS_APP
           ? 'One JSON file with everything in this app. Deleting the app deletes the log with it, so keep a recent file somewhere else.'

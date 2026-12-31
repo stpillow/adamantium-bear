@@ -7,7 +7,7 @@ import type { EngineMode } from '../rules/engineMode.ts'
 import { DEFAULT_KIT, Location, Settings, type ProgramOverride, type SessionLetter, type SetLog, type Workout } from '../schema/index.ts'
 import { runnerPlan } from './SessionRunner.helpers.ts'
 import { liftPlanView } from './Today.helpers.ts'
-import { windowWords } from './Window.helpers.ts'
+import { fittedWords, windowWords } from './Window.helpers.ts'
 
 // "It should cut upper body before knee" (Shawn, Nov 17; PROGRAM-QUESTIONS 274 to 276) as the two
 // screens say it: the lines under "Time you have" on Today and in the runner name what is left out
@@ -162,15 +162,57 @@ describe('the runner', () => {
       { slotId: 'p1a-3', substitutionIds: ['dead-bug'], editedOn: '2026-11-09' },
       { slotId: 'p1a-2', substitutionIds: ['face-pull'], editedOn: '2026-11-09' },
     ]
+    const stored = { 'p1a-2': 'face-pull', 'p1a-3': 'dead-bug' }
     const workout = workoutOf('A')
     const history = historyOf({ workouts: [workout], programOverrides: edits })
     for (const mode of ['full', 'tester'] as const) {
-      const plain = runner(mode, 'A', 50, { history })
-      const swapped = runner(mode, 'A', 50, { history, stored: { 'p1a-2': 'face-pull' } })
-      expect(swapped.plan.chosen['p1a-2']).toBe('face-pull')
-      expect(swapped.runs).toContain('Face pull')
-      expect(swapped.plan.fit).toEqual(plain.plan.fit)
-      expect(swapped.plan.fit.keep).toContain('p1a-2')
+      for (let minutes = 15; minutes <= 60; minutes += 5) {
+        const plain = runner(mode, 'A', minutes, { history })
+        const swapped = runner(mode, 'A', minutes, { history, stored })
+        expect(swapped.plan.fit, `${mode}, ${minutes} min`).toEqual(plain.plan.fit)
+        // Each swap is real wherever its slot still runs: the card is the swapped exercise.
+        if (plain.plan.fit.keep.includes('p1a-2')) expect(swapped.runs, `${mode}, ${minutes} min`).toContain('Face pull')
+        if (plain.plan.fit.keep.includes('p1a-3')) expect(swapped.plan.chosen['p1a-3'], `${mode}, ${minutes} min`).toBe('dead-bug')
+      }
     }
+    // The window where fitting after the swaps would show. At 35 minutes the leg curl's slot is kept
+    // and the bench press's is cut. Fitted after the swaps, the leg curl's slot (now a pull) would be
+    // cut as upper body and the bench press's (now core) kept: a swap would take knee work out.
+    const at35 = runner('full', 'A', 35, { history, stored })
+    expect(at35.plan.chosen['p1a-2']).toBe('face-pull')
+    expect(at35.plan.fit.dropped).toEqual(['p1a-9', 'p1a-4', 'p1a-3', 'p1a-8'])
+    expect(at35.plan.fit.keep).toContain('p1a-2')
+    expect(at35.runs).toContain('Face pull')
+    // A tester's written sets take longer, so the same thing shows at 40 minutes there.
+    const tester40 = runner('tester', 'A', 40, { history, stored })
+    expect(tester40.plan.chosen['p1a-2']).toBe('face-pull')
+    expect(tester40.plan.fit.dropped).toEqual(['p1a-9', 'p1a-4', 'p1a-3', 'p1a-8'])
+    expect(tester40.plan.fit.keep).toContain('p1a-2')
   })
+
+  it('once a set is logged the one line left says how many of the session’s own run: an extra already logged stays while the elliptical is cut (PROGRAM-QUESTIONS 273)', () => {
+    // 75 minutes at a 60 s rest adds two extras. He logs a set of the first, then raises the rest to 90 s.
+    const roomy = runner('full', 'A', 75)
+    expect(roomy.plan.fit.added.length).toBe(2)
+    expect(fittedWords(roomy.plan.fit, 75, roomy.plan.ownCount)).toBe('Fitted to 75 min: all 9 exercises, and 2 added.')
+    const extra = roomy.plan.fit.added[0] as string
+    const workout = workoutOf('A')
+    const sets = [setOn(workout, extra, roomy.plan.everySlot.find((rs) => rs.plan.slot.id === extra)?.plan.exercise.id ?? '')]
+    const slower = runnerPlan('full', { template: templateFor(1, 'A'), workout, settings: { ...settings, restTimerSeconds: 90 }, history: historyOf({ workouts: [workout], setLogs: sets }), gym: gymOf(homeAt), stored: {}, minutes: 75, sets, late: false })
+    expect(slower.fit.added).toEqual([extra])
+    expect(slower.fit.dropped).toEqual(['p1a-9'])
+    expect(fittedWords(slower.fit, 75, slower.ownCount)).toBe('Fitted to 75 min: 8 of 9 exercises, and 1 added.')
+  })
+
+  it('the tiers stay above the split in the put-back too: his own added exercise is the last to come back, behind a press or a pull of the program’s (PROGRAM-QUESTIONS 274b, 276d)', () => {
+    // Session B with a dumbbell glute bridge added on Program, 40 minutes. The add is cut first, then the
+    // shoulder press, the cable row and the core pair. The spare minutes go to the cable row, the last
+    // of the program's own that fits; the add, which would have fitted in its place, stays out.
+    const added = historyOf({ addedSlots: [{ id: 'added-p1-b-1', templateId: 'p1-b', exerciseId: 'db-glute-bridge', sets: 2, repsMin: 10, repsMax: 12, addedOn: '2026-11-09' }] })
+    const lines = todayLines('full', 'B', 40, homeAt, added)
+    expect(lines.slice(-2)).toEqual(['In 40 min, 5 of 9 exercises fit (about 40 min, warm-up included).', 'Left out: Dumbbell glute bridge, Seated dumbbell shoulder press, Side plank, Pallof press, standing.'])
+    // The same session without the add leaves out the same three of its own.
+    expect(leftOut(todayLines('full', 'B', 40))).toBe('Left out: Seated dumbbell shoulder press, Side plank, Pallof press, standing.')
+  })
+
 })

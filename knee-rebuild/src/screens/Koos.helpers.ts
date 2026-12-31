@@ -169,6 +169,26 @@ export function koosFormBlocker(answers: KoosAnswers): string | null {
   return koosAnsweredCount(answers) === 0 ? 'Answer at least one question to save' : null
 }
 
+/** A rejected write, in words (the run logger's `errorWords`). */
+function refusalWords(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  return text.trim().length > 0 ? text.trim() : 'no reason was given'
+}
+
+/**
+ * A questionnaire save the phone refused (storage full, the database closed), for KOOS and the
+ * ACL-RSI alike: said in words under Save, never swallowed. The draft is cleared only after a save
+ * that worked, so the answers are still on the form.
+ */
+export function questionnaireNotSavedWords(error: unknown): string {
+  return `The questionnaire did not save (${refusalWords(error)}). Nothing was written and your answers are still here; tap Save again.`
+}
+
+/** A stored entry's delete the phone refused: the row is still listed, and the sentence says why. */
+export function entryNotDeletedWords(error: unknown): string {
+  return `The entry was not deleted (${refusalWords(error)}). It is still on this phone; tap Delete again.`
+}
+
 /**
  * The Save summary, one line per subscale: which will score and which have too few answers
  * (the published rule: at least half the subscale's items), in words, before anything is saved.

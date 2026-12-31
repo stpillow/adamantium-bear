@@ -242,9 +242,10 @@ export function milesSeries(plan: readonly MileageWeek[], runs: readonly Run[], 
 
 /**
  * A reading still waiting on its morning check: the session or run is dated today or yesterday,
- * so its check can still be logged, and no check applies to it yet (morningCheckApplies, an
- * explicit link included). Older than that, a missing check is final: the reading is hold, as
- * everywhere else (rule 3).
+ * so its check can still be logged on time, and no check applies to it yet (morningCheckApplies,
+ * an explicit link included). Older than that the reading is hold, as everywhere else (rule 3),
+ * and counts as one here; its check can still be logged late inside the 14 days (lateCheckOpenFor
+ * in lateCheck.ts, which the Gates screen says beside the hold), and past them it is final.
  */
 export function awaitingMorningCheck(reading: Pick<SubjectReading, 'kind' | 'id' | 'date' | 'result'>, checks: readonly MorningCheck[], today: IsoDate): boolean {
   if (reading.date > today || reading.date < addDays(today, -1)) return false

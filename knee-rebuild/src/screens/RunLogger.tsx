@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 're
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM, availableAt } from '../app/session.ts'
+import { IS_IOS_APP } from '../app/shell.ts'
 import { takeDraft } from '../app/strava.ts'
 import { useToday } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
@@ -433,7 +434,7 @@ function Logger({ today, settings, history, active, locations }: { today: IsoDat
           <Section label="Heart rate">
             <NumberField label="Average" unit="bpm" placeholder="—" value={resolved.avgHr} onChange={(avgHr) => setMore({ avgHr })} />
             <NumberField label="Max" unit="bpm" placeholder="—" value={resolved.maxHr} onChange={(maxHr) => setMore({ maxHr })} />
-            <Note>Optional, from a watch. Leave empty for no heart rate; it never blocks Save. Filled in when a Strava activity has it.</Note>
+            <Note>Optional, from a watch. Leave empty for no heart rate; it never blocks Save. Filled in when {IS_IOS_APP ? 'an Apple Health workout' : 'a Strava activity'} has it.</Note>
             {hrProblemWords(resolved.avgHr, resolved.maxHr) ? (
               <p role="alert" className="text-body text-on-dark">
                 {hrProblemWords(resolved.avgHr, resolved.maxHr)}

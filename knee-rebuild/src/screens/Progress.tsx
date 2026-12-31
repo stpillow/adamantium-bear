@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState, type RefObject } from 'react'
+import { appleHealth } from '../app/health.ts'
 import { useEngineMode } from '../app/mode.ts'
 import { navigate } from '../app/router.ts'
 import { PROGRAM } from '../app/session.ts'
+import { useTimeZone } from '../app/timeZone.ts'
 import { useToday } from '../app/today.ts'
 import { Button } from '../components/Button.tsx'
 import { NumberField } from '../components/NumberField.tsx'
@@ -20,6 +22,10 @@ import {
   symmetryName,
   visibleRows,
   vo2Entry,
+  vo2HealthOffer,
+  vo2HealthSpan,
+  vo2NotDeletedWords,
+  vo2NotSavedWords,
   type AdherenceView,
   type CleanDaysView,
   type ExerciseRow,
@@ -31,6 +37,7 @@ import {
   type TrainingLoadView,
   type Vo2View,
 } from './Progress.helpers.ts'
+import { RuleCaveat, RuleEvidence } from './program/Evidence.tsx'
 import { LoadChart } from './progress/LoadChart.tsx'
 import { MilesChart } from './progress/MilesChart.tsx'
 import { SymmetryChart } from './progress/SymmetryChart.tsx'
@@ -288,9 +295,12 @@ function MilesSection({ miles }: { miles: MilesView }) {
  * The warning is a word with an arrow, never a color, and plain text (no live region: the history
  * re-reads on every write, and a status line would announce again each time). Metrics phase 2 adds
  * this week's HR load (TRIMP) in words under the warning; the warning reads the RPE load alone, so
- * the two can disagree visibly.
+ * the two can disagree visibly. Since Nov 17 (PROGRAM-QUESTIONS 277) the warning never stands alone:
+ * under it, in every state, a sentence says the ratio behind it is contested in print, and the
+ * section ends with those published critiques, open, and the studies behind the load behind a tap.
+ * Both take the topic only; nothing about the load or the warning reaches them.
  */
-function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
+export function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
   return (
     <section aria-label="Weekly training load" className={SECTION}>
       <h2 className={HEADING}>Weekly training load</h2>
@@ -309,6 +319,7 @@ function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
           {line}
         </p>
       ))}
+      <RuleCaveat topic="training-load" />
       {training.any ? (
         <TrainingLoadChart view={training} />
       ) : (
@@ -316,6 +327,7 @@ function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
       )}
       {training.olderRuns ? <p className="text-small text-on-dark-muted">{training.olderRuns}</p> : null}
       {training.notCounted.length > 0 ? <NotCountedList lines={training.notCounted} /> : null}
+      <RuleEvidence topic="training-load" />
     </section>
   )
 }
@@ -331,16 +343,30 @@ function TrainingLoadSection({ training }: { training: TrainingLoadView }) {
 function Vo2Section({ vo2, readings, today }: { vo2: Vo2View; readings: Vo2Reading[]; today: IsoDate }) {
   const [value, setValue] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
+  // A write the phone refused, in words: the typed number stays in the field for another tap.
+  const [problem, setProblem] = useState<string | null>(null)
   const entry = vo2Entry({ value, readings, today })
 
   const save = async () => {
     if (entry.problem !== null || value === null) return
     setSaving(true)
+    setProblem(null)
     try {
       await saveVo2Reading({ date: today, vo2: value })
       setValue(null)
+    } catch (e) {
+      setProblem(vo2NotSavedWords(e))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const remove = async (date: IsoDate) => {
+    setProblem(null)
+    try {
+      await deleteVo2Reading(date)
+    } catch (e) {
+      setProblem(vo2NotDeletedWords(e))
     }
   }
 
@@ -363,8 +389,59 @@ function Vo2Section({ vo2, readings, today }: { vo2: Vo2View; readings: Vo2Readi
       <Button variant="primary" wide disabled={entry.problem !== null || saving} onClick={() => void save()}>
         {saving ? 'Saving…' : entry.saveLabel}
       </Button>
-      {vo2.trend.length > 0 ? <Vo2TrendList rows={vo2.trend} /> : null}
+      {problem ? (
+        <p role="alert" className="text-body text-on-dark">
+          {problem}
+        </p>
+      ) : null}
+      {appleHealth ? <Vo2FromHealth health={appleHealth} readings={readings} /> : null}
+      {vo2.trend.length > 0 ? <Vo2TrendList rows={vo2.trend} onDelete={(date) => void remove(date)} /> : null}
     </section>
+  )
+}
+
+/** The iPhone app's shortcut past the typing (PROGRAM-QUESTIONS 296): a tap reads the watch's newest estimate from Apple Health, another keeps it for the day it was made. */
+function Vo2FromHealth({ health, readings }: { health: NonNullable<typeof appleHealth>; readings: Vo2Reading[] }) {
+  const timeZone = useTimeZone()
+  const [found, setFound] = useState<{ value: number; at: string } | null | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const offer = found === undefined ? null : vo2HealthOffer({ found, timeZone, readings })
+  const reading = offer?.reading ?? null
+
+  const run = async (work: () => Promise<void>, failed: string) => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await work()
+    } catch (e: unknown) {
+      setProblem(`${failed} (${e instanceof Error ? e.message : String(e)}).`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Button wide disabled={busy} onClick={() => void run(async () => setFound(await health.vo2(vo2HealthSpan(new Date()))), 'Apple Health could not be read')}>
+        {busy ? 'One moment…' : 'Check Apple Health'}
+      </Button>
+      {offer ? (
+        <p role="status" className="text-body text-on-dark">
+          {offer.words}
+        </p>
+      ) : null}
+      {reading ? (
+        <Button wide disabled={busy} onClick={() => void run(() => saveVo2Reading(reading), 'That did not save')}>
+          Keep {reading.vo2}
+        </Button>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="text-body text-on-dark">
+          {problem}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -372,9 +449,13 @@ function Vo2Section({ vo2, readings, today }: { vo2: Vo2View; readings: Vo2Readi
  * 7. KOOS (Batch A): the five subscale trends in words and numbers, in the style of the VO2 and
  * training-load sections. The scores show HERE ONLY, never on the Gates screen (Shawn, Nov 8),
  * and they inform and change nothing; the form itself is its own screen, a tap away. The due
- * words surface here too, the same line Today carries.
+ * words surface here too, the same line Today carries. Like the load warning, the scores never
+ * stand alone (Nov 17; PROGRAM-QUESTIONS 278c): above them, in every state, a sentence says the
+ * questionnaire is contested in print, and the section ends with those published critiques, open,
+ * and the studies behind it behind a tap. The form's button sits above that list, so the open
+ * papers never push it down the page.
  */
-function KoosSection({ koos }: { koos: KoosView }) {
+export function KoosSection({ koos }: { koos: KoosView }) {
   return (
     <section aria-label="KOOS" className={SECTION}>
       <h2 className={HEADING}>KOOS</h2>
@@ -382,6 +463,7 @@ function KoosSection({ koos }: { koos: KoosView }) {
         The knee in its own words, 42 questions over the last week, scored 0 to 100 per subscale (100 = no problems). It informs; nothing here changes a prescription or a gate.
       </p>
       {koos.due ? <p className="text-body text-on-dark">{koos.due}</p> : null}
+      <RuleCaveat topic="koos" />
       {koos.rows.length > 0 ? (
         <ul className="flex flex-col">
           {koos.rows.map((row) => (
@@ -397,6 +479,7 @@ function KoosSection({ koos }: { koos: KoosView }) {
       <Button wide onClick={() => navigate({ name: 'koos' })}>
         Open the KOOS form
       </Button>
+      <RuleEvidence topic="koos" />
     </section>
   )
 }
@@ -427,7 +510,7 @@ function TagsSection({ tags }: { tags: TagsView }) {
 }
 
 /** The stored readings, newest first, each a worded row with a quiet Delete: a reading is re-typeable, so no confirm (the HR Clear precedent). */
-function Vo2TrendList({ rows }: { rows: { date: IsoDate; words: string }[] }) {
+function Vo2TrendList({ rows, onDelete }: { rows: { date: IsoDate; words: string }[]; onDelete: (date: IsoDate) => void }) {
   return (
     <div className="flex flex-col gap-1">
       <h3 className="font-mono text-small font-normal uppercase tracking-[0.22em] text-on-dark-muted">Readings</h3>
@@ -435,7 +518,7 @@ function Vo2TrendList({ rows }: { rows: { date: IsoDate; words: string }[] }) {
         {rows.map((row) => (
           <li key={row.date} className="flex items-center justify-between gap-3 border-t border-on-dark-faint py-1 first:border-t-0">
             <span className="text-small text-on-dark-dim">{row.words}</span>
-            <Button variant="quiet" className="shrink-0 px-0!" onClick={() => void deleteVo2Reading(row.date)}>
+            <Button variant="quiet" className="shrink-0 px-0!" onClick={() => onDelete(row.date)}>
               Delete
             </Button>
           </li>

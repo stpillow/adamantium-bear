@@ -7,9 +7,12 @@ import { replaceRoute, routeHash, useRoute } from './app/router.ts'
 import { IS_IOS_APP } from './app/shell.ts'
 import { TimeZoneContext } from './app/timeZone.ts'
 import { useToday } from './app/today.ts'
+import { promptShows, reloadConsent, watchForUpdates } from './app/update.ts'
 import { Button } from './components/Button.tsx'
 import { storageFailedWords } from './components/ErrorBoundary.helpers.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
+import { rescueExporter } from './components/ErrorBoundary.export.ts'
+import { RescueExport } from './components/ErrorBoundaryExport.tsx'
 import { TabBar } from './components/TabBar.tsx'
 import { useActiveLocation, useMorningChecksOn, useOnboardingState, usePreAccountsLog, useSettings, useTimeZoneSetting } from './db/hooks.ts'
 import { foldSettings, getTimeZoneSetting, launch, requestPersistentStorage } from './db/repo.ts'
@@ -17,6 +20,7 @@ import { program } from './program/program.ts'
 import { todayIn } from './rules/calendar.ts'
 import { needsFirstRun } from './rules/onboarding.ts'
 import { AclRsi } from './screens/AclRsi.tsx'
+import { AppleHealth } from './screens/AppleHealth.tsx'
 import { Gates } from './screens/Gates.tsx'
 import { Koos } from './screens/Koos.tsx'
 import { LocationEditor } from './screens/LocationEditor.tsx'
@@ -38,6 +42,29 @@ import { Week } from './screens/Week.tsx'
 import { Welcome } from './screens/Welcome.tsx'
 
 /**
+ * The service worker's registration: once registered, an app left open keeps looking for a new
+ * version (on return to the front and about hourly, src/app/update.ts), which the prompt below then
+ * offers; a registration that fails is said to the console, where before it was silent. One window's
+ * Reload now reloads that window alone (`reloadConsent`).
+ */
+/** For main.tsx's boundary around the app: the export lives in this chunk, with everything else that reads storage. */
+export { rescueExporter }
+
+const consent = reloadConsent()
+const REGISTER_OPTIONS = {
+  // A new worker took control: reload only the window whose Reload now was tapped (another window's tap brings it in here too).
+  onNeedReload: (): void => {
+    if (consent.takeover() === 'reload') window.location.reload()
+  },
+  onRegisteredSW: (_url: string, registration: ServiceWorkerRegistration | undefined): void => {
+    if (registration) watchForUpdates(registration)
+  },
+  onRegisterError: (error: unknown): void => {
+    console.error('The service worker did not register, so the app is not kept for offline use:', error)
+  },
+}
+
+/**
  * The app: the service worker's update prompt, then everything else inside a boundary of its own.
  * The prompt sits outside it, so when storage can't be read at launch (a stored row this build
  * doesn't know, after a rollback; PROGRAM-QUESTIONS 132) and the app shell throws or can't open
@@ -47,21 +74,29 @@ export function App() {
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
-  } = useRegisterSW()
+  } = useRegisterSW(REGISTER_OPTIONS)
+  // Set by the runner itself while it is drawn: the banner waits it out (`promptShows`).
+  const [runnerOnScreen, setRunnerOnScreen] = useState(false)
   return (
     <>
-      {needRefresh ? (
+      {promptShows(needRefresh, runnerOnScreen) ? (
         <div role="status" className="mx-auto flex max-w-[36rem] items-center justify-between gap-4 px-4 pt-4 text-small text-on-dark">
           <span>A new version is ready. It will not reload on its own.</span>
-          <Button variant="primary" onClick={() => void updateServiceWorker(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (consent.tap() === 'reload') window.location.reload()
+              else void updateServiceWorker(true)
+            }}
+          >
             Reload now
           </Button>
         </div>
       ) : null}
       {/* Only on the address the app moved off (M-D1): outside the boundary, like the prompt, so a screen that throws still shows the way across. */}
       <MovedNotice />
-      <ErrorBoundary screen={null}>
-        <Shell updateReady={needRefresh} />
+      <ErrorBoundary screen={null} exporter={rescueExporter}>
+        <Shell updateReady={needRefresh} onRunner={setRunnerOnScreen} />
       </ErrorBoundary>
     </>
   )
@@ -73,7 +108,7 @@ export function App() {
  * opened. Nothing shows until both whether the phone is set up and its zone have loaded, so first
  * run never flashes on a set-up phone and no frame counts in the wrong zone.
  */
-function Shell({ updateReady }: { updateReady: boolean }) {
+function Shell({ updateReady, onRunner }: { updateReady: boolean; onRunner: (onScreen: boolean) => void }) {
   const route = useRoute()
   const state = useOnboardingState()
   const zoneSetting = useTimeZoneSetting()
@@ -125,6 +160,8 @@ function Shell({ updateReady }: { updateReady: boolean }) {
             Reload
           </Button>
         )}
+        {/* What can still be read leaves the phone from here: Settings can't be reached past this screen. */}
+        <RescueExport exporter={rescueExporter} />
       </main>
     )
   }
@@ -160,7 +197,12 @@ function Shell({ updateReady }: { updateReady: boolean }) {
             case 'today':
               return <Today />
             case 'session':
-              return <SessionRunner workoutId={route.workoutId} />
+              return (
+                <>
+                  <RunnerOnScreen report={onRunner} />
+                  <SessionRunner workoutId={route.workoutId} />
+                </>
+              )
             case 'morning':
               return <MorningCheck key={route.date ?? 'today'} {...(route.date ? { date: route.date } : {})} />
             case 'settings':
@@ -189,6 +231,8 @@ function Shell({ updateReady }: { updateReady: boolean }) {
               return <Program />
             case 'strava':
               return <Strava result={route.result} />
+            case 'health':
+              return <AppleHealth />
             case 'koos':
               return <Koos />
             case 'acl-rsi':
@@ -200,6 +244,19 @@ function Shell({ updateReady }: { updateReady: boolean }) {
       </EngineModeContext.Provider>
     </TimeZoneContext.Provider>
   )
+}
+
+/**
+ * Says, for as long as it is drawn beside the session runner, that the runner is on screen. It sits
+ * inside the screen's boundary, so a runner that throws takes it down with it and the update prompt
+ * comes back.
+ */
+function RunnerOnScreen({ report }: { report: (onScreen: boolean) => void }) {
+  useEffect(() => {
+    report(true)
+    return () => report(false)
+  }, [report])
+  return null
 }
 
 /**

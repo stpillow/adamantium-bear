@@ -3,7 +3,7 @@ import type { EngineMode } from '../rules/engineMode.ts'
 import { DEFAULT_WINDOW_DAYS, bestCalfRaises, evaluateGate, inWriteOrder, runMiss, windowClearsOn, type GateContext, type GateItemResult, type GateResult } from '../rules/gates.ts'
 import { attachChecks, subjectReadings, type SubjectReading, type WorkoutRecord } from '../rules/history.ts'
 import { addDays, weekOf } from '../rules/calendar.ts'
-import { lateCheckFor } from '../rules/lateCheck.ts'
+import { lateCheckFor, lateCheckOpenFor } from '../rules/lateCheck.ts'
 import { locationOrHome } from '../rules/locations.ts'
 import { withAddedSlots, type CarryForward, type StaysWhy } from '../rules/addedSlots.ts'
 import { applyToTemplate, editedParts, overridesBySlot } from '../rules/overrides.ts'
@@ -147,13 +147,18 @@ function readingLabel(reading: Pick<SubjectReading, 'kind' | 'id'>, history: Pic
  * (Session A).", as Progress names the last one; and a reading that is hold only because its
  * morning check is still due (awaitingMorningCheck) says so, with what to do: "Saturday Nov 21’s
  * Session A reads hold until its morning check is in; log it to count." The gate still reads it as
- * hold until then (rule 3, PROGRAM-QUESTIONS 109).
+ * hold until then (rule 3, PROGRAM-QUESTIONS 109). An older one whose check was never logged says
+ * that the check can still be logged late, while lateCheckFor allows that morning (lateCheckOpenFor):
+ * since Nov 17 a late check counts here, so the hold is no longer final inside the 14 days
+ * (PROGRAM-QUESTIONS 270). Past them it is a plain hold again.
  */
-export function cleanWeeksWords(detail: string, misses: readonly SubjectReading[], input: { today: IsoDate; history: HistoryLike; templates: ProgramLike['templates'] }): string {
+export function cleanWeeksWords(detail: string, misses: readonly SubjectReading[], input: { today: IsoDate; startDate: IsoDate; history: HistoryLike; templates: ProgramLike['templates'] }): string {
+  const { workouts, runs, morningChecks: checks } = input.history
   const named = misses.map((m) => {
     const label = readingLabel(m, input.history, input.templates)
     const when = dateInWords(m.date)
-    if (awaitingMorningCheck(m, input.history.morningChecks, input.today)) return `${when}’s ${label} reads hold until its morning check is in; log it to count.`
+    if (awaitingMorningCheck(m, checks, input.today)) return `${when}’s ${label} reads hold until its morning check is in; log it to count.`
+    if (lateCheckOpenFor(m, { today: input.today, startDate: input.startDate, workouts, runs, checks }) !== null) return `${when}’s ${label} has no morning check, so it reads hold at best; it can still be logged late from Week.`
     return `${RESULT_WORD[m.result]} on ${when} (${label}).`
   })
   return [detailWords(detail), ...named].join(' ')
@@ -837,8 +842,8 @@ function symmetryEntry(item: GateItem, gate: Gate, history: HistoryLike, records
   }
 }
 
-function itemView(r: GateItemResult, gate: Gate, today: IsoDate, history: HistoryLike, records: readonly WorkoutRecord[], injuredSide: Side, program: ProgramLike, gyms: Gyms): ItemView {
-  const detail = r.misses && r.misses.length > 0 ? cleanWeeksWords(r.detail, r.misses, { today, history, templates: program.templates }) : detailWords(r.detail)
+function itemView(r: GateItemResult, gate: Gate, today: IsoDate, startDate: IsoDate, history: HistoryLike, records: readonly WorkoutRecord[], injuredSide: Side, program: ProgramLike, gyms: Gyms): ItemView {
+  const detail = r.misses && r.misses.length > 0 ? cleanWeeksWords(r.detail, r.misses, { today, startDate, history, templates: program.templates }) : detailWords(r.detail)
   const base: ItemBase = { item: r.item, pass: r.pass, ...stateWords(r.pass), detail }
   if (r.item.evaluator === 'manual') return { ...base, kind: 'manual' }
   if (r.item.evaluator === 'symmetry') return { ...base, kind: 'symmetry', entry: symmetryEntry(r.item, gate, history, records, injuredSide, program, gyms) }
@@ -891,7 +896,7 @@ export function gatesView(input: { mode: EngineMode; today: IsoDate; settings: S
     gate,
     result,
     countLine: passCountWords(result),
-    items: result.items.map((r) => itemView(r, gate, today, history, records, settings.injuredSide, program, gyms)),
+    items: result.items.map((r) => itemView(r, gate, today, settings.startDate, history, records, settings.injuredSide, program, gyms)),
     advance: advanceState(
       result,
       settings.redFlag,

@@ -47,11 +47,10 @@ describe('data/program.json', () => {
 
   it('unilateral slots use unilateral exercises, and the injured side logs first on all of them', () => {
     const byId = new Map(program.exercises.map((e) => [e.id, e]))
-    for (const template of program.templates) {
-      for (const slot of template.slots) {
-        if (slot.unilateral) expect(byId.get(slot.exerciseId)?.unilateral, slot.id).toBe(true)
-      }
-    }
+    const unilateral = program.templates.flatMap((t) => t.slots).filter((s) => s.unilateral)
+    // Counted, so the check can't pass on a seed that lost every unilateral slot.
+    expect(unilateral.length).toBeGreaterThan(0)
+    for (const slot of unilateral) expect(byId.get(slot.exerciseId)?.unilateral, slot.id).toBe(true)
   })
 
   it('mileage plan: the chart’s climb to 18 by week 11, held flat in deload weeks 4, 8 and 12 (Shawn, Nov 1)', () => {

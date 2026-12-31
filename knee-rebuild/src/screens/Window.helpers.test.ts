@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Fit } from '../rules/fitWindow.ts'
 import type { WarmUpParts } from '../rules/warmUp.ts'
-import { windowWords } from './Window.helpers.ts'
+import { fittedWords, windowWords } from './Window.helpers.ts'
 
 const fit = (over: Partial<Fit> = {}): Fit => ({
   keep: ['a', 'b', 'c'],
@@ -88,5 +88,18 @@ describe('windowWords, door to door (PROGRAM-QUESTIONS 166, 167)', () => {
       'The warm-up sets before Leg press, both legs are counted in that time.',
       'That leaves less than the first exercise takes: only the first exercise stays, and it runs past 15 min.',
     ])
+  })
+})
+
+describe('fittedWords: the one line the runner keeps once a set is logged', () => {
+  it('counts the session’s own exercises that run, of the session’s own', () => {
+    expect(fittedWords(fit({ keep: ['a', 'b'], dropped: ['c'] }), 30, 3)).toBe('Fitted to 30 min: 2 of 3 exercises.')
+    expect(fittedWords(fit(), 40, 3)).toBe('Fitted to 40 min: 3 of 3 exercises.')
+  })
+  it('says all of them only when all of them run, with what was added', () => {
+    expect(fittedWords(fit({ keep: ['a', 'b', 'c', 'x', 'y'], added: ['x', 'y'] }), 75, 3)).toBe('Fitted to 75 min: all 3 exercises, and 2 added.')
+  })
+  it('an extra already logged stays while one of the session’s own is cut (PROGRAM-QUESTIONS 273): it never says all', () => {
+    expect(fittedWords(fit({ keep: ['a', 'b', 'x'], added: ['x'], dropped: ['c'] }), 75, 3)).toBe('Fitted to 75 min: 2 of 3 exercises, and 1 added.')
   })
 })

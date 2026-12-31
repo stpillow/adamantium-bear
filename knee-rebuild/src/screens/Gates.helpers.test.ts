@@ -255,6 +255,25 @@ describe('done criterion: gate 1 evaluates from logged data alone', () => {
     expect(byId(late, 'g1-clean-weeks').detail).toContain('Friday Nov 20’s Run: long reads hold until its morning check is in; log it to count.')
   })
 
+  it('a session whose missing check can still be logged late says so; once the 14 days are past it reads a plain hold (Shawn, Nov 17: a late check counts)', () => {
+    const history = loggedPhase1()
+    // Tuesday Nov 17's Session A, with the Wednesday morning check never logged.
+    const missing = { ...history, morningChecks: history.morningChecks.filter((c) => c.date !== '2026-11-18') }
+    const view = gatesView({ mode: 'full', today: TODAY, settings: settings(), history: missing, program: PROGRAM, aclRsiEntries: [] })
+    expect(byId(view, 'g1-clean-weeks')).toMatchObject({
+      pass: false,
+      detail: '1 of 12 readings in the last 14 days read hold. Tuesday Nov 17’s Session A has no morning check, so it reads hold at best; it can still be logged late from Week.',
+    })
+    // Logged late and clean, the gate reads it as any other check and the item passes again.
+    const logged = { ...missing, morningChecks: [...missing.morningChecks, check('2026-11-18', { loggedOn: TODAY })] }
+    expect(byId(gatesView({ mode: 'full', today: TODAY, settings: settings(), history: logged, program: PROGRAM, aclRsiEntries: [] }), 'g1-clean-weeks')).toMatchObject({ pass: true, detail: '12 readings in the last 14 days, all clean.' })
+    // A hold with its check in is the session's own (pain 4 on Nov 17): a plain hold, no offer.
+    const sore = { ...history, setLogs: history.setLogs.map((s) => (s.workoutId === 'w-2026-11-17' ? { ...s, painDuring: 4 } : s)) }
+    expect(byId(gatesView({ mode: 'full', today: TODAY, settings: settings(), history: sore, program: PROGRAM, aclRsiEntries: [] }), 'g1-clean-weeks').detail).toBe(
+      '1 of 12 readings in the last 14 days read hold. Hold on Tuesday Nov 17 (Session A).',
+    )
+  })
+
   it('with the leg-press test entered and the stance ticked, the gate passes and advances only on confirmation', () => {
     const history = loggedPhase1()
     const view = gatesView({ mode: 'full', today: TODAY, settings: settings(), history, program: PROGRAM, aclRsiEntries: [] })

@@ -134,7 +134,7 @@ export function AddedExercises({ templateId, heading, added, today }: { template
     <section aria-label={`${heading}, exercises you added`} className="flex flex-col gap-3 border-t border-on-dark-faint pt-4">
       <h3 className={HEADING}>Added to {heading}</h3>
       {rows.length === 0 ? (
-        <Note>Nothing added. An added exercise runs after the session’s own, and drops first when you are short on time.</Note>
+        <Note>Nothing added. An added exercise runs after the session’s own. Short on time, it is the first cut, and it comes back only if the minutes left over fit it.</Note>
       ) : (
         <ol className="flex flex-col gap-3">{rows}</ol>
       )}

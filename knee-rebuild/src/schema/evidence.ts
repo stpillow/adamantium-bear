@@ -7,6 +7,10 @@ import { IsoDate, Pattern } from './enums.ts'
  * development; the app reads it for display only. Nothing under src/rules, and no engine input,
  * reads this file or its data (src/rules/evidence.guard.test.ts). Deliberately not exported from
  * ./index.ts, so no domain import can reach it by accident.
+ *
+ * Since Nov 17 (Shawn's decision 3; PROGRAM-QUESTIONS 277, 278) it also holds the studies behind
+ * three measures Progress shows (the training load's comparison, session RPE, KOOS) and, per rule,
+ * the published critiques of its method (`ruleCritiques`), which the screen never hides.
  */
 
 const kebab = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a kebab-case id')
@@ -58,10 +62,19 @@ export const NATURAL_START: Readonly<Record<Design, readonly AssessedAs[]>> = {
   guideline: ['opinion'],
 }
 
-/** The app's own rules an entry can speak to, in the order the Evidence view lists them. */
-export const AppRule = z.enum(['pain-monitoring', 'criteria-progression', 'deload', 'warm-up'])
+/**
+ * The app's own rules and measures an entry can speak to. The first four are the rules the Program
+ * screen's Evidence view lists, in its order; the last three are measures on Progress (the load
+ * warning's recent-against-longer comparison, the session RPE each load is built from, and KOOS).
+ */
+export const AppRule = z.enum(['pain-monitoring', 'criteria-progression', 'deload', 'warm-up', 'training-load', 'session-rpe', 'koos'])
 export type AppRule = z.infer<typeof AppRule>
-export const ReadFrom = z.enum(['abstract-only', 'full-text'])
+/**
+ * How much of the paper the takeaway rests on. `title-only` is a record with no abstract whose text
+ * could not be read (a letter, an editorial): its takeaway says what the title says and no more,
+ * and says that it is the title (PROGRAM-QUESTIONS 278).
+ */
+export const ReadFrom = z.enum(['abstract-only', 'full-text', 'title-only'])
 export type ReadFrom = z.infer<typeof ReadFrom>
 export const LiteratureSource = z.enum(['europepmc', 'pubmed'])
 export type LiteratureSource = z.infer<typeof LiteratureSource>
@@ -194,11 +207,21 @@ export const EvidenceEntry = z
     const rule = derivedGrade(e)
     if (e.grade !== rule) issue(`grade ${e.grade} isn’t the rule’s ${rule}`)
     if (e.indirect && !/indirect|population|post-?ACLR|outcome/i.test(e.gradeBasis)) issue('the basis says why it is indirect')
+    if (e.read === 'title-only' && !/\btitle\b/i.test(e.takeaway)) issue('a title-only takeaway says it rests on the title')
   })
 export type EvidenceEntry = z.infer<typeof EvidenceEntry>
 
 export const GateRationale = z.strictObject({ itemId: kebab, why: sentence(40), entryIds: z.array(kebab).min(1) })
 export type GateRationale = z.infer<typeof GateRationale>
+
+/**
+ * The published critiques of one rule's method (Shawn's Nov 17 decision 3: "yes published critiques
+ * should always show"; PROGRAM-QUESTIONS 277). One sentence saying the method is contested, in our
+ * words, and the entries that dispute it; each must carry the rule. The screen shows the sentence
+ * and these entries wherever it shows the rule, open, whatever the rule currently says.
+ */
+export const RuleCritique = z.strictObject({ rule: AppRule, says: sentence(40), entryIds: z.array(kebab).min(1) })
+export type RuleCritique = z.infer<typeof RuleCritique>
 
 /** A paper looked at and deliberately not curated, so the digest stops proposing it. Never rendered. */
 export const Seen = z.strictObject({ pmid: Pmid, why: sentence(30) })
@@ -213,6 +236,7 @@ export const Evidence = z
     searches: z.array(Search).min(1),
     entries: z.array(EvidenceEntry).min(1),
     gateRationales: z.array(GateRationale),
+    ruleCritiques: z.array(RuleCritique),
     seen: z.array(Seen),
   })
   .superRefine((ev, ctx) => {
@@ -232,6 +256,15 @@ export const Evidence = z
     const cited = new Set(ev.gateRationales.flatMap((r) => r.entryIds))
     for (const e of ev.entries) {
       if (e.phases.length + e.patterns.length + e.appRules.length === 0 && !cited.has(e.id)) issue(`${e.id} shows nowhere: no phase, pattern, rule or gate rationale`)
+    }
+    for (const d of duplicates(ev.ruleCritiques.map((r) => r.rule))) issue(`rule ${d} has two critique rows`)
+    for (const r of ev.ruleCritiques) {
+      for (const d of duplicates(r.entryIds)) issue(`the ${r.rule} critiques list ${d} twice`)
+      for (const id of new Set(r.entryIds)) {
+        const entry = ev.entries.find((e) => e.id === id)
+        if (entry === undefined) issue(`the ${r.rule} critiques cite ${id}, which isn’t an entry`)
+        else if (!entry.appRules.includes(r.rule)) issue(`the ${r.rule} critiques cite ${id}, which doesn’t carry that rule`)
+      }
     }
     const pmids = new Set(ev.entries.map((e) => e.pmid))
     for (const s of ev.seen) if (pmids.has(s.pmid)) issue(`seen PMID ${s.pmid} is also an entry`)

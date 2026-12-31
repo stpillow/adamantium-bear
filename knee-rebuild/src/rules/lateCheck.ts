@@ -85,6 +85,28 @@ export function lateCheckFor(input: {
   return { ok: true, morning, sessionDay }
 }
 
+/**
+ * The morning whose check, logged late, a reading is still waiting on; null when there is none.
+ * Since Shawn's Nov 17 answer a late check counts for the gates, so a check missing for longer than
+ * a day is no longer final while that morning can still take one: the Gates screen says so beside
+ * the hold (cleanWeeksWords), where it used to name a plain hold. The reading is hold with no check
+ * applying to it, and lateCheckFor still offers the morning after it. Null for a reading that has
+ * its check (whatever it reads), for a back-off (the session's own pain, which no check betters),
+ * for today's and yesterday's sessions (this morning's on-time check; awaitingMorningCheck in
+ * progress.ts) and past the 14 days, where a missing check stays final. A hold may still be the
+ * session's own (pain 4 to 5): the check then leaves it at hold, which is why the screen says
+ * "hold at best".
+ */
+export function lateCheckOpenFor(
+  reading: { kind: 'workout' | 'run'; id: string; date: IsoDate; result: ReadingResult },
+  input: { today: IsoDate; startDate: IsoDate; workouts: readonly Pick<Workout, 'id' | 'date' | 'status'>[]; runs: readonly Pick<Run, 'id' | 'date'>[]; checks: readonly MorningCheck[] },
+): IsoDate | null {
+  if (reading.result !== 'hold') return null
+  if (input.checks.some((c) => morningCheckApplies(c, reading))) return null
+  const offer = lateCheckFor({ sessionDay: reading.date, today: input.today, startDate: input.startDate, workouts: input.workouts, runs: input.runs, checks: input.checks })
+  return offer.ok ? offer.morning : null
+}
+
 /** A reading a late check changed. */
 export interface ReadingChange {
   kind: 'workout' | 'run'

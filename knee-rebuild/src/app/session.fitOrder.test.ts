@@ -143,7 +143,7 @@ describe('the flag follows the exercise run today, never the template’s defaul
     expect(tester({ phase: 1, letter: 'A', history: edited, gym: hotel }).find((p) => p.slot.id === 'p1a-4')?.exercise.id).toBe('dead-bug')
   })
 
-  it('a swap: the slot is what the swap runs, in both planners', () => {
+  it('a plan made with a swap is read as it stands: the slot is what the swap runs, in both planners (the runner never hands the fit such a plan: PROGRAM-QUESTIONS 275)', () => {
     const swapped: Case = { phase: 1, letter: 'A', history: edited, chosenExercise: { 'p1a-2': 'face-pull', 'p1a-4': 'dead-bug' } }
     for (const slots of [windowSlots(full(swapped), { ramps: true }), writtenWindowSlots(tester(swapped))]) {
       expect(flagOf(slots, 'p1a-2')).toBe(true)
@@ -277,7 +277,7 @@ describe('what the minutes leave out, through the real program', () => {
     expect(fit.keep).toEqual(['p1a-1', 'p1a-4'])
   })
 
-  it('a swap that makes the pulldown slot a core exercise moves it back with the knee work, and the leg curl slot swapped to a pull goes first', () => {
+  it('handed a plan made with swaps, the cut follows it: the pulldown slot swapped to core moves back with the knee work, the leg curl slot swapped to a pull goes first (not a path a screen takes: PROGRAM-QUESTIONS 275)', () => {
     const edited = historyOf({ programOverrides: [edit('p1a-2', ['face-pull']), edit('p1a-4', ['dead-bug'])] })
     const c: Case = { phase: 1, letter: 'A', history: edited, chosenExercise: { 'p1a-2': 'face-pull', 'p1a-4': 'dead-bug' } }
     const expected = ['p1a-9', 'p1a-3', 'p1a-2', 'p1a-8', 'p1a-5', 'p1a-6', 'p1a-7', 'p1a-4']
