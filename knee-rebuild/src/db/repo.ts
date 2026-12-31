@@ -765,6 +765,32 @@ export function writeWindow(workoutId: string, minutes: number | null): void {
 }
 
 /**
+ * The last gym picked outside a session (Today's two controls, Where you train) and when, so a pick
+ * made after the last logged lift outranks that lift's gym (`gymForNewLift`). Kept beside the swaps,
+ * so Reset and an import take it out; not a setting, which every build parses strictly.
+ */
+const GYM_CHANGE_KEY = `${SWAP_KEY_PREFIX}gym-change`
+
+export function readGymChange(): { locationId: string; at: string } | null {
+  try {
+    const raw = window.localStorage.getItem(GYM_CHANGE_KEY)
+    if (raw === null) return null
+    const value = JSON.parse(raw) as { locationId?: unknown; at?: unknown } | null
+    return typeof value?.locationId === 'string' && typeof value.at === 'string' ? { locationId: value.locationId, at: value.at } : null
+  } catch {
+    return null
+  }
+}
+
+export function writeGymChange(locationId: string, at: string): void {
+  try {
+    window.localStorage.setItem(GYM_CHANGE_KEY, JSON.stringify({ locationId, at }))
+  } catch {
+    // Private browsing: the pick holds for this visit only.
+  }
+}
+
+/**
  * Takes the Session runner's swaps and Do it anyway out of local storage, after a reset or an
  * import: workout ids repeat (they are the date and template), so stale ones would come back.
  */

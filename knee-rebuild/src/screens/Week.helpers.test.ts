@@ -198,6 +198,10 @@ describe('day rows', () => {
     expect(statusWords('today')).toBe('● Today')
     expect(statusWords('upcoming')).toBe('Upcoming')
     expect(statusWords('off')).toBe('Off')
+    expect(statusWords('open')).toBe('… Not finished')
+  })
+  it('a past lift day with a session left open opens that session', () => {
+    expect(dayAction({ date: '2026-11-03', session: 'lift:A', status: 'open', workouts: [], openWorkoutId: 'w1' }, '2026-11-05')).toEqual({ kind: 'open', workoutId: 'w1', label: 'Open the session' })
   })
   it('a done lift day opens its summary, a finished session before an attempt left early', () => {
     const left = workout('w1', '2026-11-03', 'abandoned', 'p1-a', '2026-11-03T12:00:00Z')

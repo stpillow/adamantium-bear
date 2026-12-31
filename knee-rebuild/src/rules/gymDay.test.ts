@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PLANET_FITNESS_LOCATION_ID, type Location, type Workout } from '../schema/index.ts'
-import { gymToOffer, lastLoggedGym, liftGym, runSwapGym, swapCallAt } from './gymDay.ts'
+import { gymForNewLift, gymToOffer, lastLoggedGym, liftGym, runSwapGym, swapCallAt } from './gymDay.ts'
 
 const home: Location = {
   id: PLANET_FITNESS_LOCATION_ID,
@@ -106,5 +106,39 @@ describe('the gym a run swap was done at (M4b review)', () => {
   it('a pick or a lift at a gym the lists no longer offer (archived) falls back to the active gym', () => {
     expect(runSwapGym({ ...base, date: '2026-11-09', workouts: [lift('2026-11-09', 'loc-2')] })).toBe(PLANET_FITNESS_LOCATION_ID)
     expect(runSwapGym({ ...base, date: '2026-11-09', workouts: [], picked: { date: '2026-11-09', locationId: 'loc-2' } })).toBe(PLANET_FITNESS_LOCATION_ID)
+  })
+})
+
+describe('the gym a lift still to start is planned at, once one is picked on Today', () => {
+  const lift = (date: string, startedAt?: string, locationId?: string) => ({ id: 'w', date, status: 'finished' as const, ...(startedAt ? { startedAt } : {}), ...(locationId ? { locationId } : {}) })
+  const STARTED = '2026-11-03T14:00:00.000Z'
+  const atHome = [lift('2026-11-03', STARTED)]
+  const pick = (workouts: ReturnType<typeof lift>[], active: Location, change: { locationId: string; at: string } | null, locations: Location[] = [home, hotel, cabin]) =>
+    gymForNewLift({ workouts, loggedWorkoutIds: new Set(), locations, active, change }).id
+
+  it('with no pick, stays the last logged lift’s gym', () => {
+    expect(pick(atHome, hotel, null)).toBe(home.id)
+  })
+  it('a pick made after that lift started wins; one made before it does not', () => {
+    expect(pick(atHome, hotel, { locationId: 'loc-1', at: '2026-11-05T14:00:00.000Z' })).toBe('loc-1')
+    expect(pick(atHome, hotel, { locationId: 'loc-1', at: '2026-11-03T13:00:00.000Z' })).toBe(home.id)
+  })
+  it('ignores a pick naming a gym that is no longer the active one', () => {
+    expect(pick(atHome, hotel, { locationId: 'loc-2', at: '2026-11-05T14:00:00.000Z' })).toBe(home.id)
+  })
+  it('offers the active gym when nothing is logged', () => {
+    expect(pick([], hotel, null)).toBe('loc-1')
+  })
+  it('reads a lift with no start time from the start of its date', () => {
+    const unstamped = [lift('2026-11-03')]
+    expect(pick(unstamped, hotel, { locationId: 'loc-1', at: '2026-11-04T09:00:00.000Z' })).toBe('loc-1')
+    expect(pick(unstamped, hotel, { locationId: 'loc-1', at: '2026-11-02T09:00:00.000Z' })).toBe(home.id)
+  })
+  it('never offers an archived gym: the last lift’s, or the active one', () => {
+    expect(pick([lift('2026-11-03', STARTED, 'loc-2')], hotel, null)).toBe('loc-1')
+    expect(pick(atHome, cabin, { locationId: 'loc-2', at: '2026-11-05T14:00:00.000Z' })).toBe(home.id)
+  })
+  it('treats a time that does not parse as no pick', () => {
+    expect(pick(atHome, hotel, { locationId: 'loc-1', at: 'soon' })).toBe(home.id)
   })
 })

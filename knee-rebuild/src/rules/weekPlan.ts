@@ -155,7 +155,7 @@ function runHeadline(swapSuggested: boolean, miles: number | null, hardEffort: b
   return `${miles} ${miles === 1 ? 'mile' : 'miles'}`
 }
 
-export type DayStatus = 'done' | 'missed' | 'today' | 'upcoming' | 'off'
+export type DayStatus = 'done' | 'open' | 'missed' | 'today' | 'upcoming' | 'off'
 
 export interface WeekDay {
   day: Day
@@ -166,6 +166,8 @@ export interface WeekDay {
   reading: ReadingResult | null
   runs: Run[]
   workouts: Workout[]
+  /** The session left open on a past lift day, set only when `status` is 'open'. */
+  openWorkoutId: string | null
 }
 
 const RANK: Record<ReadingResult, number> = { clean: 0, hold: 1, 'back-off': 2 }
@@ -201,8 +203,11 @@ export function weekDays(input: {
     const workouts = input.workouts.filter((w) => w.date === date && (w.status === 'finished' || w.status === 'abandoned'))
     const dayReadings = input.readings.filter((r) => r.date === date).map((r) => r.result)
     const reading = dayReadings.length ? dayReadings.reduce((a, b) => (RANK[b] > RANK[a] ? b : a)) : null
-    const status: DayStatus = sessionDone(session, runs, workouts) ? 'done' : session === 'off' ? 'off' : date === input.today ? 'today' : date < input.today ? 'missed' : 'upcoming'
-    return { day, date, session, status, reading, runs, workouts }
+    // A past lift day left open is not missed: it was started, and can still be finished. The latest start, if several.
+    const open = input.workouts.filter((w) => w.date === date && w.status === 'in-progress').sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))[0]
+    const leftOpen = date < input.today && session.startsWith('lift:') && open !== undefined
+    const status: DayStatus = sessionDone(session, runs, workouts) ? 'done' : session === 'off' ? 'off' : date === input.today ? 'today' : leftOpen ? 'open' : date < input.today ? 'missed' : 'upcoming'
+    return { day, date, session, status, reading, runs, workouts, openWorkoutId: status === 'open' && open ? open.id : null }
   })
 }
 

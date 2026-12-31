@@ -255,7 +255,7 @@ function DayItem({
   )
 
   const open = (a: DayAction) => {
-    if (a.kind === 'summary') navigate({ name: 'session', workoutId: a.workoutId })
+    if (a.kind === 'summary' || a.kind === 'open') navigate({ name: 'session', workoutId: a.workoutId })
     else if (a.kind === 'preview') navigate({ name: 'preview', date: a.date })
     else navigate({ name: 'run' })
   }

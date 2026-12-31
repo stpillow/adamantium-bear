@@ -22,8 +22,8 @@ describe('activeTab', () => {
       [{ name: 'progress' }, 'progress'],
       [{ name: 'gates' }, 'gates'],
       [{ name: 'more' }, 'more'],
-      [{ name: 'morning' }, 'more'],
-      [{ name: 'run' }, 'more'],
+      [{ name: 'morning' }, 'today'],
+      [{ name: 'run' }, 'today'],
       [{ name: 'program' }, 'more'],
       [{ name: 'settings' }, 'more'],
       // Batch A: the KOOS form sits under Progress (its scores live there); ACL-RSI under Gates (its row lives there).
