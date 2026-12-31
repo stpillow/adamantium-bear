@@ -113,6 +113,11 @@ export function withZone(draft: FirstRunDraft, zone: string, todayThere: IsoDate
   return { ...draft, zone, ...(draft.startTouched ? {} : { startDate: comingMonday(todayThere) }) }
 }
 
+/** The list start to confirm starting over with, or null: nothing to ask when it is the one already picked, or no marks were made on it. */
+export function startOverAsk(draft: FirstRunDraft, startedFrom: Location['startedFrom']): Location['startedFrom'] | null {
+  return startedFrom !== draft.home.startedFrom && draft.equipmentTouched ? startedFrom : null
+}
+
 /** A new list start: the gym's list as `newLocation` builds it from that start, its name, rack and day kept; any marks made on What it has go. The rebuilt list hasn't been shown, so What it has is asked again. */
 export function withListStart(draft: FirstRunDraft, startedFrom: Location['startedFrom'], lists: FirstRunLists): FirstRunDraft {
   const { name, dumbbellMaxLb, createdOn } = draft.home

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { program } from '../program/program.ts'
 import { withPresent } from '../rules/locations.ts'
 import {
+  startOverAsk,
   DEFAULT_GYM_NAME,
   DONE_WORDS,
   FIRST_RUN_STEPS,
@@ -67,6 +68,10 @@ describe('defaults that follow other answers', () => {
     expect(empty.equipmentTouched).toBe(false)
     expect(empty.rackPicked).toBe(true)
     expect(withListStart(empty, 'planet-fitness', program).home.present).toEqual(program.planetFitness)
+    // Asked before the marks go; going back to the list they were made on, or having none, asks nothing.
+    expect(startOverAsk(marked, 'empty')).toBe('empty')
+    expect(startOverAsk(marked, 'planet-fitness')).toBeNull()
+    expect(startOverAsk({ ...marked, equipmentTouched: false }, 'empty')).toBeNull()
   })
 })
 

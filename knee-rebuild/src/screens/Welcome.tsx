@@ -43,6 +43,7 @@ import {
   stepProblem,
   stepToShow,
   stepWords,
+  startOverAsk,
   withListStart,
   withRack,
   withZone,
@@ -297,9 +298,10 @@ function GymStep({ draft, change, storedHome }: StepProps & { storedHome: Locati
   const nameId = useId()
   const [asking, setAsking] = useState<Location['startedFrom'] | null>(null)
   const pick = (startedFrom: Location['startedFrom']) => {
-    if (startedFrom === draft.home.startedFrom) return
-    if (draft.equipmentTouched) setAsking(startedFrom)
-    else change(withListStart(draft, startedFrom, PROGRAM))
+    const ask = startOverAsk(draft, startedFrom)
+    // Back on the list the marks were made on: the confirm an earlier tap raised closes with it.
+    setAsking(ask)
+    if (ask === null && startedFrom !== draft.home.startedFrom) change(withListStart(draft, startedFrom, PROGRAM))
   }
   return (
     <>
