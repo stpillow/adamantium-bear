@@ -103,6 +103,20 @@ describe('the gym a run swap was done at (M4b review)', () => {
     // And back on Sunday, the tap stands.
     expect(runSwapGym({ ...base, date: '2026-11-08', workouts: [lift('2026-11-08', 'loc-1')], picked: { date: '2026-11-08', locationId: PLANET_FITNESS_LOCATION_ID } })).toBe(PLANET_FITNESS_LOCATION_ID)
   })
+  it('an edited swap keeps the gym it was stored at, today or earlier, whatever is active now', () => {
+    expect(runSwapGym({ ...base, date: '2026-11-10', workouts: [], stored: 'loc-1' })).toBe('loc-1')
+    expect(runSwapGym({ ...base, date: '2026-11-09', workouts: [lift('2026-11-09')], stored: 'loc-1' })).toBe('loc-1')
+  })
+  it('keeps an archived stored gym', () => {
+    expect(runSwapGym({ ...base, date: '2026-11-09', workouts: [], stored: 'loc-2' })).toBe('loc-2')
+  })
+  it('a gym picked for that day wins over the stored one', () => {
+    expect(runSwapGym({ ...base, date: '2026-11-09', workouts: [], stored: 'loc-1', picked: { date: '2026-11-09', locationId: PLANET_FITNESS_LOCATION_ID } })).toBe(PLANET_FITNESS_LOCATION_ID)
+  })
+  it('stored null behaves as before', () => {
+    const input = { ...base, date: '2026-11-09', workouts: [lift('2026-11-09', 'loc-1')] }
+    expect(runSwapGym({ ...input, stored: null })).toBe(runSwapGym(input))
+  })
   it('a pick or a lift at a gym the lists no longer offer (archived) falls back to the active gym', () => {
     expect(runSwapGym({ ...base, date: '2026-11-09', workouts: [lift('2026-11-09', 'loc-2')] })).toBe(PLANET_FITNESS_LOCATION_ID)
     expect(runSwapGym({ ...base, date: '2026-11-09', workouts: [], picked: { date: '2026-11-09', locationId: 'loc-2' } })).toBe(PLANET_FITNESS_LOCATION_ID)

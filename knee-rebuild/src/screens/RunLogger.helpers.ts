@@ -177,13 +177,20 @@ export function loggerView(input: {
   program: ProgramLike
   /** The gym a swap is logged at (`runSwapGym`): its name and what is there (`availableAt`). */
   gym: { name: string; available: Available }
+  /**
+   * A stored run being edited, or just saved from an edit: its day is the only choice, however old.
+   * `without` is the id left out of the week's sums while its new values are on the form.
+   */
+  editing?: { date: IsoDate; without: string | null }
 }): LoggerView {
-  const { today, picked, settings, history, program, gym } = input
-  const dates = dateChoices(today, settings.startDate)
-  if (dates.length === 0) return { kind: 'before-start', line: `Week 1 starts ${shortDateWords(settings.startDate)}` }
+  const { today, picked, settings, history, program, gym, editing } = input
+  const choices = dateChoices(today, settings.startDate)
+  if (choices.length === 0) return { kind: 'before-start', line: `Week 1 starts ${shortDateWords(settings.startDate)}` }
 
-  const dateLost = picked.date !== null && !dates.includes(picked.date) ? picked.date : null
-  const date = loggedDate(today, settings.startDate, picked.date)
+  const dates = editing ? [editing.date] : choices
+  const dateLost = !editing && picked.date !== null && !dates.includes(picked.date) ? picked.date : null
+  const date = editing?.date ?? loggedDate(today, settings.startDate, picked.date)
+  const runs = editing ? history.runs.filter((r) => r.id !== editing.without) : history.runs
   const { week, session } = scheduledSession(date, settings.startDate, program.weeklyTemplate, history.sessionMoves)
   const scheduled: DaySession = session ?? 'off'
   const preselected = runTypeFor(scheduled)
@@ -206,17 +213,17 @@ export function loggerView(input: {
       gym: gym.name,
       swaps: runSwapsHere(gym.available),
       swapCall: null,
-      summary: writtenWeekMiles(program.mileagePlan, week, settings.startDate, history.runs),
-      weekRuns: runsInWeek(history.runs, settings.startDate, week).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)),
+      summary: writtenWeekMiles(program.mileagePlan, week, settings.startDate, runs),
+      weekRuns: runsInWeek(runs, settings.startDate, week).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)),
       written: { note: sessionNote(scheduled, program.weeklyTemplateRows) },
     }
   }
   const records = attachChecks(history.workouts, history.setLogs, history.morningChecks)
-  const readings = subjectReadings(records, history.runs, history.morningChecks, settings.injuredSide)
+  const readings = subjectReadings(records, runs, history.morningChecks, settings.injuredSide)
   // A down period holds the week's target (Batch E, PROGRAM-QUESTIONS 183), as on Today, for the date being logged; the tempo's week is the calendar's (188).
   const periods = history.downPeriods ?? []
-  const summary = weekMilesSummary(program.mileagePlan, week, settings.startDate, history.runs, readings, periods)
-  const weekRuns = runsInWeek(history.runs, settings.startDate, week).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const summary = weekMilesSummary(program.mileagePlan, week, settings.startDate, runs, readings, periods)
+  const weekRuns = runsInWeek(runs, settings.startDate, week).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
 
   const stop = stopMessage(settings.redFlag, program.redFlags)
   const morning = morningFor(date, history.morningChecks)
@@ -435,6 +442,40 @@ export function formFromDraft(draft: {
   return { ...emptyForm(), date: draft.date, type: draft.type, miles: draft.miles, minutes: draft.minutes, rpe, avgHr: draft.avgHr ?? null, maxHr: draft.maxHr ?? null, stravaUrl: draft.stravaUrl, notes: draft.notes }
 }
 
+/**
+ * A stored run back on the form, to edit it: every field is the run's own, so nothing follows the
+ * suggestion. A run from before RPE opens on its effort word (the `formFromDraft` precedent).
+ */
+export function formFromRun(run: Run): RunForm {
+  return {
+    date: run.date,
+    type: run.type,
+    miles: run.miles,
+    minutes: run.minutes,
+    rpe: run.rpe ?? EFFORT_RPE[run.effort],
+    avgHr: run.avgHr ?? null,
+    maxHr: run.maxHr ?? null,
+    maxPain: run.maxPain,
+    strides: run.strides,
+    tempo: run.tempo,
+    stravaUrl: run.stravaUrl ?? '',
+    notes: run.notes ?? '',
+    gymPick: null,
+  }
+}
+
+/** What the logger holds: the form, the stored run it edits (null for a new run), and whether anything was typed. */
+export interface RunEntry {
+  form: RunForm
+  editing: string | null
+  touched: boolean
+}
+
+/** The lead of an edit. */
+export function editLead(date: IsoDate): string {
+  return `Editing the run from ${shortDateWords(date)}`
+}
+
 /** The form with every "follow" filled in: what the screen shows and what Save would log. */
 export interface ResolvedForm {
   date: IsoDate
@@ -600,6 +641,18 @@ export function loggedWords(mode: EngineMode, run: Run, today: IsoDate, checks: 
   return `Logged for ${when}. No morning check from the day after covers it, so it reads ${READING_WORDS[result]}${until}.`
 }
 
+/** What saving an edit means for the reading: `loggedWords`, said of the changes. */
+export function changedWords(mode: EngineMode, run: Run, today: IsoDate, checks: readonly MorningCheck[], canLateCheck = false): string {
+  return loggedWords(mode, run, today, checks, canLateCheck).replace(/^Logged/, 'Changes saved')
+}
+
+/** A refused save, of a new run or of an edit, in words. */
+export function notSavedWords(editing: boolean, error: unknown): string {
+  return editing
+    ? `The changes did not save (${errorWords(error)}). The run stays as it was; tap Save changes again.`
+    : `The run did not save (${errorWords(error)}). Nothing was written; tap Save again.`
+}
+
 export interface RunRow {
   when: string
   what: string
@@ -617,6 +670,12 @@ export function runRow(run: Run): RunRow {
   }
 }
 
+/** A run row's second line of facts: its time and its effort, as stored. */
+export function runRowMore(run: Run): string {
+  const time = run.minutes > 0 ? timeWords(run.minutes) : 'no time'
+  return `${time} · ${run.rpe === undefined ? `${run.effort} effort` : `RPE ${run.rpe}`}`
+}
+
 /** Under the pain picker: why it is required, in the mode's words. */
 export function painRequiredWords(mode: EngineMode): string {
   return mode === 'tester' ? 'Required: the most it hurt during the run.' : 'Required: an unrated run is unknown, and unknown is not clean.'
@@ -626,4 +685,78 @@ export function painRequiredWords(mode: EngineMode): string {
 export function errorWords(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
   return text.trim().length > 0 ? text.trim() : 'no reason was given'
+}
+
+/** The line over Save: what it will log, and that the day already has a run when it does. */
+export function saveLine(form: ResolvedForm, sameDay: number): string {
+  const parts = [
+    form.type === null ? 'No type yet' : runLabel(form.type),
+    ...(form.swap ? [] : [milesWords(form.miles)]),
+    form.minutes > 0 ? timeWords(form.minutes) : 'no time',
+    form.rpe === null ? 'effort not rated' : `RPE ${form.rpe}`,
+    form.maxPain === null ? 'max pain not rated' : `max pain ${form.maxPain}`,
+    ...(sameDay > 0 ? [`${sameDay} ${sameDay === 1 ? 'run' : 'runs'} already logged that day`] : []),
+  ]
+  return parts.join(' · ')
+}
+
+/** Which of the folded fields hold something, in words, for the More details button. */
+export function moreFilled(form: Pick<RunForm, 'avgHr' | 'maxHr' | 'stravaUrl' | 'notes'>): string[] {
+  return [
+    ...(form.avgHr !== null || form.maxHr !== null ? ['heart rate'] : []),
+    ...(form.stravaUrl.trim().length > 0 ? ['Strava link'] : []),
+    ...(form.notes.trim().length > 0 ? ['note'] : []),
+  ]
+}
+
+/** The chosen day, on the collapsed Day row. */
+export function dayLine(date: IsoDate, today: IsoDate): string {
+  return date === today ? 'Today' : shortDateWords(date)
+}
+
+/** "Run: long, 4 miles, 38 minutes", "Rower swap, 35 minutes"; a run with no time says so. */
+function storedRunWords(run: Run): string {
+  const time = run.minutes > 0 ? timeWords(run.minutes) : 'no time'
+  return isSwap(run) ? `${runLabel(run.type)}, ${time}` : `${runLabel(run.type)}, ${milesWords(run.miles)}, ${time}`
+}
+
+/** What the day being logged already holds, and that another Save counts too; null when it holds nothing. */
+export function sameDayWords(runs: readonly Run[], date: IsoDate, today: IsoDate): string | null {
+  if (runs.length === 0) return null
+  const day = date === today ? 'Today' : shortDateWords(date)
+  const held = runs.map(storedRunWords).join('; ')
+  return runs.length === 1
+    ? `${day} already has a run logged: ${held}. Saving this adds a second one, and both count.`
+    : `${day} already has ${runs.length} runs logged: ${held}. Saving this adds another, and all of them count.`
+}
+
+export function attachWords(run: Run): string {
+  return `Add this Strava activity to ${storedRunWords(run)}`
+}
+
+/**
+ * A stored run with the activity on the form added to it, to edit: the run's own answers stay, the
+ * link comes from the form, and the time, the heart-rate pair and the note fill only what the run
+ * lacks. The pair is never mixed from two sources.
+ */
+export function attachedForm(run: Run, form: RunForm): RunForm {
+  const own = formFromRun(run)
+  const noHr = run.avgHr === undefined && run.maxHr === undefined
+  return {
+    ...own,
+    stravaUrl: form.stravaUrl,
+    minutes: run.minutes > 0 ? own.minutes : form.minutes,
+    ...(noHr ? { avgHr: form.avgHr, maxHr: form.maxHr } : {}),
+    notes: own.notes || form.notes,
+  }
+}
+
+/** Under the Seconds stepper: a run saves without a time, and then counts toward no training load. A swap's Save waits instead. */
+export function noTimeWords(form: Pick<ResolvedForm, 'swap' | 'minutes'>): string | null {
+  return !form.swap && form.minutes === 0 ? 'No time set. The run still saves, but it won’t count toward training load.' : null
+}
+
+/** The same, on the saved screen. */
+export function savedNoTimeWords(run: Pick<Run, 'minutes'>): string | null {
+  return run.minutes === 0 ? 'Saved with no time, so it doesn’t count toward training load.' : null
 }
