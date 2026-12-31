@@ -39,7 +39,7 @@ Trigger phrases (revenue-team skills):
 • "prep me for my call with [company]"            → meeting-prep
 • "research [company]" / "research these prospects" → prospect-research
 • "summarize my call" / "draft a follow-up"        → post-call-summary
-• "deal strategy for [account]" / "MEDDIC this deal" → deal-strategy
+• "deal strategy for [account]" / "MEDDPICC this deal" → deal-strategy
 • "this deal is stuck" / "they went dark"          → objection-handler
 • "audit my pipeline" / "pipeline review"          → pipeline-health
 • "build my forecast" / "commit email"             → forecast-narrative

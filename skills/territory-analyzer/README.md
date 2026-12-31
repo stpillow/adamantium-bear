@@ -1,6 +1,6 @@
 # Territory / Book of Business Analyzer
 
-Analyzes a sales team's pipeline from above — rep performance, coverage gaps, whitespace, and account allocation recommendations.
+Analyzes a sales team's pipeline and presales capacity from above: rep performance, coverage gaps, solution consulting, architecture and proposal load, whitespace, and recommendations.
 
 ## Time saved
 
