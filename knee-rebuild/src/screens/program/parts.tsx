@@ -58,6 +58,14 @@ export function PutBack({ words, bringIntoView, onPutBack, disabled }: { words: 
   )
 }
 
+/** Hash routes own the URL's fragment, so a jump scrolls and moves focus instead of following an #anchor. */
+export function jumpTo(id: string): void {
+  const target = document.getElementById(id)
+  if (!target) return
+  target.scrollIntoView({ block: 'start' })
+  target.focus({ preventScroll: true })
+}
+
 /** One of several choices: the chosen one says so with a mark and a word, never by color alone. */
 export function Choice({ label, selected, onSelect }: { label: string; selected: boolean; onSelect: () => void }) {
   return (

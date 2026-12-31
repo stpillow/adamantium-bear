@@ -135,3 +135,15 @@ test('a reword too long to save leaves the cue standing, and the slot says why',
   await expect(slot.getByRole('list').first().getByRole('listitem').first()).toHaveText(written)
   await expect(slot.getByText('Cue 1 is kept as it was until it fits.', { exact: false })).toBeVisible()
 })
+
+test('the buttons above the sessions jump to one, and it has a way back', async ({ page }) => {
+  const jumps = page.getByRole('navigation', { name: 'Sessions this phase' })
+  for (const button of await jumps.getByRole('button').all()) expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await jumps.getByRole('button', { name: 'Go to Session C, 8 slots' }).click()
+  const heading = page.getByRole('heading', { name: 'Session C', level: 2 })
+  await expect(heading).toBeInViewport()
+  await expect(heading).toBeFocused()
+  await page.getByRole('region', { name: 'Session C', exact: true }).getByRole('button', { name: 'Back to the session buttons' }).click()
+  await expect(jumps).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})

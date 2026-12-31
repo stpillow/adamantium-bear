@@ -133,6 +133,22 @@ export function phaseScreen(settings: Settings, today: IsoDate, overrides: reado
   }
 }
 
+export interface SessionJump {
+  targetId: string
+  heading: string
+  count: string
+}
+
+/** The id a session's heading carries, for the jump. */
+export function sessionTargetId(templateId: string): string {
+  return `phase-${templateId}`
+}
+
+/** The jump buttons above the sessions: one a session, with how many slots run this week. */
+export function sessionJumps(sessions: readonly SessionSection[]): SessionJump[] {
+  return sessions.map((s) => ({ targetId: sessionTargetId(s.templateId), heading: s.heading, count: `${s.rows.length} ${s.rows.length === 1 ? 'slot' : 'slots'}` }))
+}
+
 /** "Edited Nov 16: your cues, program.md’s substitutions.": which lists are Shawn's, and since when; null when neither is. */
 export function editedDetail(edited: Edited, editedOn: IsoDate): string | null {
   if (!edited.cues && !edited.substitutions) return null

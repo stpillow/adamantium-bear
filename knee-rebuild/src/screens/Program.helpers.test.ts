@@ -26,6 +26,7 @@ import {
   phaseScreen,
   removedAddedWords,
   removedWords,
+  sessionJumps,
   tableLayout,
   unaddedCueWords,
 } from './Program.helpers.ts'
@@ -184,6 +185,22 @@ describe('cueCountWords', () => {
     expect(cueCountWords('💪'.repeat(150))).toBeNull()
     expect(cueCountWords('💪'.repeat(170))).toBe('170 of 200 characters.')
     expect(cueCountWords('💪'.repeat(201))).toBe('201 of 200 characters: 1 over.')
+  })
+})
+
+describe('sessionJumps', () => {
+  it('gives one jump a session, with how many slots run this week', () => {
+    expect(sessionJumps(phaseScreen(settingsIn(), '2026-11-10', []).sessions)).toEqual([
+      { targetId: 'phase-p1-a', heading: 'Session A', count: '9 slots' },
+      { targetId: 'phase-p1-b', heading: 'Session B', count: '8 slots' },
+      { targetId: 'phase-p1-c', heading: 'Session C', count: '8 slots' },
+    ])
+  })
+
+  it('says 1 slot, and nothing for no sessions', () => {
+    const [first] = phaseScreen(settingsIn(), '2026-11-10', []).sessions
+    expect(sessionJumps([{ ...first!, rows: first!.rows.slice(0, 1) }])[0]?.count).toBe('1 slot')
+    expect(sessionJumps([])).toEqual([])
   })
 })
 

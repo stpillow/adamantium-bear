@@ -4,7 +4,7 @@ import phasesChart from '../../../docs/media/image1.png'
 import mileageChart from '../../../docs/media/image2.png'
 import { contents, parseMarkdown, plainText, type Block, type Inline } from '../../rules/markdown.ts'
 import { CHART_SIZES, tableLayout } from '../Program.helpers.ts'
-import { LABEL } from './parts.tsx'
+import { LABEL, jumpTo } from './parts.tsx'
 
 /*
  * program.md as reference (M6 brief section 1): the file bundled at build time (`?raw`), read into
@@ -20,14 +20,6 @@ const IMAGES: Readonly<Record<string, string>> = { 'media/image1.png': phasesCha
 const ID_PREFIX = 'program-md-'
 const CONTENTS_ID = 'program-md-contents'
 const FIRST_SECTION = CONTENTS[0]?.id
-
-/** Hash routes own the URL's fragment, so a jump scrolls and moves focus instead of following an #anchor. */
-function jumpTo(id: string): void {
-  const target = document.getElementById(id)
-  if (!target) return
-  target.scrollIntoView({ block: 'start' })
-  target.focus({ preventScroll: true })
-}
 
 export function Reference() {
   return (
