@@ -526,6 +526,27 @@ export async function updateWorkout(id: string, patch: Partial<Workout>): Promis
   await db.workouts.put(Workout.parse({ ...current, ...patch }))
 }
 
+/**
+ * A correction to a finished or ended session: its sets change, and its max pain with them. The
+ * status, finish time, session RPE and minutes stay, so the engine reads the corrected session at
+ * once and it can never go missing. All or nothing.
+ */
+export async function correctSession(workoutId: string, change: { put: readonly SetLog[]; remove: readonly string[] }, maxPainDuring: number | undefined): Promise<void> {
+  await db.transaction('rw', db.workouts, db.setLogs, async () => {
+    const current = await db.workouts.get(workoutId)
+    if (!current) throw new Error(`no workout ${workoutId}`)
+    if (current.status !== 'finished' && current.status !== 'abandoned') throw new Error('this session is still open; correct it in the session')
+    const put = change.put.map((s) => SetLog.parse(s))
+    const stored = await db.setLogs.bulkGet([...put.map((s) => s.id), ...change.remove])
+    if ([...put, ...stored].some((s) => s !== undefined && s.workoutId !== workoutId)) throw new Error('that set belongs to another session')
+    // By the set's own id, not `setId`: an imported row's may differ.
+    await db.setLogs.bulkPut(put)
+    await db.setLogs.bulkDelete([...change.remove])
+    if ((await db.setLogs.where('workoutId').equals(workoutId).count()) === 0) throw new Error('a finished session keeps at least one set')
+    if (maxPainDuring !== undefined && maxPainDuring !== current.maxPainDuring) await db.workouts.put(Workout.parse({ ...current, maxPainDuring }))
+  })
+}
+
 /** A set's id is its coordinates, so logging the same set twice overwrites instead of duplicating. */
 export function setId(workoutId: string, slotId: string, side: SetSide, setNumber: number): string {
   return `${workoutId}:${slotId}:${side}:${setNumber}`

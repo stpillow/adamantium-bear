@@ -162,6 +162,7 @@ export function SessionRunner({ workoutId }: { workoutId: string }) {
           template={summaryTemplate}
           sets={sets}
           injuredSide={settings.injuredSide}
+          painPerSet={settings.painPerSet}
           phaseWeek={sessionPhaseWeek(workout, settings)}
           checkLine={summaryCheckLine({ mode, workout, today, startDate: settings.startDate, history })}
           timing={{

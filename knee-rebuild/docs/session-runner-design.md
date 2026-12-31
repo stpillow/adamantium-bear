@@ -84,6 +84,6 @@ A rejected write shows "Not saved: <reason>. Tap Done again." and nothing advanc
 14. Editing a done set keeps its time stamp and its id.
 15. Finish names unlogged slots, asks max pain, writes finished, shows the summary.
 16. End without finishing keeps the sets and marks the workout abandoned.
-17. Reopening a finished workout shows the summary, read-only.
+17. Reopening a finished workout shows the summary; a logged set can be corrected there, and the session stays finished.
 18. Every control is at least 44 px and every state has a word or a mark.
 19. Nothing on the screen decides a load, a reading or an order: those come from `src/rules`.

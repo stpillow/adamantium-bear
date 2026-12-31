@@ -8,6 +8,7 @@ import type { EngineMode } from '../../rules/engineMode.ts'
 import { isLateEntry } from '../../rules/retro.ts'
 import type { SessionTemplate, SetLog, Side, Workout } from '../../schema/index.ts'
 import { durationWords, type SummaryCheckAction } from '../SessionRunner.helpers.ts'
+import { CorrectSets } from './CorrectSets.tsx'
 import { MinutesField, SessionRpeField } from './EndPanels.tsx'
 import { minutesNote, minutesOpening, needsEffortOrMinutes, sessionEffortLine, type SessionTiming } from './EndPanels.helpers.ts'
 import { complianceLine, complianceNote, summaryBlocks } from './Summary.helpers.ts'
@@ -69,6 +70,7 @@ export function Summary({
   template,
   sets,
   injuredSide,
+  painPerSet,
   timing,
   phaseWeek,
   checkLine,
@@ -78,6 +80,7 @@ export function Summary({
   template: SessionTemplate
   sets: readonly SetLog[]
   injuredSide: Side
+  painPerSet: boolean
   timing: SessionTiming
   phaseWeek: number | null
   /** The morning check that completes these readings, in words, with the way to it (summaryCheckLine; Batch D). */
@@ -133,6 +136,7 @@ export function Summary({
           </li>
         ))}
       </ul>
+      {sets.length > 0 ? <CorrectSets mode={mode} workout={workout} template={template} sets={sets} injuredSide={injuredSide} painPerSet={painPerSet} /> : null}
       <p className="text-body text-on-dark-dim">{checkLine.text}</p>
       {checkLine.action ? (
         <Button wide onClick={() => navigate(checkLine.action?.kind === 'late' ? { name: 'morning', date: checkLine.action.morning } : { name: 'morning' })}>
