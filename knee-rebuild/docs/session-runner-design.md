@@ -56,7 +56,7 @@ Corrections keep the stored `loggedAt`; only a new set stamps now (**fix**: a fr
 
 ## 9. Resume, abandon, finish
 
-Resume re-derives everything from Dexie: done sets, the pointer, swaps, stops. "End without finishing" asks inline ("Keeps the 7 sets logged"), sets `status: 'abandoned'`, returns to Today. "Finish session" works anytime: it names slots not logged ("not logged; they keep last session's prescription", **fix** of the original wording), shows max pain prefilled with the highest logged pain, then writes `maxPainDuring`, `finishedAt`, `status: 'finished'`. Finished and abandoned workouts open on the summary: per exercise its sets in words, its session reading as a word with a mark, the sentence for that reading, any stop, then "Tomorrow's morning check completes the reading; until then it reads hold." and "Back to Today".
+Resume re-derives everything from Dexie: done sets, the pointer, swaps, stops. "End without finishing" asks inline ("Keeps the 7 sets logged"), sets `status: 'abandoned'`, returns to Today. "Finish session" works anytime: it names slots not logged ("not logged; they keep last session's prescription", **fix** of the original wording), shows max pain prefilled with the highest logged pain, then writes `maxPainDuring`, `finishedAt`, `status: 'finished'`. Finished and abandoned workouts open on the summary: per exercise its sets in words, its session reading as a word with a mark, the sentence for that reading, any stop, then "Tomorrow's morning check completes the reading; until then it reads hold." and "Back to Today". A session finished or ended today can be carried on from its summary; reopening clears what Finish asked (PROGRAM-QUESTIONS 145(e)).
 
 ## 10. State model
 

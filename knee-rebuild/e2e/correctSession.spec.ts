@@ -47,3 +47,15 @@ test('a finished session’s pain rating is corrected from the summary and stays
   await page.reload()
   await expect(row).toContainText('Clean')
 })
+
+test('a session finished with sets left is carried on the same day and finished again', async ({ page }) => {
+  await logOneSet(page)
+  await finish(page)
+  const summary = page.getByRole('region', { name: 'Summary' })
+  await summary.getByRole('button', { name: 'Carry on with this session' }).click()
+  await summary.getByRole('button', { name: 'Yes, reopen it' }).click()
+  const card = page.getByRole('region', { name: 'Now' })
+  await expect(card.getByRole('list', { name: 'Logged sets' }).getByRole('listitem')).toHaveCount(1)
+  await finish(page)
+  await expect(summary.getByRole('listitem').filter({ hasText: 'Leg press, both legs' })).toBeVisible()
+})

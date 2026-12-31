@@ -3,6 +3,7 @@ import { useEngineMode } from '../app/mode.ts'
 import { clearRestAlert, skippedBefore, useRestAlert } from '../app/restAlert.ts'
 import { navigate } from '../app/router.ts'
 import { availableAt, PROGRAM, warmUpFor, type Gym } from '../app/session.ts'
+import { mayCarryOn } from '../rules/carryOn.ts'
 import type { EngineMode } from '../rules/engineMode.ts'
 import { isLateEntry } from '../rules/retro.ts'
 import { TimeWindow } from '../components/TimeWindow.tsx'
@@ -163,6 +164,7 @@ export function SessionRunner({ workoutId }: { workoutId: string }) {
           sets={sets}
           injuredSide={settings.injuredSide}
           painPerSet={settings.painPerSet}
+          carryOn={mayCarryOn({ workout, today, currentPhase: settings.currentPhase, stopped: redFlagRunnerLine(mode, settings) !== null })}
           phaseWeek={sessionPhaseWeek(workout, settings)}
           checkLine={summaryCheckLine({ mode, workout, today, startDate: settings.startDate, history })}
           timing={{

@@ -7,11 +7,12 @@ import { sessionCompliance } from '../../rules/compliance.ts'
 import type { EngineMode } from '../../rules/engineMode.ts'
 import { isLateEntry } from '../../rules/retro.ts'
 import type { SessionTemplate, SetLog, Side, Workout } from '../../schema/index.ts'
-import { durationWords, type SummaryCheckAction } from '../SessionRunner.helpers.ts'
+import type { SummaryCheckAction } from '../SessionRunner.helpers.ts'
+import { CarryOn } from './CarryOn.tsx'
 import { CorrectSets } from './CorrectSets.tsx'
 import { MinutesField, SessionRpeField } from './EndPanels.tsx'
 import { minutesNote, minutesOpening, needsEffortOrMinutes, sessionEffortLine, type SessionTiming } from './EndPanels.helpers.ts'
-import { complianceLine, complianceNote, summaryBlocks } from './Summary.helpers.ts'
+import { complianceLine, complianceNote, summaryBlocks, summaryLead } from './Summary.helpers.ts'
 
 /**
  * Add effort and minutes (metrics phase 1): for a finished or ended session missing its RPE or its
@@ -71,6 +72,7 @@ export function Summary({
   sets,
   injuredSide,
   painPerSet,
+  carryOn,
   timing,
   phaseWeek,
   checkLine,
@@ -81,6 +83,8 @@ export function Summary({
   sets: readonly SetLog[]
   injuredSide: Side
   painPerSet: boolean
+  /** Whether this session may be opened again (mayCarryOn). */
+  carryOn: boolean
   timing: SessionTiming
   phaseWeek: number | null
   /** The morning check that completes these readings, in words, with the way to it (summaryCheckLine; Batch D). */
@@ -92,14 +96,9 @@ export function Summary({
   const compliance = sessionCompliance({ slots: template.slots, workout, sets, phaseWeek })
   const counted = complianceLine(compliance, mode)
   const countNote = complianceNote(compliance)
-  const duration = durationWords(workout.startedAt, workout.finishedAt)
-  const lead =
-    workout.status === 'abandoned'
-      ? `Ended early${duration ? ` · ${duration}` : ''}. The sets logged before the end count.`
-      : `Finished${duration ? ` · ${duration}` : ''}${workout.maxPainDuring !== undefined ? ` · max pain ${workout.maxPainDuring}` : ''}.`
   return (
     <section aria-label="Summary" className="flex flex-col gap-6">
-      <p className="text-lead text-on-dark">{lead}</p>
+      <p className="text-lead text-on-dark">{summaryLead(workout)}</p>
       {counted ? (
         <div className="flex flex-col gap-1">
           <p className="text-body text-on-dark">{counted}</p>
@@ -136,6 +135,7 @@ export function Summary({
           </li>
         ))}
       </ul>
+      {carryOn ? <CarryOn mode={mode} workoutId={workout.id} setCount={sets.length} /> : null}
       {sets.length > 0 ? <CorrectSets mode={mode} workout={workout} template={template} sets={sets} injuredSide={injuredSide} painPerSet={painPerSet} /> : null}
       <p className="text-body text-on-dark-dim">{checkLine.text}</p>
       {checkLine.action ? (
